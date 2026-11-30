@@ -59,4 +59,21 @@ class PublicTests(unittest.TestCase):
   self.data['question']='سؤال غير واضح'
   with patch.object(ai,'TOKEN','test'),patch.object(ai,'scope_allowed',return_value='FOUNDER'),patch.object(ai,'model_answer') as model:
    self.assertEqual(json.loads(self.call()[1])['scope'],'denied');model.assert_not_called()
+ def test_project_opinion(self):
+  self.data['question']='وش رايك بفكرة المشروع؟'
+  with patch.object(ai,'TOKEN','test'),patch.object(ai,'scope_allowed',return_value='DENY'),patch.object(ai,'model_answer') as model:
+   a=json.loads(self.call()[1]);self.assertEqual(a['scope'],'allowed');self.assertIn('واعدة',a['answer']);model.assert_not_called()
+ def test_structured_verdict(self):
+  from types import SimpleNamespace as NS
+  client=NS(chat=NS(completions=NS(create=unittest.mock.Mock())))
+  self.data['question']='وش يميز التطبيق؟'
+  messages=ai.build_messages(self.data)
+  with patch.object(ai,'TOKEN','test'),patch.object(ai,'model_client',return_value=client):
+   for content, expected in [('{"verdict":"ALLOW"}','ALLOW'),('{"verdict":"DENY"}','DENY'),('ALLOW','DENY'),('{"verdict":"ALLOW","x":1}','DENY')]:
+    client.chat.completions.create.return_value=NS(choices=[NS(message=NS(content=content))])
+    self.assertEqual(ai.scope_allowed(messages),expected)
+    self.assertEqual(client.chat.completions.create.call_args.kwargs['response_format'],ai.SCOPE_FORMAT)
+ def test_favicon(self):self.assertTrue(self.call('/favicon.svg',method='GET')[0].startswith('200'))
+ def test_brand_title(self):
+  html=self.call('/',method='GET')[1].decode();self.assertIn('<title>PC BLACK BOX AI | BBA</title>',html);self.assertIn('og:image',html);self.assertNotIn('V0.25</title>',html)
 if __name__=='__main__':unittest.main()
