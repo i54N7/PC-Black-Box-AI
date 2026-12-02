@@ -100,15 +100,27 @@ def application(env,start):
     headers=[]
     try:
         size=int(env.get('CONTENT_LENGTH') or '0')
-        if not 1<=size<=8192: raise ValueError()
+        if not 1<=size<=(26000 if path=='/api/account/memory' else 8192): raise ValueError()
         data=json.loads(env['wsgi.input'].read(size))
         if not isinstance(data,dict): raise ValueError()
-        if path in ('/api/account/signup','/api/account/login','/api/account/verify','/api/account/recover'):
+        if path in ('/api/account/signup','/api/account/login','/api/account/verify','/api/account/recover','/api/account/resend'):
             with LOCK:
                 now=time.monotonic()
                 while LIMIT and LIMIT[0]<now-60: LIMIT.popleft()
                 if len(LIMIT)>=30: raise ApiError(429,'rate_limit')
                 LIMIT.append(now)
+        if path=='/api/account/memory':
+            action=data.get('action')
+            payload=data.get('data',{})
+            if action not in ('list','settings','device_add','device_update','device_delete','save','read','delete') or not isinstance(payload,dict):
+                raise ApiError(400,'invalid_input')
+            a,user,headers=session(env)
+            result=upstream('/rest/v1/rpc/bba_memory',{'p_action':action,'p_data':payload},token=a)
+            return reply(200,{'memory':result},headers)
+        if path=='/api/account/resend':
+            email,_=email_password(data,False)
+            upstream('/auth/v1/resend',{'email':email,'type':'signup'})
+            return reply(200,{'ok':True})
         if path=='/api/account/signup':
             email,password=email_password(data)
             upstream('/auth/v1/signup',{'email':email,'password':password})
