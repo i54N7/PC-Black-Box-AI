@@ -7,7 +7,7 @@ from pathlib import Path
 import ai_server as ai
 
 ROOT = Path(__file__).parent / 'web'
-ASSETS = {'/':'index.html','/index.html':'index.html','/app.js':'app.js','/style.css':'style.css','/welcome.jpg':'welcome.jpg','/night-flight.jpg':'night-flight.jpg','/favicon.svg':'favicon.svg'}
+ASSETS = {'/':'index.html','/index.html':'index.html','/app.js':'app.js','/style.css':'style.css','/welcome.jpg':'welcome.jpg','/night-flight.jpg':'night-flight.jpg','/dashboard.jpg':'dashboard.jpg','/favicon.svg':'favicon.svg'}
 TYPES = {'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.jpg':'image/jpeg','.svg':'image/svg+xml'}
 LOCK = threading.Lock()
 MINUTE = deque()
