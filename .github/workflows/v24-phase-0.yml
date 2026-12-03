@@ -30,3 +30,39 @@ jobs:
         run: |
           node --check web/app.js
           node --check web/account.js
+
+  browser-fixtures:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
+        with:
+          node-version: '24.22.3'
+      - name: Browser fixtures
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser-fixtures" --no-audit --no-fund --ignore-scripts --no-package-lock playwright@1.62.1
+          engine="$RUNNER_TEMP/browser-fixtures/node_modules/playwright"
+          export PLAYWRIGHT_BROWSERS_PATH="$RUNNER_TEMP/bba-chromium"
+          node "$engine/cli.js" install --with-deps chromium --only-shell
+          node docs/v24/checks/verify-previews.cjs "$engine"
+          node docs/v24/checks/verify-storage.cjs "$engine"
+
+  database-fixture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
+        with:
+          node-version: '24.22.3'
+      - name: Isolated database fixture
+        run: |
+          npm install --prefix "$RUNNER_TEMP/db-fixture" --no-audit --no-fund --ignore-scripts --no-package-lock @electric-sql/pglite@0.6.1
+          schema="$RUNNER_TEMP/v23_4_schema_reference.sql"
+          curl --fail --silent --show-error --location --max-time 30 +            https://raw.githubusercontent.com/i54N7/PC-Black-Box-AI/e359ab55629f2546ee111f75612bb06d25da647e/BBA_V25_Deploy/sql/v23_4_schema_reference.sql +            --output "$schema"
+          node docs/v24/validate-schema.mjs "$schema" "$RUNNER_TEMP/db-fixture/node_modules/@electric-sql/pglite/dist/index.js"

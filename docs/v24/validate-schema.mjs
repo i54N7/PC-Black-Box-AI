@@ -107,9 +107,19 @@ try {
   assert.equal((await db.query('SELECT id FROM public.incidents')).rows.length, 0);
   assert.equal((await db.query('SELECT id FROM public.reports')).rows.length, 0);
   assert.equal((await db.query('SELECT incident_id FROM public.telemetry')).rows.length, 0);
+  const invisibleDeletion = await db.query(
+    'DELETE FROM public.reports WHERE incident_id = $1 RETURNING id', [incident],
+  );
+  assert.deepEqual(invisibleDeletion.rows, []);
+  await assert.rejects(db.query(
+    'INSERT INTO public.incidents (id, user_id, scenario, source) VALUES ($1, $2, $3, $4)',
+    [invalidIncident, alice, 'normal', 'simulation'],
+  ), { code: '42501' });
   console.log('PASS cross-account isolation on RPC and table reads');
+  console.log('PASS RLS rejects another owner’s direct insert and filters direct delete');
 
   await as('authenticated', alice);
+  assert.equal((await rpc('read', { id: incident })).report.incident_id, incident);
   await assert.rejects(rpc('save', {
     ...data, id: invalidIncident, samples: [sample, { ...sample, cpu: 101 }],
   }), { code: '23514' });
@@ -123,6 +133,15 @@ try {
   assert.equal((await db.query('SELECT id FROM public.reports')).rows.length, 0);
   assert.equal((await rpc('device_delete', { id: device })).ok, true);
   console.log('PASS invalid sample rollback, linked device protection and cascade delete');
+
+  const archiveGrants = (await db.query(`
+    SELECT
+      has_table_privilege('authenticated', 'public.incidents', 'INSERT') AS incident_insert,
+      has_table_privilege('authenticated', 'public.telemetry', 'INSERT') AS sample_insert,
+      has_table_privilege('authenticated', 'public.reports', 'DELETE') AS report_delete
+  `)).rows[0];
+  assert.deepEqual(archiveGrants, { incident_insert: true, sample_insert: true, report_delete: true });
+  console.log('OPEN archive integrity: owner table privileges exist outside RPC; inspect in staging');
 
   for (let index = 0; index < 20; index++) {
     await rpc('device_add', { name: 'Device fixture ' + index, type: 'desktop' });

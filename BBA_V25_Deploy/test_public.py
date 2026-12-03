@@ -1,8 +1,25 @@
 import io,json,unittest
+from contextlib import contextmanager
 from html.parser import HTMLParser
 from unittest.mock import patch
 import ai_server as ai
 import public_app as p
+
+
+PROTECTED_ROUTES = {
+ '/api/incident-analysis': {
+  'language': 'en', 'scenario': 'normal', 'samples': [[42, 54, 38]], 'consent': True,
+ },
+ '/api/agent': {
+  'question': 'List my devices', 'language': 'en', 'consent': True, 'current': [42, 54, 38],
+ },
+}
+
+
+@contextmanager
+def protected_answers():
+ with patch.object(ai, 'TOKEN', 'test'), patch.object(ai, 'incident_answer') as incident, patch.object(p.agent, 'answer') as agent:
+  yield {'/api/incident-analysis': incident, '/api/agent': agent}
 
 
 class PageMetadata(HTMLParser):
@@ -30,9 +47,9 @@ class PublicTests(unittest.TestCase):
  def setUp(self):
   p.MINUTE.clear();p.DAY.clear()
   self.data={'question':'من مطور المشروع وش طموحه؟','language':'ar','history':[],'telemetry':{'current':[42,54,38],'samples':[],'recording':True}}
- def call(self,path='/api/chat',origin='https://demo.example',method='POST',data=None,*,host='demo.example',fetch_site='same-origin'):
+ def call(self,path='/api/chat',origin='https://demo.example',method='POST',data=None,*,host='demo.example',fetch_site='same-origin',cookie=''):
   b=json.dumps(self.data if data is None else data).encode();status=[]
-  env={'REQUEST_METHOD':method,'PATH_INFO':path,'HTTP_HOST':host,'HTTP_ORIGIN':origin,'HTTP_SEC_FETCH_SITE':fetch_site,'CONTENT_TYPE':'application/json','CONTENT_LENGTH':str(len(b)),'wsgi.input':io.BytesIO(b)}
+  env={'REQUEST_METHOD':method,'PATH_INFO':path,'HTTP_HOST':host,'HTTP_ORIGIN':origin,'HTTP_SEC_FETCH_SITE':fetch_site,'HTTP_COOKIE':cookie,'CONTENT_TYPE':'application/json','CONTENT_LENGTH':str(len(b)),'wsgi.input':io.BytesIO(b)}
   with patch.dict('os.environ',{'RENDER_EXTERNAL_URL':'https://demo.example'}): out=b''.join(p.application(env,lambda s,h:status.append(s)))
   return status[0],out
  def test_founder(self):
@@ -44,23 +61,83 @@ class PublicTests(unittest.TestCase):
    self.assertEqual(json.loads(self.call()[1])['scope'],'denied');m.assert_not_called()
  def test_origin(self):self.assertTrue(self.call(origin='https://evil.example')[0].startswith('403'))
  def test_exact_origin_and_fetch_site(self):
-  with patch.object(ai,'TOKEN','test'),patch.object(ai,'model_answer') as model:
-   self.assertEqual(self.call(host='bbasaker.com',origin='https://bbasaker.com')[0],'200 OK')
-   self.assertTrue(self.call(host='bbasaker.com.invalid',origin='https://bbasaker.com.invalid')[0].startswith('403'))
-   self.assertTrue(self.call(host='bbasaker.com',origin='https://bbasaker.com',fetch_site='same-site')[0].startswith('403'))
-   model.assert_not_called()
+  with patch.object(ai,'TOKEN','test'),patch.object(ai,'scoped_answer',return_value={'answer':'fixture'}) as answer:
+   for host in ('bbasaker.com', 'demo.example'):
+    with self.subTest(allowed=host):
+     self.assertEqual(self.call(host=host,origin='https://'+host)[0],'200 OK')
+   self.assertEqual(answer.call_count,2)
+   allowance = (list(p.MINUTE), list(p.DAY))
+   answer.reset_mock()
+   for host,origin,site in (
+    ('bbasaker.com','https://demo.example','same-origin'),
+    ('demo.example','https://bbasaker.com','same-origin'),
+    ('bbasaker.com.invalid','https://bbasaker.com.invalid','same-origin'),
+    ('demo.example.invalid','https://demo.example.invalid','same-origin'),
+    ('bbasaker.com:443','https://bbasaker.com','same-origin'),
+    ('bbasaker.com','http://bbasaker.com','same-origin'),
+    ('demo.example','','same-origin'),
+    ('bbasaker.com','https://bbasaker.com','same-site'),
+   ):
+    with self.subTest(host=host,origin=origin,site=site):
+     self.assertEqual(self.call(host=host,origin=origin,fetch_site=site)[0],'403 Forbidden')
+   answer.assert_not_called()
+   self.assertEqual((list(p.MINUTE),list(p.DAY)),allowance)
+
  def test_protected_ai_requires_session(self):
-  routes={
-   '/api/incident-analysis':{'language':'en','scenario':'normal','samples':[[42,54,38]],'consent':True},
-   '/api/agent':{'question':'List my devices','language':'en','consent':True,'current':[42,54,38]},
-  }
-  with patch.object(ai,'TOKEN','test'),patch.object(ai,'model_answer') as model:
-   for route,payload in routes.items():
+  with protected_answers() as answers, patch.object(p.account_api,'upstream') as upstream:
+   for route,payload in PROTECTED_ROUTES.items():
     with self.subTest(route=route):
      status,body=self.call(route,data=payload)
-     self.assertTrue(status.startswith('401'))
+     self.assertEqual(status,'401 Unauthorized')
      self.assertEqual(json.loads(body),{'error':'sign_in'})
-   model.assert_not_called()
+   upstream.assert_not_called()
+   for answer in answers.values():
+    answer.assert_not_called()
+   self.assert_ai_quota_empty()
+
+ def test_protected_ai_rejected_or_unavailable_session(self):
+  access=p.account_api.ACCESS
+  refresh=p.account_api.REFRESH
+  for route,payload in PROTECTED_ROUTES.items():
+   for cookie,upstream_codes,expected_status,error,requests in (
+    (f'{access}=denied-fixture',(403,),'401 Unauthorized','sign_in',('/auth/v1/user',)),
+    (f'{access}=expired-fixture; {refresh}=expired-refresh-fixture',(401,401),'401 Unauthorized','sign_in',
+     ('/auth/v1/user','/auth/v1/token?grant_type=refresh_token')),
+    (f'{access}=unavailable-fixture',(502,),'503 Service Unavailable','unavailable',('/auth/v1/user',)),
+   ):
+    with self.subTest(route=route,upstream_codes=upstream_codes), protected_answers() as answers:
+     failures=[p.account_api.ApiError(code,'fixture_failure') for code in upstream_codes]
+     with patch.object(p.account_api,'upstream',side_effect=failures) as upstream:
+      status,body=self.call(route,data=payload,cookie=cookie)
+     self.assertEqual(status,expected_status)
+     self.assertEqual(json.loads(body),{'error':error})
+     self.assertEqual(tuple(call.args[0] for call in upstream.call_args_list),requests)
+     for answer in answers.values():
+      answer.assert_not_called()
+     self.assert_ai_quota_empty()
+
+ def test_protected_ai_provider_failure_after_session(self):
+  cookie=f'{p.account_api.ACCESS}=valid-fixture'
+  with patch.object(p.account_api,'upstream',return_value={'id':'fixture-user'}) as upstream:
+   for count,(route,payload) in enumerate(PROTECTED_ROUTES.items(),1):
+    with self.subTest(route=route), protected_answers() as answers:
+     answer=answers[route]
+     answer.side_effect=ai.ModelError('fixture_unavailable')
+     status,body=self.call(route,data=payload,cookie=cookie)
+     self.assertEqual(status,'503 Service Unavailable')
+     self.assertEqual(json.loads(body),{'error':'fixture_unavailable'})
+     answer.assert_called_once()
+     if route=='/api/agent':
+      self.assertEqual(answer.call_args.args[1],'valid-fixture')
+     for other_route,other in answers.items():
+      if other_route!=route:other.assert_not_called()
+     self.assertEqual(len(p.MINUTE),count)
+     self.assertEqual(len(p.DAY),count)
+     self.assertEqual(upstream.call_count,count)
+
+ def assert_ai_quota_empty(self):
+  self.assertFalse(p.MINUTE,'Request consumed the minute budget')
+  self.assertFalse(p.DAY,'Request consumed the daily budget')
  def test_hidden(self):self.assertTrue(self.call('/ai_server.py',method='GET')[0].startswith('404'))
  def test_home(self):self.assertTrue(self.call('/',method='GET')[0].startswith('200'))
  def test_schema(self):self.assertTrue(self.call(data={'question':'x'})[0].startswith('400'))
