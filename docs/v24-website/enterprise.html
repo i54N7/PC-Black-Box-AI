@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A BBA Enterprise Security design preview with synthetic endpoint and audit examples.">
+  <meta name="robots" content="noindex, nofollow">
+  <title>BBA Enterprise Security — Workspace preview</title>
+  <link rel="stylesheet" href="site.css">
+  <script defer src="site.js"></script>
+</head>
+<body data-page="enterprise" data-ar-title="BBA Enterprise Security — معاينة لوحة المؤسسات">
+  <a class="skip" href="#main" data-ar="تخطّ إلى المحتوى">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="index.html" data-locale-link aria-label="BBA — PC Black Box AI"><b>BBA</b><small>ENTERPRISE SECURITY</small></a>
+      <nav aria-label="Main navigation" data-ar-label="التنقل الرئيسي"><a href="index.html" data-locale-link data-ar="نظرة على BBA">BBA overview</a><a href="#endpoints" data-ar="الأجهزة">Endpoints</a><a href="#audit" data-ar="التدقيق">Audit</a></nav>
+      <div class="header-actions"><button class="quiet theme" type="button" data-theme-toggle aria-pressed="false"><span data-ar="فاتح">Light</span></button><button class="quiet locale" type="button" data-language-toggle lang="ar">العربية</button></div>
+    </div>
+  </header>
+  <main id="main" class="wrap workspace">
+    <div class="workspace-intro">
+      <div><p class="eyebrow" data-ar="مساحة المؤسسات · معاينة">ENTERPRISE WORKSPACE · PREVIEW</p><h1 data-ar="حالة الأجهزة المؤسسية">Endpoint posture</h1><p class="lede" data-ar="نظرة على وضع الأجهزة والأدلة اللي تحتاج متابعة في مؤسسة افتراضية.">See which endpoints need attention and inspect the evidence in a fictional organization.</p></div>
+      <div class="org"><span class="status sample" data-ar="بيانات اصطناعية">Synthetic data</span><strong data-ar="مختبر النُّظم التجريبي">Systems Demo Lab</strong><span data-ar="صورة لدور المراجع · واجهة قراءة فقط">Reviewer role concept · Read-only preview</span></div>
+    </div>
+    <dl class="posture-metrics" aria-label="Synthetic sample totals" data-ar-label="إجماليات العينة الاصطناعية"><div><dt data-ar="أجهزة العينة">Sample endpoints</dt><dd>4</dd></div><div><dt data-ar="تحتاج مراجعة">Needs review</dt><dd>2</dd></div><div><dt data-ar="غير متصل">Offline</dt><dd>1</dd></div><div><dt data-ar="الفحص مكتمل">Check complete</dt><dd>1</dd></div></dl>
+    <div class="workspace-grid">
+      <section class="workspace-panel" id="endpoints" aria-labelledby="endpoint-heading">
+        <div class="panel-heading"><div><h2 id="endpoint-heading" data-ar="أجهزة المؤسسة">Organization endpoints</h2><p data-ar="اختر جهازًا لعرض دليله.">Select an endpoint to view its evidence.</p></div><label class="field"><span data-ar="الحالة">Status</span><select data-endpoint-filter><option value="all" data-ar="الكل">All</option><option value="review" data-ar="تحتاج مراجعة">Needs review</option><option value="offline" data-ar="غير متصل">Offline</option><option value="complete" data-ar="الفحص مكتمل">Check complete</option></select></label></div>
+        <ul class="endpoints" aria-label="Sample endpoints" data-ar-label="أجهزة العينة">
+          <li data-endpoint-state="review"><button type="button" data-endpoint="lab-ws-01" aria-pressed="true"><span><strong dir="ltr">LAB-WS-01</strong><small data-ar="قراءة حماية ناقصة">Incomplete protection check</small></span><span class="chip review" data-ar="مراجعة">Review</span></button></li>
+          <li data-endpoint-state="complete"><button type="button" data-endpoint="lab-ws-02" aria-pressed="false"><span><strong dir="ltr">LAB-WS-02</strong><small data-ar="اكتمل فحص العينة">Sample check complete</small></span><span class="chip complete" data-ar="مكتمل">Complete</span></button></li>
+          <li data-endpoint-state="offline"><button type="button" data-endpoint="lab-ws-03" aria-pressed="false"><span><strong dir="ltr">LAB-WS-03</strong><small data-ar="توقفت الإشارات في العينة">Sample heartbeat missing</small></span><span class="chip offline" data-ar="غير متصل">Offline</span></button></li>
+          <li data-endpoint-state="review"><button type="button" data-endpoint="lab-ws-04" aria-pressed="false"><span><strong dir="ltr">LAB-WS-04</strong><small data-ar="قراءة تحديث قديمة">Stale update record</small></span><span class="chip review" data-ar="مراجعة">Review</span></button></li>
+        </ul>
+      </section>
+      <aside class="workspace-panel evidence" aria-labelledby="detail-heading"><div class="panel-heading"><div><h2 id="detail-heading" data-ar="دليل الجهاز">Endpoint evidence</h2><p data-ar="سجل اصطناعي · قراءة فقط">Synthetic record · Read-only</p></div></div><div class="endpoint-detail" aria-live="polite"><p class="eyebrow" dir="ltr" data-endpoint-id>LAB-WS-01</p><h3 data-endpoint-title>Protection state unknown</h3><p data-endpoint-copy>The sample is missing its last protection check result. This flags evidence to review.</p></div><p class="scope-note" data-ar="فصل المؤسسات والتحقق من الأدوار من متطلبات التنفيذ المستقبلي. هنا كل السجلات محلية واصطناعية.">Organization isolation and role enforcement are planned. Every record here is a local fixture.</p></aside>
+    </div>
+    <section class="workspace-panel audit" id="audit" aria-labelledby="audit-heading"><div class="panel-heading"><div><h2 id="audit-heading" data-ar="سجل التدقيق">Audit timeline</h2><p data-ar="أحداث مصطنعة لتوضيح طريقة العرض">Fictional events to illustrate the interface</p></div><span class="status sample" data-ar="بيانات اصطناعية">Synthetic data</span></div><ol><li><time dir="ltr">12:08</time><span data-ar="راجع المراجع قراءة الحماية الناقصة في LAB-WS-01.">Reviewer inspected the incomplete protection check on LAB-WS-01.</span></li><li><time dir="ltr">12:05</time><span data-ar="سجّلت العينة انقطاع إشارة LAB-WS-03.">Fixture recorded a missing heartbeat on LAB-WS-03.</span></li><li><time dir="ltr">12:01</time><span data-ar="اكتمل فحص العينة لجهاز LAB-WS-02.">The sample check completed for LAB-WS-02.</span></li></ol></section>
+  </main>
+  <footer class="site-footer"><div class="wrap footer-inner"><a class="brand" href="index.html" data-locale-link><b>BBA</b><small>ENTERPRISE SECURITY</small></a><span data-ar="معاينة تصميم · بيانات اصطناعية">Design preview · Synthetic data</span><a href="index.html" data-locale-link data-ar="الرجوع إلى BBA">Back to BBA</a></div></footer>
+</body>
+</html>

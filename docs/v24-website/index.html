@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Explore an interactive BBA design preview with a synthetic incident timeline and read-only SAKER evidence.">
+  <meta name="robots" content="noindex, nofollow">
+  <title>BBA — Every spike has a story</title>
+  <link rel="stylesheet" href="site.css">
+  <script defer src="aircraft-scene.js"></script>
+  <script defer src="site.js"></script>
+</head>
+<body data-page="landing" data-ar-title="BBA — لكل ارتفاع قصة">
+  <a class="skip" href="#main" data-ar="تخطّ إلى المحتوى">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="index.html" data-locale-link aria-label="BBA — PC Black Box AI"><b>BBA</b><small>PC BLACK BOX AI</small></a>
+      <nav aria-label="Main navigation" data-ar-label="التنقل الرئيسي">
+        <a href="#story" data-ar="قصة الحادثة">Incident story</a>
+        <a href="enterprise.html" data-locale-link data-ar="المؤسسات">Enterprise</a>
+        <a href="#about" data-ar="عن المشروع">About</a>
+      </nav>
+      <div class="header-actions">
+        <button class="quiet theme" type="button" data-theme-toggle aria-pressed="false"><span data-ar="فاتح">Light</span></button>
+        <button class="quiet locale" type="button" data-language-toggle lang="ar">العربية</button>
+      </div>
+    </div>
+  </header>
+  <main id="main">
+    <section class="hero" aria-labelledby="hero-heading">
+      <div class="aircraft-scene" data-aircraft-scene aria-hidden="true"><div class="scene-fallback"></div></div>
+      <div class="wrap hero-inner">
+        <div class="hero-copy">
+          <p class="eyebrow" data-ar="PC Black Box AI · معاينة تصميم">PC Black Box AI · Design preview</p>
+          <h1 id="hero-heading"><span data-ar="لكل ارتفاع">Every spike</span><em data-ar="قصة.">has a story.</em></h1>
+          <p class="lede" data-ar="من أول تغيّر في الأداء إلى لحظة فهمه. ارجع لسجل الحادثة وشوف وش تغير قبلها وأثناءها وبعدها.">From the first performance spike to the evidence behind it. Replay what changed before, during, and after an incident.</p>
+          <div class="actions">
+            <a class="button primary" href="#story" data-ar="استعرض الحادثة">Explore the incident</a>
+            <a class="button plain" href="enterprise.html" data-locale-link data-ar="أمن المؤسسات">Enterprise Security</a>
+          </div>
+          <p class="hero-note" data-ar="نراقب جهازك، ونحترم خصوصيتك.">We monitor your device, not your life.</p>
+        </div>
+        <div class="hero-product" data-motion-layer="mockup">
+          <article class="monitor" aria-label="Windows incident recorder design" data-ar-label="تصور مسجل الحوادث على Windows">
+            <div class="window-bar"><span class="app-id"><img src="../../BBA_V25_Deploy/web/saker-official.jpg" width="25" height="25" alt="" decoding="async"> BBA Recorder</span><span class="window-controls" aria-hidden="true">− &nbsp; □ &nbsp; ×</span></div>
+            <div class="monitor-content">
+              <div class="monitor-title"><div><p class="eyebrow" data-ar="سجل الحادثة">INCIDENT RECORD</p><h2 data-ar="ارتفاع حمل المعالج">CPU load spike</h2></div><span class="status sample" data-ar="عينة اصطناعية">Synthetic sample</span></div>
+              <div class="chart-frame" dir="ltr">
+                <div class="chart-axis" aria-hidden="true"><span>100%</span><span>75</span><span>50</span><span>25</span></div>
+                <canvas data-chart="hero" width="560" height="200" role="img" aria-label="Synthetic CPU rises from 34 to 97 percent before recovering" data-ar-label="في العينة الاصطناعية ارتفع استخدام المعالج من 34 إلى 97 بالمئة ثم انخفض"></canvas>
+                <div class="chart-times" aria-hidden="true"><span>12:04:00</span><span>12:04:30</span><span>12:05:00</span></div>
+              </div>
+              <dl class="monitor-metrics"><div><dt data-ar="الذروة">PEAK CPU</dt><dd><bdi dir="ltr">97<span>%</span></bdi></dd></div><div><dt data-ar="نافذة التسجيل">CAPTURE WINDOW</dt><dd><bdi dir="ltr">60<span> s</span></bdi></dd></div><div><dt data-ar="مصدر القراءات">DATA SOURCE</dt><dd class="metric-label" data-ar="محاكاة">Simulation</dd></div></dl>
+            </div>
+          </article>
+          <p class="product-caption" data-ar="تصوّر لواجهة Windows · تشتغل المعاينة داخل المتصفح">Windows interface concept · Interactive web preview</p>
+        </div>
+      </div>
+      <div class="wrap hero-foot"><span><i class="indicator" aria-hidden="true"></i> <span data-ar="عرض معزول · بيانات اصطناعية">Isolated preview · Synthetic data</span></span><button class="text-button" type="button" data-motion-toggle aria-pressed="false"><span data-ar="إيقاف الحركة">Pause effects</span></button></div>
+    </section>
+
+    <section class="wrap story" id="story" aria-labelledby="story-heading">
+      <div class="story-intro">
+        <p class="eyebrow" data-ar="الخط الزمني للحادثة">INCIDENT TIMELINE</p>
+        <h2 id="story-heading" data-ar="ارجع للحظة اللي تغيّر فيها الأداء.">Find the moment everything changed.</h2>
+        <p class="lede" data-ar="العينة تبدأ بأداء مستقر، بعدها يرتفع حمل المعالج، ثم يرجع قريب من قراءته الأولى. اختر لحظة وشوف وش تسجّل فيها.">A stable baseline, a sharp rise in CPU load, and a return toward normal. Select a moment to inspect the recorded sample.</p>
+        <p class="under-note" data-ar="Incident Replay موجود في النموذج السابق بقراءات محاكاة. هنا تقدر تجرّب واجهة المراجعة الجديدة.">The earlier prototype replays simulated readings. This preview shows the redesigned review interface.</p>
+      </div>
+      <div class="replay" data-motion-layer="story">
+        <div class="replay-head"><span data-ar="إعادة عرض الحادثة">Incident Replay</span><span class="status sample" data-ar="بيانات اصطناعية">Synthetic data</span></div>
+        <div class="replay-chart chart-frame" dir="ltr">
+          <div class="chart-axis" aria-hidden="true"><span>100%</span><span>75</span><span>50</span><span>25</span></div>
+          <canvas data-chart="replay" width="600" height="175" role="img" aria-label="Synthetic CPU incident timeline" data-ar-label="خط زمني اصطناعي لحمل المعالج"></canvas>
+          <div class="chart-times" aria-hidden="true"><span>12:04:00</span><span>12:04:30</span><span>12:05:00</span></div>
+        </div>
+        <div class="replay-switch" role="group" aria-label="Replay moments" data-ar-label="لحظات إعادة العرض">
+          <button type="button" data-phase="0" aria-pressed="false" data-ar="قبل الارتفاع">Before</button><button type="button" data-phase="1" aria-pressed="true" data-ar="وقت الارتفاع">During</button><button type="button" data-phase="2" aria-pressed="false" data-ar="بعد الارتفاع">After</button>
+        </div>
+        <div class="replay-detail" aria-live="polite"><div><p class="eyebrow" data-replay-time dir="ltr">12:04:30</p><h3 data-replay-title data-ar="لحظة الارتفاع">The spike</h3><p data-replay-copy data-ar="وصل حمل المعالج إلى 97% في العينة. السبب ما تأكد.">CPU reaches 97% in the sample. The cause remains unconfirmed.</p></div><strong data-replay-value dir="ltr">97%</strong></div>
+      </div>
+    </section>
+
+    <section class="capabilities" id="features" aria-labelledby="features-heading">
+      <div class="wrap">
+        <div class="section-heading"><p class="eyebrow" data-ar="من السجل إلى القرار">FROM EVIDENCE TO ACTION</p><h2 id="features-heading" data-ar="افهم الأداء قبل ما تغيّر شيء.">Understand the spike. Then decide.</h2></div>
+        <div class="capability-list">
+          <article><div><h3>Process Intelligence</h3><span class="status planned" data-ar="ضمن الخطة">Planned</span></div><p data-ar="اربط تغيّر الموارد بالعمليات المحلية عند توفر وكيل Windows الاختياري. يوضح الارتباط الزمني ويترك تحديد السبب للأدلة.">Connect resource changes to local processes with the planned opt-in Windows agent. Timing can suggest a correlation.</p></article>
+          <article><div><h3>Smart Device Assessment</h3><span class="status planned" data-ar="ضمن الخطة">Planned</span></div><p data-ar="راجع ملاءمة مواصفات الجهاز للألعاب والتصميم والمونتاج والمهام الثقيلة باستخدام منهج تقييم واضح.">Review how the device’s specifications fit gaming, creative work, video editing, and heavy workloads using a documented assessment method.</p></article>
+          <article id="benchmark"><div><h3>Benchmark</h3><span class="status planned" data-ar="ضمن الخطة">Planned</span></div><p data-ar="قياسات المتصفح والتطبيق الأصلي ضمن الخطة. زر وضع القياس هنا يختبر إيقاف المؤثرات فقط.">Browser and native workloads are planned. Measurement mode in this preview only tests the motion pause.</p><button class="button plain compact" type="button" data-benchmark-toggle aria-pressed="false"><span data-ar="معاينة وضع القياس">Preview measurement mode</span></button><small data-benchmark-status role="status" hidden data-ar="المؤثرات متوقفة في وضع المعاينة.">Effects are paused in preview mode.</small></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap saker" id="saker" aria-labelledby="saker-heading">
+      <div class="saker-intro"><img src="../../BBA_V25_Deploy/web/saker-official.jpg" alt="SAKER AI" width="64" height="64" loading="lazy" decoding="async"><p class="eyebrow" data-ar="الحُرّ · تحليل للقراءة فقط">SAKER AI · READ-ONLY ANALYSIS</p><h2 id="saker-heading" data-ar="وش نعرف من الحادثة؟">What does the evidence say?</h2><p data-ar="الحُرّ موجود في النموذج السابق لتحليل القراءات المحاكاة. الرد هنا مثال ثابت يوضح كيف تنعرض الأدلة داخل الواجهة الجديدة.">SAKER analyzes simulated readings in the earlier prototype. This static response illustrates how evidence can appear in the redesigned interface.</p></div>
+      <article class="evidence-note"><div class="evidence-head"><b data-ar="ملخص الدليل">Evidence brief</b><span class="status sample" data-ar="رد توضيحي">Illustrative response</span></div><dl><div><dt data-ar="الملاحظة">Observation</dt><dd data-ar="ارتفع حمل المعالج من 34% إلى 97% عند 12:04:30 في العينة.">CPU increased from 34% to 97% at 12:04:30 in the synthetic sample.</dd></div><div><dt data-ar="السبب">Cause</dt><dd data-ar="غير مؤكّد. العينة ما تحتوي بيانات عن العمليات اللي كانت شغّالة.">Unconfirmed. Process-level evidence is absent from the sample.</dd></div></dl></article>
+    </section>
+
+    <section class="enterprise-call" aria-labelledby="enterprise-call-heading"><div class="wrap call-content"><div><p class="eyebrow" data-ar="اتجاه تصميم مستقل">SEPARATE WORKSPACE CONCEPT</p><h2 id="enterprise-call-heading">Enterprise Security</h2><p data-ar="راجع وضع الأجهزة، افتح الأدلة، وتتبّع سجل التدقيق في لوحة تستخدم بيانات اصطناعية.">Review endpoint posture, inspect evidence, and follow an audit timeline with synthetic data.</p></div><a class="button violet" href="enterprise.html" data-locale-link data-ar="استعرض لوحة المؤسسات">Explore the Enterprise workspace</a></div></section>
+
+    <section class="wrap about" id="about" aria-labelledby="about-heading"><div><p class="eyebrow" data-ar="عن المشروع">ABOUT BBA</p><h2 id="about-heading">PC Black Box AI</h2></div><div><p data-ar="بدأ BBA بفكرة بسيطة: إذا تعثر أداء جهازك، تقدر ترجع للأدلة بدل ما تعتمد على التخمين. الأمان أولًا. الخصوصية دائمًا.">BBA started with a simple idea: when a PC slows down, its owner should be able to go back to the evidence. Security first. Privacy always.</p><p class="credit"><strong data-ar="مؤيد احمد المحمادي">Moayad Ahmed Almihmadi</strong><span data-ar="المؤسس ومطوّر المشروع">Founder and developer</span></p></div></section>
+  </main>
+  <footer class="site-footer"><div class="wrap footer-inner"><a class="brand" href="index.html" data-locale-link><b>BBA</b><small>PC BLACK BOX AI</small></a><span data-ar="معاينة تصميم · بيانات اصطناعية">Design preview · Synthetic data</span><a href="#main" data-ar="العودة للأعلى">Back to top</a></div></footer>
+</body>
+</html>
