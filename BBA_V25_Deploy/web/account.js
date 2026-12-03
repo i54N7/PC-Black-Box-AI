@@ -209,7 +209,7 @@ $('cloud-delete').addEventListener('click',()=>cloudRun(async()=>{const id=$('cl
 $('cloud-download').addEventListener('click',()=>{if(!user||!detail?.report)return;const blob=new Blob(['\ufeff'+reportText()+exportIntelText()],{type:'text/plain;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='BBA-cloud-report.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);});
 
 let replayTimer=null,hash='',hashFor=null,pdfUrl=null,urlTimer=null;
-const reportLogo=new Image();reportLogo.src='/saker-email.png';
+const reportLogo=new Image();reportLogo.src='/saker-official.jpg';
 function stopReplay(){if(replayTimer!==null)clearInterval(replayTimer);replayTimer=null;$('smart-replay').textContent=t('تشغيل الإعادة','Play replay');}
 function releasePDF(){if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=null;if(urlTimer!==null)clearTimeout(urlTimer);urlTimer=null;}
 function clearSmart(){clearIntel();releasePDF();hash='';hashFor=null;for(const id of ['smart-meta','smart-averages','smart-hash','smart-status'])$(id).replaceChildren();}

@@ -71,3 +71,6 @@
 
 /* V23 bounded agent mode */
 .agent-controls{display:grid;gap:7px;border-bottom:1px solid #28536a;padding-bottom:8px}.agent-controls #agent-toggle[aria-pressed=true]{background:#17475a;border-color:#38a8c0;color:#e4faff}.agent-controls #agent-hint{font-size:12px;line-height:1.6;color:#a8c6d4;margin:0}.agent-controls #agent-examples:not([hidden]){display:flex;flex-wrap:wrap;gap:5px}.agent-controls #agent-examples button{font-size:12px;flex:1 1 auto;padding:7px}.agent-result-action{display:block;margin:8px 0;background:#12657b;color:#fff;border-color:#38a8c0}.ai-message{white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* Unified SAKER brand mark. */
+img.saker-mark{object-fit:cover;border-radius:8px;width:36px;height:36px;flex:none}.saker-heading>img.saker-mark{width:46px;height:46px;margin-top:3px}.saker-account-brand{display:flex;align-items:center;gap:10px}.saker-account-brand img,.saker-welcome-logo{object-fit:cover;border-radius:10px;flex:none}.saker-account-brand p{margin:0}.welcome-brand .saker-welcome-logo{width:52px;height:52px;align-self:center}@media(max-width:520px){.welcome-brand .saker-welcome-logo{width:42px;height:42px}}
