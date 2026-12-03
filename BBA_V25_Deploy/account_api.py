@@ -131,6 +131,15 @@ def google_callback(env,start,allowed):
     start('303 See Other',[('Location','/?google='+result),('Cache-Control','no-store'),('Referrer-Policy','no-referrer'),('Content-Length','0'),('X-Content-Type-Options','nosniff'),*headers])
     return [b'']
 
+# Explicit trusted origins: the preview deployment and the verified custom domain.
+def request_origin(env):
+    configured = (os.environ.get('RENDER_EXTERNAL_URL') or os.environ.get('BBA_PUBLIC_ORIGIN','')).rstrip('/')
+    allowed = {'https://bbasaker.com'}
+    if re.fullmatch(r'https://[a-z0-9][a-z0-9.-]*', configured):
+        allowed.add(configured)
+    host = env.get('HTTP_HOST','')
+    return next((origin for origin in allowed if host == origin[8:]), '')
+
 def application(env,start):
     path=env.get('PATH_INFO','')
     def reply(status,body,headers=()):
@@ -138,7 +147,7 @@ def application(env,start):
         reason={200:'OK',400:'Bad Request',401:'Unauthorized',403:'Forbidden',404:'Not Found',409:'Conflict',422:'Unprocessable Content',429:'Too Many Requests',502:'Bad Gateway',503:'Service Unavailable'}.get(status,'Error')
         start(f'{status} {reason}', [('Content-Type','application/json; charset=utf-8'),('Cache-Control','no-store'),('Content-Length',str(len(raw))),('X-Content-Type-Options','nosniff'),('Referrer-Policy','no-referrer'),('X-Frame-Options','DENY'),*headers])
         return [raw]
-    allowed=(os.environ.get('RENDER_EXTERNAL_URL') or os.environ.get('BBA_PUBLIC_ORIGIN','')).rstrip('/')
+    allowed=request_origin(env)
     if path=='/api/account/google/callback':
         if env.get('REQUEST_METHOD')!='GET' or not allowed.startswith('https://') or env.get('HTTP_HOST')!=allowed.split('://',1)[1]:
             return reply(403,{'error':'denied'})
