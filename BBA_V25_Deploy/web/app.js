@@ -263,6 +263,7 @@ async function askAgent(q){
  }catch(e){if(epoch!==aiEpoch)return;pending.classList.remove('ai-pending');pending.textContent=e.code==='sign_in'?say('سجل دخولك أولاً عشان أقدر أسترجع بيانات حسابك.','Sign in first to retrieve account data.'):say('تعذر تنفيذ المهمة. ما تم تغيير أي بيانات. جرّب لاحقاً.','Task unavailable. No data was changed. Try again later.');}
  finally{clearTimeout(timer);if(epoch===aiEpoch){aiBusy=false;aiController=null;$('ai-send').disabled=false;}}
 }
+document.addEventListener('bba:account-context-changed',()=>{aiEpoch++;if(aiController)aiController.abort();aiController=null;aiBusy=false;aiHistory=[];agentMode=false;$('ai-messages').replaceChildren();$('ai-input').value='';$('ai-send').disabled=false;aiMode();});
 $('agent-toggle').addEventListener('click',()=>{if(aiBusy)return;agentMode=!agentMode;agentUI();});
 for(const id of ['agent-devices','agent-compare','agent-report'])$(id).addEventListener('click',()=>{if(agentMode)askAssistant($(id).textContent);});
 
