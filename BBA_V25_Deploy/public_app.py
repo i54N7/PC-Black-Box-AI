@@ -32,7 +32,7 @@ def application(env, start):
     if method!='POST' or path not in ('/api/chat','/api/incident-analysis','/api/agent'): return reply('404 Not Found',{'error':'not found'})
     host=env.get('HTTP_HOST','')
     origin=env.get('HTTP_ORIGIN','')
-    allowed=os.environ.get('RENDER_EXTERNAL_URL','').rstrip('/') or os.environ.get('BBA_PUBLIC_ORIGIN','').rstrip('/')
+    allowed=account_api.request_origin(env)
     if not allowed or origin!=allowed or host!=allowed.split('://',1)[-1] or env.get('HTTP_SEC_FETCH_SITE') not in (None,'same-origin') or env.get('CONTENT_TYPE','').split(';')[0]!='application/json':
         return reply('403 Forbidden',{'error':'denied'})
     incident=path=='/api/incident-analysis'
