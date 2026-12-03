@@ -1,2 +1,30 @@
 #bba-account{width:min(490px,calc(100% - 32px));max-height:calc(100dvh - 32px);overflow:auto;color:var(--ink);background:#081c2a;border:1px solid #28536a;border-radius:18px;padding:24px}#bba-account::backdrop{background:#020912b8;backdrop-filter:blur(7px)}#bba-account[open]{animation:screen-in .25s ease-out}#bba-account [hidden]{display:none!important}#bba-account .account-head,#bba-account-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}#bba-account .account-row{display:grid;gap:6px;margin-block:14px}#bba-account input{width:100%;background:#07141e;border:1px solid #31556a;border-radius:10px;padding:12px;color:var(--ink);font:inherit;font-size:16px;direction:ltr}#bba-account .primary{width:100%;margin-top:14px}#bba-account-status,#bba-account-identity{overflow-wrap:anywhere;margin-block:10px;color:var(--muted)}#bba-account-open{margin-block:8px}@media(prefers-reduced-motion:reduce){#bba-account[open]{animation:none}}
 #bba-cloud select{width:100%;padding:10px;color:#edf6fc;background:#07141e;border:1px solid #31556a;border-radius:8px;font:inherit}#bba-cloud input[type=checkbox]{width:auto}#bba-cloud input[type=range]{padding:0}#bba-cloud pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#102638;padding:12px;border-radius:8px;color:#edf6fc}#bba-cloud hr{border:0;border-top:1px solid #28536a;margin-block:20px}#bba-cloud button{min-height:42px}#cloud-status{overflow-wrap:anywhere}
+/* V22.1 account workspace; scoped to account dialog only. */
+#bba-account{width:min(780px,calc(100% - 28px));max-height:calc(100dvh - 28px);padding:clamp(16px,3vw,28px);background:linear-gradient(150deg,#102b3a,#081c2a 60%);box-shadow:0 24px 80px #02091280}
+#bba-account:not(:has(#bba-cloud:not([hidden]))){width:min(490px,calc(100% - 28px))}
+#bba-account .cloud-top{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;border-top:1px solid #28536a;padding-top:18px;margin-top:12px}
+#bba-account .cloud-top h2{margin:0 0 6px}#bba-account .cloud-top button{flex-shrink:0}
+#bba-account .cloud-overview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+#bba-account .cloud-overview>div{display:grid;gap:6px;padding:12px;border:1px solid #28536a;border-radius:12px;background:#102638}
+#bba-account .cloud-overview span{font-size:.83rem;color:var(--muted)}#bba-account .cloud-overview strong{font-size:clamp(15px,2.5vw,21px);color:#b9edfa}
+#bba-account .cloud-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:5px;background:#071722;border:1px solid #28495c;border-radius:12px;margin:16px 0}
+#bba-account .cloud-tabs button{padding:9px 6px;border-color:transparent;background:transparent;font-size:.91rem;white-space:normal}
+#bba-account .cloud-tabs button[aria-selected=true]{background:#17475a;border-color:#388ba3;color:#e4faff}
+#bba-account .cloud-panel{background:#0b202e;border:1px solid #28536a;padding:16px;border-radius:14px}
+#bba-account .cloud-panel h3{margin:0 0 12px}#bba-account .cloud-panel .account-row{gap:10px;margin:0}
+#bba-account .cloud-panel input:not([type=range]):not([type=checkbox]){direction:inherit}
+#bba-account .cloud-check{display:flex;align-items:center;gap:8px;margin-top:8px}
+#bba-account .cloud-actions{display:flex;gap:8px;flex-wrap:wrap}#bba-account .cloud-actions button{flex:1 1 130px}
+#bba-account .cloud-accent{background:#12657b;border-color:#238fa8;color:#fff}
+#bba-account .cloud-danger{color:#ffc1c1;border-color:#75444a}
+#bba-account .cloud-device-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:14px}
+#bba-account .cloud-device-card{text-align:start;display:grid;gap:5px;background:#102d3d;border:1px solid #31586c;padding:14px;overflow-wrap:anywhere}
+#bba-account .cloud-device-card span{color:var(--muted);font-size:.85rem}
+#bba-account .cloud-chart{border:1px solid #28536a;background:#071722;padding:8px;border-radius:10px}
+#bba-account .cloud-chart svg{width:100%;height:auto;display:block}
+#bba-account .cloud-legend{display:flex;justify-content:center;gap:18px;font-size:.8rem}
+#bba-account .cloud-legend span:nth-child(1){color:#00c7ed}#bba-account .cloud-legend span:nth-child(2){color:#f2bd67}#bba-account .cloud-legend span:nth-child(3){color:#a9a2ff}
+#bba-account #cloud-report,#bba-account #cloud-sample{font-family:inherit;line-height:1.7;margin:10px 0}
+#bba-account :focus-visible{outline:2px solid #61d6ee;outline-offset:2px}
+@media(max-width:520px){#bba-account .cloud-top{flex-wrap:wrap}#bba-account .cloud-panel{padding:12px}#bba-account .cloud-overview>div{padding:8px}#bba-account .cloud-tabs button{font-size:.78rem}}
