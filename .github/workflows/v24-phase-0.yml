@@ -64,5 +64,6 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/db-fixture" --no-audit --no-fund --ignore-scripts --no-package-lock @electric-sql/pglite@0.6.1
           schema="$RUNNER_TEMP/v23_4_schema_reference.sql"
-          curl --fail --silent --show-error --location --max-time 30 +            https://raw.githubusercontent.com/i54N7/PC-Black-Box-AI/e359ab55629f2546ee111f75612bb06d25da647e/BBA_V25_Deploy/sql/v23_4_schema_reference.sql +            --output "$schema"
+          schema_url="https://raw.githubusercontent.com/i54N7/PC-Black-Box-AI/e359ab55629f2546ee111f75612bb06d25da647e/BBA_V25_Deploy/sql/v23_4_schema_reference.sql"
+          curl --fail --silent --show-error --location --max-time 30 --output "$schema" "$schema_url"
           node docs/v24/validate-schema.mjs "$schema" "$RUNNER_TEMP/db-fixture/node_modules/@electric-sql/pglite/dist/index.js"
