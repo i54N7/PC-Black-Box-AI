@@ -238,6 +238,53 @@ def incident_messages(data):
         pairs=[(n+1,row[i]) for n,row in enumerate(rows) if row[i] is not None]
         values=[v for _,v in pairs]
         stats.append({'metric':name,'available':len(values),'missing':len(rows)-len(values),'average':round(sum(values)/len(values),1) if values else None,'peak':max(values) if values else None,'first_peak_sample':max(pairs,key=lambda p:p[1])[0] if pairs else None,'minimum':min(values) if values else None,'threshold_samples':sum(v>= (95 if i==0 else 90) for v in values) if i<2 else None})
-    prompt='You are SAKER AI, BBA read-only incident analyst. Analyze ONLY the provided simulated CPU/RAM/GPU sequence. Answer in requested Arabic (natural Saudi) or English. Use the supplied statistics exactly, distinguish missing values from zero, use one-based sample indices, no GPU alert threshold is defined. Do not invent time, hardware, faults, causality, health or comparisons. Give concise observations and conditional safe troubleshooting if readings were real. No personal data, no commands, no diagnosis. Clearly state simulated data. At most 120 words, plain text.'
+    prompt = """You are SAKER AI, BBA incident evidence prioritizer. All readings are simulated. Choose the order of the five supplied evidence topics according to their relevance to this incident: utilization, peaks, ranges, missing, thresholds. Return ONLY a JSON object with key order, containing each of these five identifiers exactly once. No prose, extra keys, numbers, recommendations, diagnoses or invented facts. BBA will render verified evidence and safe guidance itself."""
     payload={'language':lang,'scenario':scenario,'sample_count':len(rows),'columns':['CPU','RAM','GPU'],'statistics':stats,'simulated_samples':rows}
     return [{'role':'system','content':prompt},{'role':'user','content':json.dumps(payload,ensure_ascii=False)}]
+
+
+INCIDENT_TOPICS = ('utilization','peaks','ranges','missing','thresholds')
+
+def incident_evidence(messages, order):
+    payload=json.loads(messages[-1]['content'])
+    stats=payload['statistics']
+    ar=payload['language']=='ar'
+    total=payload['sample_count']
+    def pct(v):
+        return ('غير متاح' if ar else 'unavailable') if v is None else f'{v:g}%'
+    available=[s for s in stats if s['average'] is not None]
+    top=max((s['average'] for s in available),default=None)
+    leaders=' / '.join(s['metric'] for s in available if s['average']==top)
+    average='؛ '.join(s['metric']+' '+pct(s['average']) for s in stats)
+    peak='؛ '.join(s['metric']+' '+pct(s['peak'])+((f" (القراءة {s['first_peak_sample']})" if ar else f" (sample {s['first_peak_sample']})") if s['peak'] is not None else '') for s in stats)
+    ranges='؛ '.join(s['metric']+' '+pct(s['minimum'])+' – '+pct(s['peak']) for s in stats)
+    missing='؛ '.join(s['metric']+' '+str(s['missing'])+'/'+str(total) for s in stats)
+    alerts='؛ '.join(s['metric']+' '+(str(s['threshold_samples'])+'/'+str(s['available']) if s['available'] else ('غير متاح' if ar else 'unavailable')) for s in stats[:2])
+    blocks={
+        'utilization':('متوسط الاستخدام: '+average+('. أعلى متوسط مسجل: '+leaders+'.' if leaders else '.') if ar else 'Average utilization: '+average+('. Highest recorded average: '+leaders+'.' if leaders else '.')),
+        'peaks':('الذروة وأول قراءة بلغت الذروة: ' if ar else 'Peaks and first peak sample: ')+peak+'.',
+        'ranges':('نطاق القراءات المتاحة: ' if ar else 'Available reading ranges: ')+ranges+'.',
+        'missing':('القراءات المفقودة: ' if ar else 'Missing readings: ')+missing+('. القيم المفقودة ليست صفراً.' if ar else '. Missing is not zero.'),
+        'thresholds':('عدد القراءات المتاحة التي بلغت حدود التنبيه التجريبي (CPU 95% وRAM 90%): ' if ar else 'Available readings reaching demo thresholds (CPU 95%, RAM 90%): ')+alerts+('. لا يوجد حد تنبيه GPU معتمد.' if ar else '. No GPU alert threshold is defined.')
+    }
+    guidance=[]
+    if any(s['missing'] for s in stats):
+        guidance.append('لو كانت القراءات حقيقية، تحقق من مصدر القياس قبل تفسير الفجوات.' if ar else 'For real readings, check the measurement source before interpreting gaps.')
+    if any(s['threshold_samples'] for s in stats[:2]):
+        guidance.append('لو كانت القراءات حقيقية، راجع العمليات والحمل وقت التنبيه في إدارة المهام.' if ar else 'For real readings, review processes and workload at the alert in Task Manager.')
+    guidance.append('نسبة الاستخدام وحدها لا تثبت وجود عطل أو ارتفاع حرارة أو الحاجة إلى ترقية أو تبريد. يلزم توفر درجات الحرارة والترددات وسياق الحمل لتقييم ذلك.' if ar else 'Utilization alone does not establish a fault, overheating, or a need for upgrades or cooling. Temperature, clock and workload context are needed.')
+    if not isinstance(order,list) or len(order)!=len(INCIDENT_TOPICS) or not all(isinstance(x,str) for x in order) or set(order)!=set(INCIDENT_TOPICS):
+        order=list(INCIDENT_TOPICS)
+    heading=('تحليل بيانات محاكاة — '+str(total)+' قراءة. لا يمثل تشخيصاً حقيقياً.' if ar else 'Simulated data analysis — '+str(total)+' samples. Not a real diagnosis.')
+    return '\n\n'.join([heading]+[blocks[k] for k in order]+[' '.join(guidance)])
+
+def incident_answer(messages):
+    # A model may prioritize evidence, but cannot supply displayed measurements or technical advice.
+    raw=model_answer(messages)
+    try:
+        result=json.loads(raw)
+    except (TypeError,ValueError):
+        result={}
+    order=result.get('order') if isinstance(result,dict) and set(result)=={'order'} else None
+    valid=isinstance(order,list) and len(order)==len(INCIDENT_TOPICS) and all(isinstance(x,str) for x in order) and set(order)==set(INCIDENT_TOPICS)
+    return {'answer':incident_evidence(messages,order),'mode':'evidence_prioritized' if valid else 'verified_fallback'}
