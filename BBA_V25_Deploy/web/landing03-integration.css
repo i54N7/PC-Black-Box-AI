@@ -6,6 +6,13 @@
 #bba-account [hidden], #l03-session-notice[hidden] { display: none !important; }
 #bba-account input { color: #eaf0f5; }
 #bba-account .account-row { min-width: 0; }
+.l03-mvp-nav { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 10px 14px; }
+.l03-mvp-nav [aria-current="step"] { color: var(--accent); border-color: currentColor; }
+.l03-mvp-panel { margin-block-end: 14px; overflow-wrap: anywhere; }
+.l03-mvp-panel h3 { margin-block: 0 8px; }
+.l03-mvp-panel p, .l03-event-list { font-size: 12px; line-height: 1.65; margin-block: 6px; }
+.l03-mvp-source { color: var(--accent); }
+.l03-event-list { padding-inline-start: 20px; }
 @media (max-width: 620px) {
   #l03-session-notice { margin-inline: 10px; }
   #l03-sign-in { white-space: nowrap; }

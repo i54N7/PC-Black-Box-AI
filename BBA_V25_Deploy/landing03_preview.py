@@ -81,7 +81,8 @@ def integrate_design(original):
                         '<link rel="stylesheet" href="design.css"><link rel="stylesheet" href="/account.css">'
                         '<link rel="stylesheet" href="integration.css">')
     body = replace_once(body, script.group(0), account_markup() +
-                        '<script src="design.js" defer></script><script src="integration.js" defer></script>'
+                        '<script src="mvp.js" defer></script><script src="design.js" defer></script>'
+                        '<script src="integration.js" defer></script>'
                         '<script src="legacy-account.js" defer></script>')
     body = replace_once(body, '<body>', '<body id="l03-root">')
     body = replace_once(body, '<button class="lang" id="lang">',
@@ -95,15 +96,22 @@ def integrate_design(original):
 
     js = replace_once(script.group(1),
                       "const data=()=>imported&&mode!=='enterprise'?imported:workspace?[]:mode==='enterprise'?[]:demo;const isDemo=()=>!workspace&&!imported;",
-                      "let l03SignedIn=false,l03SessionVersion=0;const isDemo=()=>!imported&&(!workspace||!l03SignedIn);"
+                      "let l03SignedIn=false,l03SessionVersion=0;const isDemo=()=>!imported&&!l03SignedIn;"
                       "const data=()=>imported&&mode!=='enterprise'?imported:isDemo()&&mode!=='enterprise'?demo:[];"
                       "document.addEventListener('bba:landing-session',e=>{if(l03SignedIn!==e.detail){"
                       "l03SignedIn=e.detail;l03SessionVersion++;imported=null;$('#detail').hidden=true;render()}});")
     # A signed-in user can still open an explicitly local JSON file. Guests see the fixture.
     js = replace_once(js, "else if(b.id==='import')modal(", "else if(b.id==='import'&&l03SignedIn)modal(")
     js = replace_once(js, "else if(b.id==='chooseFile')", "else if(b.id==='chooseFile'&&l03SignedIn)")
+    js = replace_once(js, "$('#import').disabled=mode==='enterprise';", "$('#import').disabled=mode==='enterprise'||!l03SignedIn;")
     js = replace_once(js, "let f=e.target.files[0];if(!f)return;", "let f=e.target.files[0];if(!f||!l03SignedIn)return;const sessionVersion=l03SessionVersion;")
     js = replace_once(js, "let raw=JSON.parse(await f.text()),arr=", "const text=await f.text();if(!l03SignedIn||sessionVersion!==l03SessionVersion)return;let raw=JSON.parse(text),arr=")
+    js = replace_once(js, "if(!Object.keys(o).some(k=>k!=='timestamp'))", "BbaLandingMvp.addTemperature(a,o);if(!Object.keys(o).some(k=>k!=='timestamp'))")
+    js = replace_once(js, "$('#content').innerHTML=head+inner;bindChart()", "$('#content').innerHTML=head+inner;bindChart();"
+                      "BbaLandingMvp.render({lang,mode,view,workspace,rows:data(),demo:isDemo(),imported:!!imported,signedIn:l03SignedIn})")
+    js = replace_once(js, 'else if(b.dataset.view){view=b.dataset.view;render()}',
+                      'else if(b.dataset.view){view=b.dataset.view;render();if(b.dataset.journey)'
+                      '$(\'.l03-mvp-nav [aria-current="step"]\')?.focus()}')
     body, js, style_utilities = externalize_styles(body, js)
     return body, js, css.group(1) + '\n' + style_utilities
 
@@ -123,6 +131,7 @@ def preview_assets(archive):
     assets['legacy-account.js'] = account.encode()
     assets['integration.js'] = (ASSET_ROOT / 'landing03-integration.js').read_bytes()
     assets['integration.css'] = (ASSET_ROOT / 'landing03-integration.css').read_bytes()
+    assets['mvp.js'] = (ASSET_ROOT / 'landing03-mvp.js').read_bytes()
     return assets
 
 

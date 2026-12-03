@@ -87,6 +87,7 @@ async function login(page, name='alice', alreadyOpen=false) {
     await button(page,'l03-sign-in').click();
     await dialog(page).waitFor();
   }
+  await page.waitForFunction(() => !document.querySelector('#bba-account-submit').disabled);
   await button(page,'bba-account-email').fill(`${name}@bba.test`);
   await button(page,'bba-account-password').fill(SECRET_FIXTURE);
   await button(page,'bba-account-submit').click();
@@ -123,6 +124,19 @@ async function browserCase(browser, backend, viewport, name) {
     assert(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth));
     await button(page,'theme').evaluate((node)=>node.click());
     await page.screenshot({path:path.join(OUTPUT,`guest-${name}-ar.png`)});
+    const journey = (view) => page.locator(`[data-journey="${view}"]`);
+    const mvp = button(page,'l03-mvp');
+    await journey('Performance').click();
+    await waitText(mvp,'حرارة المعالج · غير متاحة');
+    assert(await button(page,'import').isDisabled());
+    await journey('Incident replay').click();
+    await waitText(mvp,'CPU 81%');
+    await page.screenshot({path:path.join(OUTPUT,`mvp-incidents-${name}-ar.png`)});
+    await journey('SAKER AI').click();
+    await waitText(mvp,'السبب غير محدد');
+    assert(await journey('SAKER AI').evaluate((node)=>node===document.activeElement));
+    await page.screenshot({path:path.join(OUTPUT,`mvp-saker-${name}-ar.png`)});
+    await journey('Overview').click();
     await button(page,'back').click();
     await button(page,'lang').click();
     assert.equal(await page.locator('html').getAttribute('dir'),'ltr');
@@ -133,16 +147,35 @@ async function browserCase(browser, backend, viewport, name) {
     await login(page,'alice',true);
     assert(await button(page,'import').isEnabled());
     await page.screenshot({path:path.join(OUTPUT,`account-${name}-en.png`)});
+    await journey('Incident replay').click();
+    assert(!(await mvp.textContent()).includes('81%'));
     await button(page,'import').click();
+    const readings = [{timestamp:'2026-01-01T00:00:00.000Z',cpu:58,cpuTempC:74},
+      {timestamp:'2026-01-01T00:01:00.000Z',cpu:82,cpuTempC:91},
+      {timestamp:'2026-01-01T00:02:00.000Z',cpu:83,cpuTempC:92}];
     await button(page,'logfile').setInputFiles({name:'offline-fixture.json',mimeType:'application/json',
-      buffer:Buffer.from(JSON.stringify({readings:[{timestamp:'2026-01-01T00:00:00Z',cpu:58}]}))});
+      buffer:Buffer.from(JSON.stringify({readings}))});
     await waitText(button(page,'state'),'Imported file');
+    await waitText(mvp,'CPU 82%');
+    assert.equal(await mvp.locator('li').count(), 2);
+    await journey('Performance').click();
+    await waitText(mvp,'92 °C');
+    const exportReady = page.waitForEvent('download');
+    await button(page,'l03-save-readings').click();
+    const download = await exportReady;
+    const exportedFile = await download.path();
+    assert.deepEqual(JSON.parse(await fs.readFile(exportedFile,'utf8')),{readings});
+    await button(page,'import').click();
+    await button(page,'logfile').setInputFiles(exportedFile);
+    await waitText(mvp,'92 °C');
+    await download.delete();
     await logout(page);
     assert.equal((await context.cookies()).filter((c)=>c.name.startsWith('__Host-bba-')).length,0);
     await waitText(button(page,'state'),'Design sample');
     assert.deepEqual(audit.errors,[]);
     assert.deepEqual(audit.unexpected,[]);
-    console.log(`PASS ${name}: pre-entry language, guest fixture, chart/timeline, theme, login, disconnected account, logout`);
+    assert(!(await mvp.textContent()).includes('92 °C'));
+    console.log(`PASS ${name}: Arabic/English, guest and account isolation, chart, incident thresholds, SAKER evidence, JSON round-trip, logout`);
   } finally { await context.close(); }
 }
 

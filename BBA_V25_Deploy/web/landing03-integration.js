@@ -14,12 +14,12 @@
     const ar = root.lang === 'ar';
     const inside = document.body.classList.contains('workspace-open');
     signIn.textContent = signedIn ? (ar ? 'حسابي' : 'My account') : (ar ? 'سجّل دخولك' : 'Sign in');
-    importButton.disabled = !signedIn;
+    importButton.disabled = !signedIn || byId('shell').dataset.mode === 'enterprise';
     importButton.title = signedIn ? '' : (ar ? 'سجّل دخولك لاستيراد ملف محلي' : 'Sign in to import a local file');
     notice.hidden = !inside;
     notice.textContent = signedIn ? (ar
-      ? 'ما فيه جهاز متصل في واجهة المعاينة. تقدر تدير تعريفات أجهزتك وسجلاتك من الحساب. الربط للقراءات المباشرة ضمن مرحلة مستقلة.'
-      : 'No device is connected to this preview. Open your account to manage device labels and archived records. Live connection is a separate phase.') : (ar
+      ? 'ما فيه جهاز متصل. تقدر تدير تعريفات الأجهزة والسجلات من حسابك أو تستورد قراءاتك من ملف محلي.'
+      : 'No device is connected. Open your account to manage device labels and archives, or import your readings from a local file.') : (ar
       ? 'أنت الآن في وضع الزائر. القراءات المعروضة توضيحية وليست من جهازك. سجّل دخولك واربط جهازك لعرض قراءاته الفعلية.'
       : 'You are in guest mode. The readings shown are illustrative and do not come from your device. Sign in and connect your device to see actual readings.');
   }
