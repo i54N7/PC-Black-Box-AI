@@ -18,9 +18,9 @@ CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; 
 
 def application(env, start):
     method, path = env.get('REQUEST_METHOD'), env.get('PATH_INFO')
-    def reply(status, body, kind='application/json; charset=utf-8'):
+    def reply(status, body, kind='application/json; charset=utf-8', extra=()):
         if not isinstance(body, bytes): body=json.dumps(body,ensure_ascii=False).encode()
-        start(status,[('Content-Type',kind),('Content-Length',str(len(body))),('Cache-Control','no-store'),('X-Content-Type-Options','nosniff'),('Referrer-Policy','no-referrer'),('X-Frame-Options','DENY'),('Content-Security-Policy',CSP)])
+        start(status,[('Content-Type',kind),('Content-Length',str(len(body))),('Cache-Control','no-store'),('X-Content-Type-Options','nosniff'),('Referrer-Policy','no-referrer'),('X-Frame-Options','DENY'),('Content-Security-Policy',CSP),*extra])
         return [b'' if method=='HEAD' else body]
     if method in ('GET','HEAD') and path=='/healthz': return reply('200 OK',{'ok':True})
     if method in ('GET','HEAD') and path in ASSETS:
@@ -28,29 +28,37 @@ def application(env, start):
         return reply('200 OK',f.read_bytes(),TYPES[f.suffix])
     if path and path.startswith('/api/account/'):
         return account_api.application(env,start)
-    if method!='POST' or path!='/api/chat': return reply('404 Not Found',{'error':'not found'})
+    if method!='POST' or path not in ('/api/chat','/api/incident-analysis'): return reply('404 Not Found',{'error':'not found'})
     host=env.get('HTTP_HOST','')
     origin=env.get('HTTP_ORIGIN','')
     allowed=os.environ.get('RENDER_EXTERNAL_URL','').rstrip('/') or os.environ.get('BBA_PUBLIC_ORIGIN','').rstrip('/')
     if not allowed or origin!=allowed or host!=allowed.split('://',1)[-1] or env.get('HTTP_SEC_FETCH_SITE') not in (None,'same-origin') or env.get('CONTENT_TYPE','').split(';')[0]!='application/json':
         return reply('403 Forbidden',{'error':'denied'})
+    incident=path=='/api/incident-analysis'
+    session_headers=[]
     try:
         n=int(env.get('CONTENT_LENGTH') or '0')
-        if not 0<n<=40000: raise ValueError('length')
-        messages=ai.build_messages(json.loads(env['wsgi.input'].read(n)))
+        if not 0<n<=(12000 if incident else 40000): raise ValueError('length')
+        payload=json.loads(env['wsgi.input'].read(n))
+        messages=ai.incident_messages(payload) if incident else ai.build_messages(payload)
     except (ValueError,TypeError,KeyError): return reply('400 Bad Request',{'error':'invalid request'})
-    if not ai.TOKEN: return reply('503 Service Unavailable',{'error':'not_configured'})
-    if not SLOTS.acquire(blocking=False): return reply('503 Service Unavailable',{'error':'busy'})
+    if incident:
+        try:
+            _,_,session_headers=account_api.session(env)
+        except account_api.ApiError as e:
+            return reply('401 Unauthorized' if e.status in (401,403) else '503 Service Unavailable',{'error':'sign_in' if e.status in (401,403) else 'unavailable'})
+    if not ai.TOKEN: return reply('503 Service Unavailable',{'error':'not_configured'},extra=session_headers)
+    if not SLOTS.acquire(blocking=False): return reply('503 Service Unavailable',{'error':'busy'},extra=session_headers)
     try:
         with LOCK:
             now=time.monotonic()
             while MINUTE and MINUTE[0]<=now-60: MINUTE.popleft()
             while DAY and DAY[0]<=now-86400: DAY.popleft()
-            if len(MINUTE)>=8 or len(DAY)>=150: return reply('429 Too Many Requests',{'error':'rate limit'})
+            if len(MINUTE)>=8 or len(DAY)>=150: return reply('429 Too Many Requests',{'error':'rate limit'},extra=session_headers)
             MINUTE.append(now); DAY.append(now)
-        return reply('200 OK',ai.scoped_answer(messages))
+        return reply('200 OK',{'answer':ai.model_answer(messages)} if incident else ai.scoped_answer(messages),extra=session_headers)
     except ai.ModelError as e:
-        return reply('503 Service Unavailable',{'error':e.code})
+        return reply('503 Service Unavailable',{'error':e.code},extra=session_headers)
     except Exception:
-        return reply('503 Service Unavailable',{'error':'model unavailable'})
+        return reply('503 Service Unavailable',{'error':'model unavailable'},extra=session_headers)
     finally: SLOTS.release()
