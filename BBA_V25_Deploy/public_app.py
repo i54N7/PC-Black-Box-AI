@@ -8,8 +8,8 @@ import ai_server as ai
 import account_api
 
 ROOT = Path(__file__).parent / 'web'
-ASSETS = {'/':'index.html','/index.html':'index.html','/app.js':'app.js','/account.js':'account.js','/account.css':'account.css','/style.css':'style.css','/welcome.jpg':'welcome.jpg','/night-flight.jpg':'night-flight.jpg','/dashboard.jpg':'dashboard.jpg','/favicon.svg':'favicon.svg'}
-TYPES = {'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.jpg':'image/jpeg','.svg':'image/svg+xml'}
+ASSETS = {'/':'index.html','/index.html':'index.html','/app.js':'app.js','/account.js':'account.js','/account.css':'account.css','/style.css':'style.css','/welcome.jpg':'welcome.jpg','/night-flight.jpg':'night-flight.jpg','/dashboard.jpg':'dashboard.jpg','/favicon.svg':'favicon.svg','/saker-email.png':'saker-email.png'}
+TYPES = {'.html':'text/html; charset=utf-8','.js':'application/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.jpg':'image/jpeg','.png':'image/png','.svg':'image/svg+xml'}
 LOCK = threading.Lock()
 MINUTE = deque()
 DAY = deque()
