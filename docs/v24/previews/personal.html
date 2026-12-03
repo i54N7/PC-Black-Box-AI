@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BBA V24 — Personal design preview</title>
+  <link rel="stylesheet" href="preview.css">
+  <script src="preview.js" defer></script>
+</head>
+<body class="workspace">
+  <a class="skip-link" href="#main" data-ar="انتقل للمحتوى">Skip to content</a>
+  <aside class="rail">
+    <a href="landing.html" class="brand view" aria-label="PC Black Box AI"><b>BB<em>A</em></b><span>PC BLACK BOX AI</span></a>
+    <nav aria-label="Personal workspace" data-ar-label="مساحة الاستخدام الشخصي">
+      <a href="#main" aria-current="page" data-ar="لوحة الأداء">Overview</a>
+      <a href="#timeline" data-ar="خط الحوادث">Incident timeline</a>
+      <a href="#evidence" data-ar="تحليل الحُرّ">SAKER evidence</a>
+    </nav>
+    <a class="back-link view" href="landing.html" data-ar="رجوع للصفحة العامة">Back to public page</a>
+  </aside>
+  <main id="main">
+    <header class="workspace-top">
+      <strong>BBA Personal</strong>
+      <div><span class="simulation" data-ar="قراءات محاكاة">Simulated data</span><button class="quiet locale" type="button">العربية</button></div>
+    </header>
+    <div class="dashboard">
+      <header class="dash-heading">
+        <div><p class="context" data-ar="معاينة تصميم V24">V24 DESIGN PREVIEW</p><h1 data-ar="لوحة الأداء">Performance overview</h1><p data-ar="استعرض مؤشرات جهاز تجريبي وراجع آخر حادثة.">Review an example device and see what changed during its latest incident.</p></div>
+        <span class="record-state" data-ar="تسجيل محاكاة">Simulation recording</span>
+      </header>
+      <section class="metrics" aria-label="Simulated utilization" data-ar-label="نسب الاستخدام المحاكاة">
+        <div><span>CPU</span><strong dir="ltr">62<small>%</small></strong><p data-ar="ذروة العينة 97٪">Sample peak 97%</p></div>
+        <div><span>RAM</span><strong dir="ltr">54<small>%</small></strong><p data-ar="ذروة العينة 78٪">Sample peak 78%</p></div>
+        <div><span>GPU</span><strong dir="ltr">29<small>%</small></strong><p data-ar="ذروة العينة 42٪">Sample peak 42%</p></div>
+      </section>
+      <div class="analysis-grid">
+        <section class="panel telemetry" aria-labelledby="telemetry-heading">
+          <header><div><h2 id="telemetry-heading" data-ar="القراءات المسجلة">Recorded telemetry</h2><p data-ar="آخر دقيقة من المحاكاة">Last simulated minute</p></div><span dir="ltr">%</span></header>
+          <div class="chart" dir="ltr">
+            <div class="axis" aria-hidden="true"><span>100</span><span>75</span><span>50</span><span>25</span><span>0</span></div>
+            <div class="plot"><canvas role="img" aria-label="Simulated chart. CPU peaks at 97 percent, RAM at 78 and GPU at 42." data-ar-label="رسم محاكاة. ذروة CPU ‏97٪ وRAM ‏78٪ وGPU ‏42٪."></canvas><div class="chart-time" aria-hidden="true"><span>12:04:00</span><span>12:04:30</span><span>12:05:00</span></div></div>
+          </div>
+          <div class="legend" dir="ltr"><span>CPU</span><span>RAM</span><span>GPU</span></div>
+        </section>
+        <section id="evidence" class="panel evidence" aria-labelledby="evidence-heading">
+          <header>
+            <img src="../../../BBA_V25_Deploy/web/saker-official.jpg" alt="" width="48" height="48">
+            <div><p class="context" dir="ltr">SAKER AI — الحُرّ</p><h2 id="evidence-heading" data-ar="ملخص الأدلة">Evidence summary</h2></div>
+          </header>
+          <p class="finding" data-ar="وصل استخدام CPU إلى 97٪ تقريبًا بمنتصف الحادثة المحاكاة ثم نزل إلى 62٪.">CPU reached 97% near the midpoint of this simulated incident and returned to 62%.</p>
+          <p class="subtle" data-ar="الارتفاع يوضح تغير الاستخدام، وما يثبت سبب العطل.">The spike describes utilization. It does not establish a root cause.</p>
+          <a href="#timeline" data-ar="استعرض خط الحادثة">View incident timeline</a>
+        </section>
+      </div>
+      <section id="timeline" class="panel timeline" aria-labelledby="timeline-heading">
+        <header><div><h2 id="timeline-heading" data-ar="خط الحوادث">Incident timeline</h2><p data-ar="عينات محاكاة معروضة للمراجعة">Simulated events in this preview</p></div></header>
+        <ul>
+          <li><time dir="ltr">12:04:31</time><div><strong data-ar="ارتفاع في استخدام CPU">CPU pressure recorded</strong><span data-ar="وصل CPU إلى ذروة العينة">CPU reached the sample peak</span></div><b dir="ltr">97%</b></li>
+          <li><time dir="ltr">12:05:00</time><div><strong data-ar="انتهاء تسجيل العينة">Sample recording complete</strong><span data-ar="آخر قراءة مسجلة لـ CPU">Latest recorded CPU sample</span></div><b dir="ltr">62%</b></li>
+        </ul>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

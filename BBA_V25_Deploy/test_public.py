@@ -1,14 +1,38 @@
 import io,json,unittest
+from html.parser import HTMLParser
 from unittest.mock import patch
 import ai_server as ai
 import public_app as p
+
+
+class PageMetadata(HTMLParser):
+ def __init__(self):
+  super().__init__()
+  self.in_title=False
+  self.title=''
+  self.open_graph={}
+
+ def handle_starttag(self,tag,attrs):
+  if tag=='title':self.in_title=True
+  if tag=='meta':
+   fields=dict(attrs)
+   prop=fields.get('property') or ''
+   if prop.startswith('og:'):self.open_graph[prop]=fields.get('content')
+
+ def handle_endtag(self,tag):
+  if tag=='title':self.in_title=False
+
+ def handle_data(self,data):
+  if self.in_title:self.title+=data
+
+
 class PublicTests(unittest.TestCase):
  def setUp(self):
   p.MINUTE.clear();p.DAY.clear()
   self.data={'question':'من مطور المشروع وش طموحه؟','language':'ar','history':[],'telemetry':{'current':[42,54,38],'samples':[],'recording':True}}
- def call(self,path='/api/chat',origin='https://demo.example',method='POST',data=None):
+ def call(self,path='/api/chat',origin='https://demo.example',method='POST',data=None,*,host='demo.example',fetch_site='same-origin'):
   b=json.dumps(self.data if data is None else data).encode();status=[]
-  env={'REQUEST_METHOD':method,'PATH_INFO':path,'HTTP_HOST':'demo.example','HTTP_ORIGIN':origin,'HTTP_SEC_FETCH_SITE':'same-origin','CONTENT_TYPE':'application/json','CONTENT_LENGTH':str(len(b)),'wsgi.input':io.BytesIO(b)}
+  env={'REQUEST_METHOD':method,'PATH_INFO':path,'HTTP_HOST':host,'HTTP_ORIGIN':origin,'HTTP_SEC_FETCH_SITE':fetch_site,'CONTENT_TYPE':'application/json','CONTENT_LENGTH':str(len(b)),'wsgi.input':io.BytesIO(b)}
   with patch.dict('os.environ',{'RENDER_EXTERNAL_URL':'https://demo.example'}): out=b''.join(p.application(env,lambda s,h:status.append(s)))
   return status[0],out
  def test_founder(self):
@@ -19,6 +43,24 @@ class PublicTests(unittest.TestCase):
   with patch.object(ai,'TOKEN','test'),patch.object(ai,'scope_allowed',return_value='DENY'),patch.object(ai,'model_answer') as m:
    self.assertEqual(json.loads(self.call()[1])['scope'],'denied');m.assert_not_called()
  def test_origin(self):self.assertTrue(self.call(origin='https://evil.example')[0].startswith('403'))
+ def test_exact_origin_and_fetch_site(self):
+  with patch.object(ai,'TOKEN','test'),patch.object(ai,'model_answer') as model:
+   self.assertEqual(self.call(host='bbasaker.com',origin='https://bbasaker.com')[0],'200 OK')
+   self.assertTrue(self.call(host='bbasaker.com.invalid',origin='https://bbasaker.com.invalid')[0].startswith('403'))
+   self.assertTrue(self.call(host='bbasaker.com',origin='https://bbasaker.com',fetch_site='same-site')[0].startswith('403'))
+   model.assert_not_called()
+ def test_protected_ai_requires_session(self):
+  routes={
+   '/api/incident-analysis':{'language':'en','scenario':'normal','samples':[[42,54,38]],'consent':True},
+   '/api/agent':{'question':'List my devices','language':'en','consent':True,'current':[42,54,38]},
+  }
+  with patch.object(ai,'TOKEN','test'),patch.object(ai,'model_answer') as model:
+   for route,payload in routes.items():
+    with self.subTest(route=route):
+     status,body=self.call(route,data=payload)
+     self.assertTrue(status.startswith('401'))
+     self.assertEqual(json.loads(body),{'error':'sign_in'})
+   model.assert_not_called()
  def test_hidden(self):self.assertTrue(self.call('/ai_server.py',method='GET')[0].startswith('404'))
  def test_home(self):self.assertTrue(self.call('/',method='GET')[0].startswith('200'))
  def test_schema(self):self.assertTrue(self.call(data={'question':'x'})[0].startswith('400'))
@@ -75,5 +117,18 @@ class PublicTests(unittest.TestCase):
     self.assertEqual(client.chat.completions.create.call_args.kwargs['response_format'],ai.SCOPE_FORMAT)
  def test_favicon(self):self.assertTrue(self.call('/favicon.svg',method='GET')[0].startswith('200'))
  def test_brand_title(self):
-  html=self.call('/',method='GET')[1].decode();self.assertIn('<title>PC BLACK BOX AI | BBA</title>',html);self.assertIn('og:image',html);self.assertNotIn('V0.25</title>',html)
+  status,body=self.call('/',method='GET')
+  self.assertEqual(status,'200 OK')
+  metadata=PageMetadata()
+  metadata.feed(body.decode())
+  self.assertEqual(metadata.title,'PC Black Box AI | V23.4 Preview')
+  self.assertEqual(metadata.open_graph['og:title'],'PC Black Box AI | BBA')
+  self.assertEqual(metadata.open_graph['og:type'],'website')
+  self.assertEqual(metadata.open_graph['og:url'],'https://bbasaker.com/')
+  self.assertEqual(metadata.open_graph['og:image'],'https://bbasaker.com/night-flight.jpg')
+  self.assertTrue(metadata.open_graph['og:description'].strip())
+  self.assertTrue(metadata.open_graph['og:image:alt'].strip())
+  status,image=self.call('/night-flight.jpg',method='GET')
+  self.assertEqual(status,'200 OK')
+  self.assertTrue(image.startswith(b'\xff\xd8\xff'))
 if __name__=='__main__':unittest.main()
