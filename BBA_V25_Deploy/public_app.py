@@ -6,6 +6,7 @@ from collections import deque
 from pathlib import Path
 import ai_server as ai
 import account_api
+import agent
 
 ROOT = Path(__file__).parent / 'web'
 ASSETS = {'/':'index.html','/index.html':'index.html','/app.js':'app.js','/account.js':'account.js','/account.css':'account.css','/style.css':'style.css','/welcome.jpg':'welcome.jpg','/night-flight.jpg':'night-flight.jpg','/dashboard.jpg':'dashboard.jpg','/favicon.svg':'favicon.svg','/saker-email.png':'saker-email.png'}
@@ -28,23 +29,24 @@ def application(env, start):
         return reply('200 OK',f.read_bytes(),TYPES[f.suffix])
     if path and path.startswith('/api/account/'):
         return account_api.application(env,start)
-    if method!='POST' or path not in ('/api/chat','/api/incident-analysis'): return reply('404 Not Found',{'error':'not found'})
+    if method!='POST' or path not in ('/api/chat','/api/incident-analysis','/api/agent'): return reply('404 Not Found',{'error':'not found'})
     host=env.get('HTTP_HOST','')
     origin=env.get('HTTP_ORIGIN','')
     allowed=os.environ.get('RENDER_EXTERNAL_URL','').rstrip('/') or os.environ.get('BBA_PUBLIC_ORIGIN','').rstrip('/')
     if not allowed or origin!=allowed or host!=allowed.split('://',1)[-1] or env.get('HTTP_SEC_FETCH_SITE') not in (None,'same-origin') or env.get('CONTENT_TYPE','').split(';')[0]!='application/json':
         return reply('403 Forbidden',{'error':'denied'})
     incident=path=='/api/incident-analysis'
+    is_agent=path=='/api/agent'
     session_headers=[]
     try:
         n=int(env.get('CONTENT_LENGTH') or '0')
         if not 0<n<=(12000 if incident else 40000): raise ValueError('length')
         payload=json.loads(env['wsgi.input'].read(n))
-        messages=ai.incident_messages(payload) if incident else ai.build_messages(payload)
+        messages=agent.validate(payload) if is_agent else ai.incident_messages(payload) if incident else ai.build_messages(payload)
     except (ValueError,TypeError,KeyError): return reply('400 Bad Request',{'error':'invalid request'})
-    if incident:
+    if incident or is_agent:
         try:
-            _,_,session_headers=account_api.session(env)
+            token,_,session_headers=account_api.session(env)
         except account_api.ApiError as e:
             return reply('401 Unauthorized' if e.status in (401,403) else '503 Service Unavailable',{'error':'sign_in' if e.status in (401,403) else 'unavailable'})
     if not ai.TOKEN: return reply('503 Service Unavailable',{'error':'not_configured'},extra=session_headers)
@@ -56,7 +58,9 @@ def application(env, start):
             while DAY and DAY[0]<=now-86400: DAY.popleft()
             if len(MINUTE)>=8 or len(DAY)>=150: return reply('429 Too Many Requests',{'error':'rate limit'},extra=session_headers)
             MINUTE.append(now); DAY.append(now)
-        return reply('200 OK',ai.incident_answer(messages) if incident else ai.scoped_answer(messages),extra=session_headers)
+        return reply('200 OK',agent.answer(messages,token) if is_agent else ai.incident_answer(messages) if incident else ai.scoped_answer(messages),extra=session_headers)
+    except account_api.ApiError as e:
+        return reply('401 Unauthorized' if e.status in (401,403) else '503 Service Unavailable',{'error':'sign_in' if e.status in (401,403) else 'unavailable'},extra=session_headers)
     except ai.ModelError as e:
         return reply('503 Service Unavailable',{'error':e.code},extra=session_headers)
     except Exception:
