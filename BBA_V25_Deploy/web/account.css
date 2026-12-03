@@ -28,3 +28,11 @@
 #bba-account #cloud-report,#bba-account #cloud-sample{font-family:inherit;line-height:1.7;margin:10px 0}
 #bba-account :focus-visible{outline:2px solid #61d6ee;outline-offset:2px}
 @media(max-width:520px){#bba-account .cloud-top{flex-wrap:wrap}#bba-account .cloud-panel{padding:12px}#bba-account .cloud-overview>div{padding:8px}#bba-account .cloud-tabs button{font-size:.78rem}}
+
+/* Keep memory tablist in normal flow, independent of the main navigation. */
+#bba-account{box-sizing:border-box;margin:auto;inset:0;max-width:calc(100% - 28px);max-height:calc(100dvh - 28px);overscroll-behavior:contain}
+#bba-account .cloud-tabs{position:static;inset:auto;width:100%;box-sizing:border-box;z-index:auto}
+#bba-account .cloud-tabs button{display:block;min-width:0;line-height:1.4;font-weight:600;border:1px solid transparent;color:#a9c7d6}
+#bba-account .cloud-tabs button[aria-selected=true]{color:#e4faff;border-color:#388ba3}
+#bba-account #cloud-count-devices,#bba-account #cloud-count-incidents{unicode-bidi:isolate;text-align:start}
+#bba-account .account-head{position:sticky;top:0;z-index:3;background:#102b3a;padding:6px 0;box-shadow:0 5px 12px #081c2a55}
