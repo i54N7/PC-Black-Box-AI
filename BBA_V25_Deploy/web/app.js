@@ -203,8 +203,9 @@ async function enterApp() {
 function openWelcome(){hideAssistant();if(!$('alert-toast').hidden)closeToast();if(settings.open)settings.close();clearTimeout(launchTimer);$('startup').hidden=true;$('app-shell').hidden=true;$('app-shell').classList.remove('app-settled');$('welcome').hidden=false;window.scrollTo(0,0);$('enter-app').focus({preventScroll:true});}
 function finishLaunch(){openWelcome();}
 $('skip-startup').addEventListener('click',finishLaunch);
-$('enter-app').addEventListener('click',enterApp);
+document.addEventListener('bba:enter-dashboard',enterApp);
 $('replay-welcome').addEventListener('click',openWelcome);
+document.addEventListener('bba:account-signed-out',()=>{hideAssistant();aiHistory=[];$('ai-messages').replaceChildren();$('ai-input').value='';if(recording)setRecording(false);autoStarted=false;openWelcome();});
 launchTimer=setTimeout(finishLaunch,matchMedia('(prefers-reduced-motion: reduce)').matches?80:4800);
 
 const AI_PREVIEW=false;
