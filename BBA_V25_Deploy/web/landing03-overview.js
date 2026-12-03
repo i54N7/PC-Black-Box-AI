@@ -51,10 +51,17 @@
     details.textContent = ar ? 'تفاصيل النسخة' : 'Edition details';
     const nav = below.querySelector('.l03-overview-links');
     if (!below.querySelector('.l03-edition-section')) {
-      const sections = item.sections.map(() => {
+      const views = mode === 'personal' ? ['Performance','SAKER AI','Benchmark','Devices'] : ['Devices','Devices','Security events','Audit history'];
+      const sections = item.sections.map((_,index) => {
         const section = document.createElement('section');
         section.className = 'section feature l03-edition-section';
-        section.append(document.createElement('h2'),document.createElement('p'));
+        const narrative = document.createElement('div');
+        const open = document.createElement('button');
+        open.type = 'button';
+        open.className = 'outline cinema-edition-open';
+        open.dataset.cinemaWorkspace = views[index];
+        narrative.append(document.createElement('p'),open);
+        section.append(document.createElement('h2'),narrative);
         return section;
       });
       sections[0].id = 'l03-overview-details';
@@ -63,7 +70,8 @@
     below.querySelectorAll('.l03-edition-section').forEach((section,i) => {
       const [titleAr,titleEn,descAr,descEn] = item.sections[i];
       section.firstElementChild.textContent = local([titleAr,titleEn]);
-      section.lastElementChild.textContent = local([descAr,descEn]);
+      section.querySelector('p').textContent = local([descAr,descEn]);
+      section.querySelector('button').textContent = ar ? 'جرّب في مساحة العمل ↗' : 'Try in workspace ↗';
     });
   }
 

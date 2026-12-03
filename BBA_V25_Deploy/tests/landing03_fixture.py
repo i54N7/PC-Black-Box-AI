@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, os.environ.get('BBA_FIXTURE_APP_ROOT') or str(Path(__file__).resolve().parents[1]))
 
 import account_api
 import landing03_preview

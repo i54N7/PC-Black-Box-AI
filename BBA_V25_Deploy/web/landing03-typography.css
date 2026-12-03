@@ -1,0 +1,174 @@
+@font-face {
+  font-family: Inter;
+  src: url('fonts/inter.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'IBM Plex Sans Arabic';
+  src: url('fonts/plex-ar-400.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'IBM Plex Sans Arabic';
+  src: url('fonts/plex-ar-600.woff2') format('woff2');
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'IBM Plex Sans Arabic';
+  src: url('fonts/plex-ar-700.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+}
+
+:root {
+  --bba-font: Inter, 'Segoe UI', sans-serif;
+  --body-size: 1rem;
+  --control-size: .9375rem;
+  --label-size: .875rem;
+  --section-size: clamp(1.5rem, 2.15vw, 2rem);
+  --dashboard-size: clamp(1.75rem, 2.5vw, 2.25rem);
+  --metric-size: clamp(2rem, 2.7vw, 3rem);
+  --headline-size: clamp(4rem, 6.1vw, 6rem);
+}
+:root[lang="ar"] { --bba-font: 'IBM Plex Sans Arabic', Inter, 'Segoe UI', sans-serif; }
+#l03-root, .l03-download { font: 400 var(--body-size)/1.6 var(--bba-font); }
+#l03-root.rtl :is(.side button, .content, input),
+#l03-root :is(button, input, select, textarea, .rows),
+.l03-download :is(button, input, select) { font-family: var(--bba-font); }
+#l03-root :is(button, .nav a:not(.brand), .ctas a, .l03-overview-links a),
+.l03-download :is(button, .secondary) { font-size: var(--control-size); line-height: 1.38; font-weight: 600; }
+#l03-root :is(button, .ctas a), .l03-download :is(button, .secondary) { min-height: 40px; }
+#l03-root :is(p, .rows td, .health-list, .dialog, label, .eventline, .evrow),
+.l03-download :is(p, .notice) { font-size: var(--body-size); line-height: 1.62; }
+#l03-root :is(.switch button, .side button, .navright button, .l03-mvp-nav button, .range button) { padding-block: 9px; }
+#l03-root .cinema-hero .nav { max-width: 1520px; min-height: 64px; }
+#l03-root .cinema-hero .navlinks { gap: clamp(13px, 2.25vw, 34px); }
+#l03-root .cinema-hero .navright { gap: 7px; }
+#l03-root .cinema-hero .intro { width: min(870px,100%); padding-block-start: clamp(117px,16svh,172px); }
+#l03-root .cinema-hero .intro h1,
+#l03-root.rtl .cinema-hero .intro h1 { font-size: var(--headline-size); line-height: 1.07; font-weight: 700; letter-spacing: -.06em; }
+#l03-root.rtl .cinema-hero .intro h1 { line-height: 1.18; letter-spacing: -.018em; }
+#l03-root .cinema-hero .intro p { max-width: 54ch; font-size: clamp(1.0625rem,1.3vw,1.25rem); line-height: 1.65; }
+#l03-root .cinema-hero .intro .eyebrow,
+#l03-root :is(.eyebrow, .navgroup, .edition, .metric-top, .captionbar, .footerline, .trail, .status,
+  .hint, .legend, .rows th, .rows small, .metric small, .times, .sitefooter,
+  .l03-mvp-source, .saker p, .sakertext, .evidence small, .cinema-reading, .cinema-sample-values) {
+  font-size: var(--label-size); line-height: 1.5;
+}
+#l03-root.rtl :is(.eyebrow, .navgroup, .edition, .hint) { letter-spacing: 0; }
+#l03-root .cinema-chapter { inset-block-start: 105px; gap: 12px 22px; }
+#l03-root :is(.cinema-chapter-title, .dialog h2, #bba-account-title),
+#l03-root .below h2,
+#l03-root .l03-edition-section h2,
+.l03-download .l03-download-panel h2 { font-size: var(--section-size); font-weight: 700; line-height: 1.22; letter-spacing: -.025em; }
+#l03-root.rtl :is(.cinema-chapter-title, .dialog h2, #bba-account-title, .dashheader h2, .below h2) { letter-spacing: -.008em; }
+#l03-root .cinema-chapter-copy { max-width: 47ch; line-height: 1.5; }
+#l03-root .cinema-hero .dashheader h2 { font-size: var(--dashboard-size); font-weight: 700; line-height: 1.17; letter-spacing: -.038em; }
+#l03-root .cinema-hero .dashheader p,
+#l03-root.light .cinema-hero .dashheader p { font-size: var(--body-size); line-height: 1.55; }
+#l03-root .cinema-hero .content { padding: 19px 24px; }
+#l03-root .cinema-hero .showhead { padding: 9px 16px; }
+#l03-root .cinema-hero .shell { grid-template-columns: clamp(194px,15vw,238px) minmax(0,1fr); }
+#l03-root .cinema-hero .shell .app { min-width: 0; }
+#l03-root .cinema-hero .appbar { gap: 10px; min-height: 56px; }
+#l03-root .cinema-hero .appbar .buttons, #l03-root .cinema-hero .showhead { flex-wrap: wrap; }
+#l03-root .cinema-hero .metrics .metric strong { font-size: var(--metric-size); font-weight: 650; font-variant-numeric: tabular-nums; }
+#l03-root .cinema-hero .metrics .metric .spark { max-inline-size: clamp(48px,5vw,82px); }
+#l03-root .cinema-hero .workgrid { gap: 16px; }
+#l03-root .cinema-hero .personal-layout { grid-template-columns: minmax(0,1fr) minmax(235px,300px); gap: 16px; }
+#l03-root .cinema-hero .content :is(.paneltop h3, #l03-mvp-title, #l03-workspace-title, .saker h3) { font-size: var(--section-size); line-height: 1.24; font-weight: 600; }
+#l03-root .cinema-hero .content .saker-rail .saker h3 { font-size: var(--body-size); }
+#l03-root .cinema-hero :is(.paneltop, .footerline, .captionbar) { flex-wrap: wrap; }
+#l03-root .cinema-hero .rows td { vertical-align: middle; white-space: normal; overflow-wrap: anywhere; }
+#l03-root .cinema-hero .rows th { white-space: normal; }
+#l03-root .l03-mvp-panel :is(p, ol) { font-size: var(--body-size); }
+#l03-root .cinema-hero #content[data-cinema-view="Performance"] #l03-mvp { gap: 8px 18px; }
+#l03-root .cinema-hero #content[data-cinema-view="Performance"] #l03-mvp .l03-mvp-source { color: var(--accent); }
+#l03-root .cinema-hero #content[data-cinema-view="Performance"] #l03-mvp h3 { font-size: var(--body-size); }
+#l03-root .cinema-hero .chart { min-width: 0; }
+#l03-root .cinema-hero .chart svg { height: clamp(14.375rem,26vh,19rem); width:100%; }
+#l03-root .cinema-hero .chart svg text { font: 400 var(--label-size) var(--bba-font); fill: #b9cedf; }
+.cinema-chart-gridline { stroke:#a7c6d637; }
+.cinema-chart-cursor { stroke:#b8e7f7; stroke-dasharray: 4 5; }
+.cinema-chart-marker { fill:#b8e7f7; }
+#l03-root.light :is(.cinema-chart-cursor,.cinema-chart-gridline) { stroke:#416f91; }
+#l03-root.light .cinema-chart-marker { fill:#254f72; }
+#l03-root.light .cinema-chart-series:nth-last-child(5) { stroke:#006782; }
+#l03-root.light .cinema-chart-series:nth-last-child(4) { stroke:#284fbb; }
+#l03-root.light .cinema-chart-series:nth-last-child(3) { stroke:#7039a3; }
+#l03-root .cinema-hero .cinema-inspector { font-size: var(--label-size); }
+#l03-root .cinema-hero .cinema-scrub { min-block-size: 40px; margin: 0; }
+#l03-root .cinema-hero .cinema-reading { font-size: 1.125rem; }
+#l03-root .cinema-hero :is(.emptychart, .charttip) { font-size: var(--label-size); }
+#l03-root .cinema-hero .timeline button { min-inline-size: 42px; }
+#l03-root #bba-account :is(button, select, input) { font-size: var(--control-size); }
+#l03-root #bba-account :is(p, label, .account-row input) { font-size: var(--body-size); }
+#l03-root #bba-account :is(.cloud-overview span, .cloud-device-card span, .cloud-legend, #smart-meta span, #smart-hash, #intel-status, #bba-google-group > span) { font-size: var(--label-size); }
+#l03-root #bba-account svg text { font-size: var(--label-size); }
+.l03-download .l03-download-panel { padding: clamp(20px,5vw,46px); }
+.l03-download .l03-download-panel h1 { font-size: var(--dashboard-size); }
+.l03-download .l03-download-panel p { max-width: 62ch; }
+#l03-root .cinema-hero .cinema-replay-controls { display:flex; flex-wrap:wrap; gap:.35rem; }
+#l03-root .cinema-hero .cinema-replay-controls button { flex:1; padding-inline:.45rem; }
+#l03-root .cinema-hero .timeline button { width:auto; height:auto; min-inline-size:2.6rem; min-block-size:2.6rem; }
+#l03-root .cinema-hero .timeline::before { top:50%; }
+#l03-root .cinema-hero .eventline { font-variant-numeric:tabular-nums; }
+#l03-root .cinema-hero .cinema-saker-header { display:flex; align-items:center; gap:1rem; margin-block-end:1rem; }
+#l03-root .cinema-saker-header img { flex:none; inline-size:4rem; block-size:4rem; border:1px solid var(--line); border-radius:10px; }
+#l03-root .cinema-hero #content[data-cinema-view="SAKER AI"] #l03-mvp h3 { font-size:var(--section-size); }
+#l03-root .cinema-hero #content[data-cinema-view="SAKER AI"] #l03-mvp :is(p,li) { font-size:var(--body-size); }
+#l03-root .cinema-saker-next { border-block-start:1px solid var(--line); margin-block-start:1rem; padding-block-start:1rem; }
+#l03-root .cinema-saker-next h4 { font-size:var(--body-size); margin:0; }
+#l03-root .l03-event-list li { padding-block:.65rem; }
+#l03-root .l03-event-list li > button { display:block; margin-block-start:.5rem; }
+#l03-root .cinema-hero .content .paneltop h3 { margin-block:.2rem; }
+#l03-root .cinema-hero .navright, #l03-root .cinema-hero .navlinks { flex-wrap:wrap; min-width:0; }
+#l03-root .cinema-hero .side button { white-space:normal; }
+#l03-root .cinema-hero .intro :is(h1,p),#l03-root .cinema-hero .dashheader :is(h2,p) { overflow-wrap:anywhere; }
+#l03-root #detail:not([hidden]) { display:flex; justify-content:flex-end; align-items:stretch; padding:0; }
+#l03-root #detail .dialog { width:min(92vw,37rem); max-width:none; max-height:100dvh; padding:clamp(1rem,4vw,2rem); border-radius:0; border-inline-start:1px solid #a0c9df5c; overflow-y:auto; }
+#l03-root #detail .dialog h2 { padding-inline-end:2.5rem; }
+#l03-root .cinema-hero .navright button:active,#l03-root .cinema-hero .side button:active { background-color:#2a455b; }
+
+/* Enterprise uses a steel-blue control surface and explicit operational priority. */
+#l03-root[data-overview="enterprise"] .intro h1 span:first-child,
+#l03-root[data-overview="enterprise"] .l03-edition-section h2 { color: #accff4; }
+#l03-root[data-overview="enterprise"] .cinema-grid { background-color: #467bb819; }
+#l03-root .l03-overview-links a:last-child { color: #accff4; }
+#l03-root .cinema-hero .shell[data-mode="enterprise"] { --accent: #9bc9f6; --bg: #101923; --surface: #172636; --line: #a0c0dd44; }
+#l03-root .cinema-hero .shell[data-mode="enterprise"] .side { background: #132235; }
+#l03-root .cinema-hero .shell[data-mode="enterprise"] .side button.selected { color: var(--accent); background: #7eb5e82b; }
+#l03-root.light .cinema-hero .shell[data-mode="enterprise"] { --accent:#1e577c; --bg:#ecf3f9; --surface:#f8fbff; --line:#567a9854; }
+#l03-root.light .cinema-hero .shell[data-mode="enterprise"] .side { background:#d7e6f3; }
+#l03-root .cinema-hero .shell[data-mode="enterprise"] .rows td.off { color: #f3cc88; }
+#l03-root.light .cinema-hero .shell[data-mode="enterprise"] .rows td.off { color: #815400; }
+
+@media (max-width: 1160px) {
+  #l03-root .cinema-hero .personal-layout { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 760px) {
+  #l03-root .cinema-hero .shell { grid-template-columns: minmax(0,1fr); }
+  #l03-root .cinema-hero .side { border-inline-end: 0; }
+  #l03-root .cinema-hero .content { padding: 13px 14px; }
+  #l03-root .cinema-hero .nav { padding: 7px 10px; inset-inline: 12px; }
+  #l03-root .cinema-hero .intro { padding-block-start: 118px; }
+  #l03-root .cinema-hero .intro h1, #l03-root.rtl .cinema-hero .intro h1 { font-size: clamp(2.75rem,10.75vw,4.0625rem); }
+  #l03-root .cinema-chapter { inset-block-start: 90px; }
+  #l03-root .cinema-hero .showhead { padding: 7px; }
+  #l03-root .cinema-hero .appbar :is(.buttons, .trail) { flex-wrap: wrap; }
+  #l03-root .cinema-hero .nav .navright { flex-wrap: wrap; }
+  #l03-root .cinema-hero .dashheader { flex-wrap: wrap; }
+  #l03-root .cinema-hero .metrics .metric { padding: 12px; }
+  #l03-root .cinema-hero .saker-rail { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 410px) {
+  #l03-root .cinema-hero .navright :is(.primary, .lang) { padding-inline: 7px; }
+  #l03-root .cinema-hero .navright { gap: 3px; }
+  #l03-root .cinema-hero .cinema-chapter { grid-template-columns: minmax(0,1fr); }
+  #l03-root .cinema-hero .cinema-chapter .cinema-enter { grid-column: 1; grid-row: 3; width: max-content; margin: 0; }
+  #l03-root .cinema-hero .cinema-chapter .cinema-progress { grid-row: 4; }
+}

@@ -39,6 +39,8 @@ jobs:
           node --check web/landing03-integration.js
           node --check web/landing03-mvp.js
           node --check web/landing03-motion.js
+          node --check web/landing03-cinematic.js
+          node --check web/landing03-cinematic-chart.js
           node --check web/landing03-workspaces.js
           node --check web/landing03-overview.js
           node --check web/landing03-download.js

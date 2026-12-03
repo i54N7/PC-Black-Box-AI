@@ -65,7 +65,20 @@ const BbaLandingMvp = (() => {
     const source = demo ? t('عينة توضيحية ثابتة', 'Fixed demo sample') : imported
       ? t('قراءات مسجلة من ملف محلي', 'Recorded readings from a local file')
       : t('ما فيه مصدر قراءات', 'No readings source');
-    panel.append(heading, element('p', source, 'l03-mvp-source'));
+    if (view === 'SAKER AI') {
+      const handoff = element('header', '', 'cinema-saker-header');
+      const brand = element('img', '', 'cinema-saker-mark');
+      brand.src = '/landing-03/saker-official.jpg';
+      brand.alt = '';
+      brand.width = brand.height = 64;
+      const context = element('div');
+      context.append(heading,element('p',t('استقصاء مبني على أدلة القراءات','Investigation from recorded evidence')));
+      handoff.append(brand,context);
+      panel.append(handoff);
+    } else {
+      panel.append(heading);
+    }
+    panel.append(element('p', source, 'l03-mvp-source'));
     nav.after(panel);
 
     const latest = rows.at(-1);
@@ -99,14 +112,29 @@ const BbaLandingMvp = (() => {
       'Review alerts from fixed thresholds. Utilization and temperature limits indicate where to investigate.')));
     const list = element('ol', '', 'l03-event-list');
     events.slice(-8).reverse().forEach((event) => {
-      list.append(element('li', `${formatTime(event.timestamp)} · ${event.label} ${event.value}${event.unit} / ${t('حد المراجعة', 'Review threshold')} ${event.limit}${event.unit}`));
+      const row = element('li');
+      const timestamp = element('time',formatTime(event.timestamp));
+      timestamp.dateTime = event.timestamp;
+      const value = element('strong',`${event.label} ${event.value}${event.unit}`);
+      value.dir = 'ltr';
+      row.append(timestamp,' · ',value,` / ${t('حد المراجعة', 'Review threshold')} ${event.limit}${event.unit}`);
+      if (view === 'SAKER AI') {
+        const replay = element('button',t('افتح القراءة في الإعادة','Review sample in Replay'),'outline');
+        replay.type='button';
+        replay.dataset.evidenceTime=event.timestamp;
+        row.append(replay);
+      }
+      list.append(row);
     });
     panel.append(list);
     if (view === 'SAKER AI') {
-      panel.append(element('p', t('هذا ملخص قواعد محلي. خدمة SAKER AI غير متصلة والسبب غير محدد.',
+      const next = element('div','','cinema-saker-next');
+      next.append(element('h4',t('وش تراجع بعدها','What to check next')));
+      next.append(element('p', t('هذا ملخص قواعد محلي. خدمة SAKER AI غير متصلة والسبب غير محدد.',
         'This is a local rules summary. The SAKER AI service is disconnected and the cause is undetermined.')));
-      panel.append(element('p', t('قارن وقت التنبيه بالقراءات القريبة وسجل الجهاز قبل تحديد السبب.',
+      next.append(element('p', t('قارن وقت التنبيه بالقراءات القريبة وسجل الجهاز قبل تحديد السبب.',
         'Compare the alert time with adjacent readings and the device log before attributing a cause.')));
+      panel.append(next);
     }
   }
 
