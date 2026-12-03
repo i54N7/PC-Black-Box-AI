@@ -11,6 +11,8 @@ const publicFiles = {
   [prefix + 'index.html']: 'docs/v24-directions/index.html',
   [prefix + 'visuals.css']: 'docs/v24-directions/visuals.css',
   [prefix + 'visuals.js']: 'docs/v24-directions/visuals.js',
+  [prefix + 'motion.js']: 'docs/v24-directions/motion.js',
+  [prefix + 'motion.css']: 'docs/v24-directions/motion.css',
   '/BBA_V25_Deploy/web/night-flight.jpg': 'BBA_V25_Deploy/web/night-flight.jpg',
   '/BBA_V25_Deploy/web/saker-official.jpg': 'BBA_V25_Deploy/web/saker-official.jpg',
 };
@@ -23,8 +25,7 @@ const views = [
   ['enterprise', /Endpoint posture/, /حالة الأجهزة المؤسسية/],
 ];
 
-async function verify(page, key, english, arabic, device, language) {
-  const failures = [];
+async function bindFixture(page, failures) {
   page.on('pageerror', error => failures.push(error.message));
   await page.route('**/*', async route => {
     const url = new URL(route.request().url());
@@ -35,6 +36,11 @@ async function verify(page, key, english, arabic, device, language) {
     }
     return route.fulfill({ contentType: mime[path.extname(relative)], body: await fs.readFile(path.join(root, relative)) });
   });
+}
+
+async function verify(page, key, english, arabic, device, language) {
+  const failures = [];
+  await bindFixture(page, failures);
   const ar = language === 'ar';
   await page.goto(origin + prefix + '?view=' + key + '&lang=' + language, { waitUntil: 'networkidle' });
   assert.equal(await page.locator('html').getAttribute('dir'), ar ? 'rtl' : 'ltr');
@@ -58,6 +64,15 @@ async function verify(page, key, english, arabic, device, language) {
     assert.equal(await benchmark.getAttribute('aria-pressed'), 'true');
     assert.match(await page.locator('[data-assessment-note]').textContent(), ar ? /الذاكرة/ : /memory/);
     assert(await page.locator('.release button').isDisabled());
+  }
+  if (key === 'story') {
+    assert.equal(await page.locator('.motion-hero').getAttribute('data-motion'), 'off');
+    assert.equal(await page.locator('[data-chapter]').count(), 4);
+  }
+  if (key === 'enterprise') {
+    await page.locator('#endpoint-filter').selectOption('offline');
+    assert.equal(await page.locator('[data-endpoint]').count(), 1);
+    assert.match(await page.locator('.endpoint-evidence').textContent(), /E-029/);
   }
   if (key === 'console' || key === 'notebook') {
     await page.locator('[data-phase="0"]').click();
@@ -83,10 +98,70 @@ async function verify(page, key, english, arabic, device, language) {
   console.log('PASS', key, device, 'RTL/LTR, keyboard, size, offline fixture and interactions');
 }
 
+async function evidence(browser, device, width, height, language) {
+  const recording = device === 'desktop' && process.env.BBA_RECORD_MOTION !== '0'
+    ? { dir: path.join(output, 'recordings'), size: { width, height } }
+    : undefined;
+  const context = await browser.newContext({
+    viewport: { width, height }, reducedMotion: 'no-preference', recordVideo: recording,
+  });
+  const page = await context.newPage();
+  const faults = [];
+  await bindFixture(page, faults);
+  const href = key => origin + prefix + '?view=' + key + '&lang=' + language;
+  await page.goto(href('story'), { waitUntil: 'networkidle' });
+  await page.waitForFunction(() => document.querySelector('.motion-hero').dataset.motion === 'on');
+  if (recording) await page.waitForTimeout(550);
+  const sample = await page.evaluate(async () => {
+    const elapsed = [], scene = document.querySelector('.motion-sequence');
+    const end = scene.offsetHeight - innerHeight;
+    const first = performance.now();
+    let last = first; let current = first;
+    while (current - first < 6500) {
+      current = await new Promise(requestAnimationFrame);
+      elapsed.push(current - last);
+      last = current;
+      scrollTo(0, end * Math.min((current - first) / 6000, 1));
+    }
+    elapsed.shift();
+    return { elapsed, scene: document.querySelector('.motion-hero').dataset.scene };
+  });
+  assert.equal(sample.scene, '3');
+  const intervals = sample.elapsed.sort((a,b) => a-b);
+  console.log(JSON.stringify({
+    device, width, height, language, frames: intervals.length,
+    medianMs: intervals[Math.floor(intervals.length * .5)],
+    p95Ms: intervals[Math.floor(intervals.length * .95)],
+    over25Ms: intervals.filter(n => n > 25).length,
+  }));
+  await page.evaluate(() => scrollTo(0, 0));
+  const toggle = page.locator('.motion-toggle');
+  await toggle.click();
+  assert.equal(await page.locator('.motion-hero').getAttribute('data-motion'), 'off');
+  await toggle.click();
+  await page.waitForFunction(() => document.querySelector('.motion-hero').dataset.motion === 'on');
+  await page.screenshot({ path: path.join(output, 'story-' + device + '-' + language + '.png'), fullPage: true });
+  await page.goto(href('enterprise'), { waitUntil: 'networkidle' });
+  await page.locator('#endpoint-filter').selectOption('offline');
+  await page.screenshot({ path: path.join(output, 'enterprise-' + device + '-' + language + '.png'), fullPage: true });
+  assert.deepEqual(faults, []);
+  const video = page.video();
+  await context.close();
+  if (video) await video.saveAs(path.join(output, 'motion-' + language + '.webm'));
+}
+
 (async () => {
   if (output) await fs.mkdir(output, { recursive: true });
   const browser = await chromium.launch({ headless: true });
   try {
+    if (process.env.BBA_MOTION_EVIDENCE === '1') {
+      assert(output);
+      for (const lang of ['en', 'ar']) {
+        await evidence(browser, 'desktop', 1440, 960, lang);
+        await evidence(browser, 'mobile', 390, 844, lang);
+      }
+      return;
+    }
     for (const [key, english, arabic] of views) {
       for (const [device, width, height, lang] of [['desktop', 1440, 1000, 'en'], ['mobile', 390, 844, 'ar']]) {
         const page = await browser.newPage({ viewport: { width, height }, reducedMotion: 'reduce', deviceScaleFactor: 1 });
