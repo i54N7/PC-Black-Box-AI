@@ -4,6 +4,10 @@ import os
 import re
 import time
 import threading
+import secrets
+import hashlib
+import base64
+from urllib.parse import urlencode, parse_qs
 from collections import deque
 from http.cookies import SimpleCookie
 from urllib.request import Request, build_opener, HTTPRedirectHandler
@@ -11,6 +15,7 @@ from urllib.error import HTTPError, URLError
 
 ACCESS = '__Host-bba-access'
 REFRESH = '__Host-bba-refresh'
+GOOGLE_FLOW = '__Host-bba-google-pkce'
 LOCK = threading.Lock()
 LIMIT = deque()
 class NoRedirect(HTTPRedirectHandler):
@@ -87,6 +92,45 @@ def email_password(data,need_password=True):
         raise ApiError(400,'invalid_input')
     return email.strip(),password
 
+
+def flow_cookie(value='',age=0):
+    if value and not re.fullmatch(r'[A-Za-z0-9_-]{43,128}',value):
+        raise ApiError(400,'invalid_input')
+    return ('Set-Cookie',f'{GOOGLE_FLOW}={value}; Path=/; Max-Age={age}; Secure; HttpOnly; SameSite=Lax')
+
+def google_start(allowed):
+    url=os.environ.get('SUPABASE_URL','').rstrip('/')
+    if not re.fullmatch(r'https://[a-z0-9]+\.supabase\.co',url):
+        raise ApiError(503,'not_configured')
+    settings=upstream('/auth/v1/settings',method='GET')
+    if not settings.get('external',{}).get('google'):
+        raise ApiError(503,'google_unavailable')
+    verifier=secrets.token_urlsafe(48)
+    challenge=base64.urlsafe_b64encode(hashlib.sha256(verifier.encode('ascii')).digest()).decode('ascii').rstrip('=')
+    target=url+'/auth/v1/authorize?'+urlencode({'provider':'google','redirect_to':allowed+'/api/account/google/callback','code_challenge':challenge,'code_challenge_method':'s256','scopes':'openid email profile','prompt':'select_account'})
+    return target,flow_cookie(verifier,600)
+
+def google_callback(env,start,allowed):
+    headers=[flow_cookie()]
+    result='failed'
+    try:
+        if len(env.get('QUERY_STRING',''))>4096: raise ValueError()
+        q=parse_qs(env.get('QUERY_STRING',''),max_num_fields=20)
+        jar=SimpleCookie();jar.load(env.get('HTTP_COOKIE',''))
+        verifier=jar[GOOGLE_FLOW].value if GOOGLE_FLOW in jar else ''
+        codes=q.get('code',[])
+        if 'error' in q or len(codes)!=1 or not re.fullmatch(r'[A-Za-z0-9_-]{43,128}',verifier) or not re.fullmatch(r'[A-Za-z0-9_-]{16,256}',codes[0]):
+            raise ValueError()
+        tokens=upstream('/auth/v1/token?grant_type=pkce',{'auth_code':codes[0],'code_verifier':verifier})
+        a,session_cookies=session_headers(tokens)
+        public_user(upstream('/auth/v1/user',token=a,method='GET'))
+        headers.extend(session_cookies)
+        result='success'
+    except (ApiError,ValueError,TypeError,KeyError):
+        pass
+    start('303 See Other',[('Location','/?google='+result),('Cache-Control','no-store'),('Referrer-Policy','no-referrer'),('Content-Length','0'),('X-Content-Type-Options','nosniff'),*headers])
+    return [b'']
+
 def application(env,start):
     path=env.get('PATH_INFO','')
     def reply(status,body,headers=()):
@@ -95,6 +139,10 @@ def application(env,start):
         start(f'{status} {reason}', [('Content-Type','application/json; charset=utf-8'),('Cache-Control','no-store'),('Content-Length',str(len(raw))),('X-Content-Type-Options','nosniff'),('Referrer-Policy','no-referrer'),('X-Frame-Options','DENY'),*headers])
         return [raw]
     allowed=(os.environ.get('RENDER_EXTERNAL_URL') or os.environ.get('BBA_PUBLIC_ORIGIN','')).rstrip('/')
+    if path=='/api/account/google/callback':
+        if env.get('REQUEST_METHOD')!='GET' or not allowed.startswith('https://') or env.get('HTTP_HOST')!=allowed.split('://',1)[1]:
+            return reply(403,{'error':'denied'})
+        return google_callback(env,start,allowed)
     if env.get('REQUEST_METHOD')!='POST' or not allowed.startswith('https://') or env.get('HTTP_ORIGIN')!=allowed or env.get('HTTP_HOST')!=allowed.split('://',1)[1] or env.get('HTTP_SEC_FETCH_SITE') not in (None,'same-origin') or env.get('CONTENT_TYPE','').split(';')[0]!='application/json':
         return reply(403,{'error':'denied'})
     headers=[]
@@ -103,12 +151,16 @@ def application(env,start):
         if not 1<=size<=(26000 if path=='/api/account/memory' else 8192): raise ValueError()
         data=json.loads(env['wsgi.input'].read(size))
         if not isinstance(data,dict): raise ValueError()
-        if path in ('/api/account/signup','/api/account/login','/api/account/verify','/api/account/recover','/api/account/resend'):
+        if path in ('/api/account/signup','/api/account/login','/api/account/verify','/api/account/recover','/api/account/resend','/api/account/google/start'):
             with LOCK:
                 now=time.monotonic()
                 while LIMIT and LIMIT[0]<now-60: LIMIT.popleft()
                 if len(LIMIT)>=30: raise ApiError(429,'rate_limit')
                 LIMIT.append(now)
+        if path=='/api/account/google/start':
+            if data: raise ApiError(400,'invalid_input')
+            target,flow=google_start(allowed)
+            return reply(200,{'url':target},[flow])
         if path=='/api/account/memory':
             action=data.get('action')
             payload=data.get('data',{})
