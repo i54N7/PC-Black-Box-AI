@@ -13,10 +13,12 @@ const publicFiles = {
   [prefix + 'visuals.js']: 'docs/v24-directions/visuals.js',
   [prefix + 'motion.js']: 'docs/v24-directions/motion.js',
   [prefix + 'motion.css']: 'docs/v24-directions/motion.css',
+  [prefix + 'f15sa-wide.webp']: 'docs/v24-directions/f15sa-wide.webp',
+  [prefix + 'f15sa-compact.webp']: 'docs/v24-directions/f15sa-compact.webp',
   '/BBA_V25_Deploy/web/night-flight.jpg': 'BBA_V25_Deploy/web/night-flight.jpg',
   '/BBA_V25_Deploy/web/saker-official.jpg': 'BBA_V25_Deploy/web/saker-official.jpg',
 };
-const mime = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript', '.css': 'text/css', '.jpg': 'image/jpeg' };
+const mime = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript', '.css': 'text/css', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
 const views = [
   ['flight', /When it spikes/, /وقت الارتفاع/],
   ['story', /Every spike/, /كل ارتفاع/],
@@ -68,6 +70,7 @@ async function verify(page, key, english, arabic, device, language) {
   if (key === 'story') {
     assert.equal(await page.locator('.motion-hero').getAttribute('data-motion'), 'off');
     assert.equal(await page.locator('[data-chapter]').count(), 4);
+    assert.equal(await page.locator('.airframe-image').evaluate(img => img.naturalWidth), device === 'desktop' ? 3840 : 1440);
   }
   if (key === 'enterprise') {
     await page.locator('#endpoint-filter').selectOption('offline');
@@ -110,6 +113,7 @@ async function evidence(browser, device, width, height, language) {
   await bindFixture(page, faults);
   const href = key => origin + prefix + '?view=' + key + '&lang=' + language;
   await page.goto(href('story'), { waitUntil: 'networkidle' });
+  await page.locator('.airframe-image').evaluate(img => img.decode());
   await page.waitForFunction(() => document.querySelector('.motion-hero').dataset.motion === 'on');
   if (recording) await page.waitForTimeout(550);
   const sample = await page.evaluate(async () => {
@@ -150,13 +154,37 @@ async function evidence(browser, device, width, height, language) {
   if (video) await video.saveAs(path.join(output, 'motion-' + language + '.webm'));
 }
 
+async function airframeStills(browser) {
+  assert(output);
+  const context = await browser.newContext({ viewport: { width: 1440, height: 960 }, deviceScaleFactor: 2 });
+  const page = await context.newPage();
+  const faults = [];
+  await bindFixture(page, faults);
+  await page.goto(origin + prefix + '?view=story&lang=ar', { waitUntil: 'networkidle' });
+  await page.locator('.airframe-image').evaluate(img => img.decode());
+  await page.waitForFunction(() => document.querySelector('.motion-hero').dataset.motion === 'on');
+  assert.equal(await page.locator('.airframe-image').evaluate(img => img.naturalWidth), 3840);
+  for (const [name, point] of [['Hero',0],['Mid-Scroll',.40],['Close-Framing',.70]]) {
+    await page.evaluate(p => window.scrollTo(0, (document.querySelector('.motion-sequence').offsetHeight - innerHeight) * p), point);
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    if (point > 0) await page.waitForFunction(() => Number(document.querySelector('.motion-hero').dataset.scene) >= 1);
+    assert(await page.locator('.airframe-image').isVisible());
+    await page.screenshot({ path: path.join(output, 'F-15SA-' + name + '.png'), animations: 'disabled' });
+  }
+  assert.deepEqual(faults, []);
+  console.log('PASS 3 DPR 2 stills with native 3840px source');
+  await context.close();
+}
+
 (async () => {
   if (output) await fs.mkdir(output, { recursive: true });
   const browser = await chromium.launch({ headless: true });
   try {
+    if (process.env.BBA_F15_STILLS === '1') { await airframeStills(browser); return; }
     if (process.env.BBA_MOTION_EVIDENCE === '1') {
       assert(output);
-      for (const lang of ['en', 'ar']) {
+      const languages = process.env.BBA_MOTION_LANGUAGE === 'ar' ? ['ar'] : ['en', 'ar'];
+      for (const lang of languages) {
         await evidence(browser, 'desktop', 1440, 960, lang);
         await evidence(browser, 'mobile', 390, 844, lang);
       }

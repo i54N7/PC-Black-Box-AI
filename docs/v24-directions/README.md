@@ -25,3 +25,9 @@
 معاينة Enterprise على `?view=enterprise&lang=ar` فيها ملخص حالة، فلتر أجهزة، تفاصيل الدليل وسجلا حوادث وتدقيق اصطناعيان. ما فيها ربط بجهاز أو تحقق من صلاحيات مؤسسة حقيقية. بيانات الأداء والتقييم الحالية أمثلة محاكاة. اعتمادات المؤسس والمطور مأخوذة من السجل الأصلي في `BBA_V25_Deploy/ai_server.py`.
 
 لتسجيل الدليل شغّل أمر الفاحص مع متغير البيئة `BBA_MOTION_EVIDENCE=1` ومجلد إخراج. يسجل WebM للسطح، وصور desktop/mobile للغتين، وعينات frame intervals من `requestAnimationFrame` على قياس scroll محدد. حوّل التسجيل بـ `ffmpeg -i motion-ar.webm -c:v libx264 -pix_fmt yuv420p -movflags +faststart motion-ar.mp4`. القياس يخص جلسة Chromium على الجهاز الذي نفّذ الفاحص؛ تغيير viewport لا يثبت أداء جهاز جوال حقيقي، ووقت الإطار لا يقيس استهلاك تطبيق Windows الأصلي.
+
+## أصل F‑15SA ومعيار المراجعة
+
+صورة جوية فوتوغرافية لـF‑15SA سعودية التقطها Ronnie Macdonald في RIAT، ومقاس الأصل 5404×3608. الرخصة CC BY 2.0. الاشتقاقات المحلية هي WebP بعد تغيير المقاس وإزالة بيانات EXIF، مع تأطير متحرك داخل الصفحة. الخلفية الليلية أصل BBA السابق، وصورة الطائرة طبقة أمامية منفصلة. تُعرض نسخة 3840×2564 على سطح المكتب و1440×962 على الجوال، وتبقى زوايا الطائرة من الصورة الأصلية. الحركة تقريب وتحريك للكاميرا فوق أصل فوتوغرافي، بدون رندر 3D أو محاكاة طيران. [الصورة والترخيص](https://commons.wikimedia.org/wiki/File:Boeing_F-15SA_Eagle_Royal_Saudi_Air_Force_5D4_2291_(53919688252).jpg) · [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/)
+
+شغّل الفاحص مع `BBA_F15_STILLS=1` ومجلد إخراج لحفظ Hero وMid-Scroll وClose-Framing من المتصفح بدقة 2880×1920. استخدم `BBA_MOTION_EVIDENCE=1 BBA_RECORD_MOTION=0` لقياس frame intervals بدون تسجيل. احتفظ بالتسجيل في جولة مستقلة.

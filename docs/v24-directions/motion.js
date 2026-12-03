@@ -35,6 +35,11 @@
     sequence.append(hero);
     hero.classList.add('motion-hero');
     hero.insertAdjacentHTML('afterbegin', '<div class="scene-plate" aria-hidden="true"></div><div class="scene-light" aria-hidden="true"></div>');
+    const art = hero.querySelector('.hero-art');
+    art.insertAdjacentHTML('afterbegin', `<figure class="airframe"><div class="airframe-viewport"><picture>
+      <source media="(max-width: 680px)" srcset="f15sa-compact.webp">
+      <img class="airframe-image" src="f15sa-wide.webp" width="3840" height="2564" fetchpriority="high" decoding="async" alt="${t('لقطة جوية لطائرة F‑15SA سعودية تظهر جانبها وذيليها.', 'Air-to-air photograph of a Saudi F-15SA showing its side and twin tails.')}">
+      </picture></div><figcaption><span>F‑15SA</span><a href="#airframe-credit">${t('مصدر الصورة', 'Photo credit')}</a></figcaption></figure>`);
     hero.querySelector('.hero-text .eyebrow').textContent = 'PC Black Box AI · SAKER AI — الحُرّ';
     hero.querySelector('.hero-action').insertAdjacentHTML('beforeend',
       `<button class="motion-toggle" type="button" aria-pressed="false">${t('إيقاف المؤثرات', 'Pause motion')}</button>`);
@@ -43,17 +48,24 @@
     sequence.insertAdjacentHTML('beforeend', `<div class="motion-chapters" id="product-story">${chapters.map(([name,title,desc,status],i)=>
       `<section class="motion-chapter" data-chapter="${i}"><div><p class="eyebrow">${name}</p><h2>${title}</h2><p>${desc}</p><p class="delivery-label">${status}</p></div></section>`).join('')}</div>`);
     root.querySelector('.release').insertAdjacentHTML('afterend', about());
+    root.querySelector('.motion-about').insertAdjacentHTML('beforeend', `<p id="airframe-credit">${t('الصورة', 'Photograph')} · Ronnie Macdonald · <a href="https://commons.wikimedia.org/wiki/File:Boeing_F-15SA_Eagle_Royal_Saudi_Air_Force_5D4_2291_(53919688252).jpg">${t('الأصل', 'Original')}</a> · <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a> · ${t('ترميز WebP وتأطير للعرض', 'WebP encoding and display framing')}</p>`);
     root.querySelector('.public-footer').insertAdjacentHTML('beforeend', `<span>${founder} · ${credit}</span>`);
 
     const limit = matchMedia('(prefers-reduced-motion: reduce)');
     const control = hero.querySelector('.motion-toggle');
-    let paused = false, visible = false, frame = 0, current = -1;
+    let paused = false, visible = false, frame = 0, current = -1, sceneTop = 0, span = 1;
     const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
-    const stops = [[1.03,0,-1],[1.17,-6,0],[1.27,8,-5],[1.13,-4,3],[1.02,0,-1]];
+    const stops = [[1.01,0,0],[1.09,-1.8,0],[1.22,2.6,-1.5],[1.24,3.4,-.5],[1.03,0,0]];
+    const photo = hero.querySelector('.airframe-image');
+    function measure() {
+      sceneTop = sequence.getBoundingClientRect().top + window.scrollY;
+      span = Math.max(1, sequence.offsetHeight - innerHeight);
+    }
     function render() {
       frame = 0;
-      const span = Math.max(1, sequence.offsetHeight - innerHeight);
-      const p = clamp(-sequence.getBoundingClientRect().top / span, 0, 1);
+      const p = clamp((window.scrollY - sceneTop) / span, 0, 1);
+      const chapterMode = p >= .27 ? 'on' : 'off';
+      if (hero.dataset.chapterMode !== chapterMode) hero.dataset.chapterMode = chapterMode;
       const pos = p * 4, index = Math.min(3, Math.floor(pos)), offset = pos - index;
       if (current !== index) {
         current = index;
@@ -75,8 +87,8 @@
       if (paused || limit.matches || !visible || document.hidden) return;
       const ease = offset * offset * (3 - 2 * offset);
       const [scale, x, y] = stops[index].map((a,i) => a + (stops[index+1][i]-a)*ease);
-      hero.querySelector('.scene-plate').style.transform = `translate3d(${x}%,${y}%,0) scale(${scale})`;
-      hero.querySelector('.hero-art').style.transform = `translate3d(0,${Math.sin(p * Math.PI)*-20}px,0)`;
+      hero.querySelector('.scene-plate').style.transform = `translate3d(${x*.4}%,${y*.35}%,0)`;
+      photo.style.transform = `translate3d(${x}%,${y}%,0) scale(${scale})`;
     }
     function request() {
       if (visible && !document.hidden && !frame) frame = requestAnimationFrame(render);
@@ -98,7 +110,8 @@
     limit.addEventListener('change', sync);
     document.addEventListener('visibilitychange', sync);
     window.addEventListener('scroll', request, { passive: true });
-    window.addEventListener('resize', request, { passive: true });
+    window.addEventListener('resize', () => { measure(); request(); }, { passive: true });
+    measure();
     sync();
   }
 
