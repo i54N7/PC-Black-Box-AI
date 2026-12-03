@@ -139,7 +139,7 @@ function openAccount(next='profile',initial=false,reportRequest=null){
     $('cloud-detail').scrollIntoView({block:'start'});
    }
   }catch(e){
-   if(e.code==='sign_in'||e.code==='auth_failed'){setAccountUser(null);clearCloud();mode='login';if(googleResult==='failed')message('لم يكتمل تسجيل Google. تقدر تعيد المحاولة أو تستخدم البريد.','Google sign-in did not complete. Retry or use email.');}else throw e;
+   if(e.code==='sign_in'||e.code==='auth_failed'){setAccountUser(null);clearCloud();mode='login';if(googleResult==='failed'||googleResult==='success')message('ما قدرنا نستعيد جلسة Google. تقدر تعيد المحاولة أو تستخدم البريد.','Google session could not be restored. Retry or use email.');}else throw e;
   }
  });
 }
@@ -149,9 +149,10 @@ $('bba-google').addEventListener('click',()=>run(async()=>{
  if(target.origin!=='https://zccjruguycabrwrxiqhr.supabase.co'||target.pathname!=='/auth/v1/authorize'||target.searchParams.get('provider')!=='google')throw Error('redirect');
  location.assign(target.href);
 }));
-const googleResult=new URLSearchParams(location.search).get('google');
+const googleResult=new URLSearchParams(window.location.search).get('google');
 if(googleResult==='success'||googleResult==='failed'){
- const clean=new URL(location.href);clean.searchParams.delete('google');history.replaceState(null,'',clean.pathname+clean.search);
+ const clean=new URL(window.location.href);clean.searchParams.delete('google');clean.hash='';
+ try{window.history.replaceState(null,'',clean.pathname+clean.search);}catch(e){/* URL cleanup must never block authentication. */}
 }
 $('enter-app').addEventListener('click',()=>openAccount('profile',true));
 $('bba-account-open').addEventListener('click',()=>openAccount('profile'));
@@ -289,4 +290,9 @@ $('smart-share').addEventListener('click',async()=>{try{const f=new File([buildP
 
  for(const id of ['language','welcome-language','settings-language'])$(id).addEventListener('click',()=>{render();renderLists();});
  render();
+ // The callback has already exchanged the code on the server. Verify the cookie before entering.
+ if(googleResult==='success'||googleResult==='failed'){
+  $('skip-startup').click();
+  openAccount('profile',true);
+ }
 })();
