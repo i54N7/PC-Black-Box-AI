@@ -37,4 +37,6 @@ jobs:
           node --check web/app.js
           node --check web/account.js
           node --check web/landing03-integration.js
+          node --check web/landing03-mvp.js
+          node --check web/landing03-motion.js
           node --check tests/landing03_browser.cjs

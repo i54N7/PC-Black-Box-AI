@@ -108,6 +108,7 @@ async function browserCase(browser, backend, viewport, name) {
     const audit = await attach(context,backend);
     const page = await context.newPage();
     await open(page);
+    assert(!await page.locator('body').evaluate(node=>node.classList.contains('l03-motion-enabled')));
     await page.screenshot({path:path.join(OUTPUT,`after-${name}.png`)});
     assert(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth));
     await button(page,'lang').click();
@@ -229,8 +230,50 @@ async function browserAccountCases(browser, backend) {
   } finally { await context.close(); }
 }
 
+async function motionCase(browser, backend, viewport, label) {
+  const context = await browser.newContext({viewport,reducedMotion:'no-preference'});
+  try {
+    const audit = await attach(context,backend);
+    const page = await context.newPage();
+    await open(page);
+    await page.waitForFunction(()=>document.getElementById('top').classList.contains('l03-hero-motion'));
+    const sample = await page.evaluate(async () => {
+      const top = document.getElementById('top');
+      const initial = getComputedStyle(top,'::before').transform;
+      const marks = [];
+      await new Promise((done) => {
+        requestAnimationFrame(function tick(time) {
+          marks.push(time);
+          const elapsed = time - marks[0];
+          window.scrollTo(0, Math.min(200, elapsed / 4));
+          if (elapsed < 800) requestAnimationFrame(tick);
+          else done();
+        });
+      });
+      const intervals = marks.slice(1).map((time,i)=>time-marks[i]).sort((a,b)=>a-b);
+      return {changed:initial!==getComputedStyle(top,'::before').transform,
+        frames:intervals.length, fps:Number((1000*intervals.length/(marks.at(-1)-marks[0])).toFixed(1)),
+        p95Ms:Number(intervals[Math.ceil(intervals.length*0.95)-1].toFixed(1))};
+    });
+    assert(sample.changed, 'The scroll changed the approved background transform');
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await page.waitForFunction(()=>!document.body.classList.contains('l03-motion-enabled'));
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    await button(page,'openApp').click();
+    await page.locator('#sidebar [data-view="Benchmark"]').click();
+    await page.waitForFunction(()=>!document.body.classList.contains('l03-motion-enabled'));
+    await page.locator('#sidebar [data-view="Performance"]').click();
+    await page.waitForFunction(()=>document.body.classList.contains('l03-motion-enabled'));
+    await page.evaluate(()=>document.dispatchEvent(new CustomEvent('bba:benchmark-state',{detail:true})));
+    await page.waitForFunction(()=>!document.body.classList.contains('l03-motion-enabled'));
+    assert.deepEqual(audit.errors,[]);
+    assert.deepEqual(audit.unexpected,[]);
+    console.log(`PASS motion ${label}: reduced-motion, benchmark pause, CSP; rAF ${JSON.stringify(sample)}`);
+  } finally { await context.close(); }
+}
+
 async function record(browser, backend) {
-  const context = await browser.newContext({viewport:{width:1366,height:900},reducedMotion:'reduce',
+  const context = await browser.newContext({viewport:{width:1366,height:900},reducedMotion:'no-preference',
     recordVideo:{dir:OUTPUT,size:{width:1366,height:900}}});
   const page = await context.newPage();
   try {
@@ -242,9 +285,16 @@ async function record(browser, backend) {
     await attach(context,backend);
     await open(page);
     await page.waitForTimeout(900);
+    await page.mouse.wheel(0,200);
+    await page.waitForTimeout(850);
     await button(page,'openApp').click();
+    await page.locator('[data-journey="Performance"]').click();
+    await page.waitForTimeout(1100);
+    await page.locator('[data-journey="Incident replay"]').click();
     await page.locator('#content [data-point]').last().click();
-    await page.waitForTimeout(900);
+    await page.waitForTimeout(1100);
+    await page.locator('[data-journey="SAKER AI"]').click();
+    await page.waitForTimeout(1100);
     await button(page,'back').click();
     await button(page,'l03-sign-in').click();
     await page.waitForTimeout(1100);
@@ -279,6 +329,8 @@ async function backendCases(backend) {
     await browserCase(browser,backend,{width:1440,height:960},'desktop');
     await browserCase(browser,backend,{width:390,height:844},'mobile');
     await browserAccountCases(browser,backend);
+    await motionCase(browser,backend,{width:1440,height:960},'desktop');
+    await motionCase(browser,backend,{width:390,height:844},'mobile viewport');
     if (process.env.BBA_RECORD_L03 === '1') await record(browser,backend);
     console.log(`PASS integration verification, Chromium ${browser.version()}`);
   } finally { await browser.close(); backend.close(); }

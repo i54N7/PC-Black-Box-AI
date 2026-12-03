@@ -79,10 +79,10 @@ def integrate_design(original):
         raise ValueError('The verified baseline is missing its style or script')
     body = replace_once(original, css.group(0),
                         '<link rel="stylesheet" href="design.css"><link rel="stylesheet" href="/account.css">'
-                        '<link rel="stylesheet" href="integration.css">')
+                        '<link rel="stylesheet" href="integration.css"><link rel="stylesheet" href="motion.css">')
     body = replace_once(body, script.group(0), account_markup() +
                         '<script src="mvp.js" defer></script><script src="design.js" defer></script>'
-                        '<script src="integration.js" defer></script>'
+                        '<script src="integration.js" defer></script><script src="motion.js" defer></script>'
                         '<script src="legacy-account.js" defer></script>')
     body = replace_once(body, '<body>', '<body id="l03-root">')
     body = replace_once(body, '<button class="lang" id="lang">',
@@ -132,6 +132,8 @@ def preview_assets(archive):
     assets['integration.js'] = (ASSET_ROOT / 'landing03-integration.js').read_bytes()
     assets['integration.css'] = (ASSET_ROOT / 'landing03-integration.css').read_bytes()
     assets['mvp.js'] = (ASSET_ROOT / 'landing03-mvp.js').read_bytes()
+    assets['motion.js'] = (ASSET_ROOT / 'landing03-motion.js').read_bytes()
+    assets['motion.css'] = (ASSET_ROOT / 'landing03-motion.css').read_bytes()
     return assets
 
 

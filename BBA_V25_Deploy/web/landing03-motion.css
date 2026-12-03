@@ -1,0 +1,25 @@
+@keyframes l03-cinematic-drift {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(0, 38px, 0); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    #top.l03-hero-motion::before {
+      animation: l03-cinematic-drift 1s linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0 540px;
+    }
+  }
+
+  .l03-motion-enabled :is(.primary, .secondary, .outline, .switch button) {
+    transition: color 150ms ease, border-color 150ms ease, transform 150ms ease;
+  }
+  .l03-motion-enabled :is(.primary, .secondary, .outline, .switch button):active:not(:disabled) {
+    transform: translateY(1px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html, #l03-root { scroll-behavior: auto; }
+}
