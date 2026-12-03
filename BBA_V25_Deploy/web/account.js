@@ -101,7 +101,7 @@ async function api(action,body={}){
 }
 async function run(fn){if(busy)return;busy=true;render();try{await fn();}catch(e){
  if(e.code==='rate_limit')message('طلبات كثيرة، جرّب لاحقًا.','Too many requests. Try later.');
- else if(e.code==='sign_in'||(e.code==='auth_failed'&&user)){user=null;mode='login';clearCloud();message('انتهت الجلسة. سجل دخولك من جديد.','Session expired. Sign in again.');}
+ else if(e.code==='sign_in'||(e.code==='auth_failed'&&user)){setAccountUser(null);mode='login';clearCloud();message('انتهت الجلسة. سجل دخولك من جديد.','Session expired. Sign in again.');}
  else if(e.code==='not_configured')message('خدمة الحسابات غير مهيأة.','Account service not configured.');
  else message('تعذر إكمال العملية. تحقق من البيانات أو حاول لاحقًا.','Unable to complete. Check your details or try later.');
  }finally{password.value='';busy=false;render();}}
@@ -111,6 +111,7 @@ function enterDashboard(){
  entry=false;requestedTab='profile';dialog.close();
  document.dispatchEvent(new Event('bba:enter-dashboard'));
 }
+function setAccountUser(next){if(user?.id!==next?.id)document.dispatchEvent(new Event('bba:account-context-changed'));user=next;}
 async function completeSignIn(){
  if(entry){
   try{if(await loadCloud()){const saved=cloud.preferences?.language;if(saved&&saved!==document.documentElement.lang)$('settings-language').click();}}catch(e){if(e.code==='sign_in'||e.code==='auth_failed')throw e;}
@@ -126,7 +127,7 @@ function openAccount(next='profile',initial=false,reportRequest=null){
   try{
    const r=await api('me');
    if(user?.id!==r.user?.id)clearCloud();
-   user=r.user;mode='login';setTab(requestedTab);
+   setAccountUser(r.user);mode='login';setTab(requestedTab);
    await completeSignIn();
    if(reportRequest&&user&&cloud&&cloud.incidents.some(r=>r.id===reportRequest.id)){
     const own=user.id;const selected=await memory('read',{id:reportRequest.id});if(user?.id!==own)return;stopReplay();clearSmart();detail=selected;$('cloud-incidents').value=reportRequest.id;$('cloud-detail').hidden=false;$('cloud-slider').max=String(Math.max(0,detail.samples.length-1));$('cloud-slider').value='0';renderDetail();
@@ -134,7 +135,7 @@ function openAccount(next='profile',initial=false,reportRequest=null){
     $('cloud-detail').scrollIntoView({block:'start'});
    }
   }catch(e){
-   if(e.code==='sign_in'||e.code==='auth_failed'){user=null;clearCloud();mode='login';}else throw e;
+   if(e.code==='sign_in'||e.code==='auth_failed'){setAccountUser(null);clearCloud();mode='login';}else throw e;
   }
  });
 }
@@ -153,13 +154,13 @@ for(const field of [email,password,code])field.addEventListener('keydown',e=>{if
  $('bba-account-recover').addEventListener('click',()=>choose('recover'));
  $('bba-account-submit').addEventListener('click',()=>run(async()=>{
  const address=email.value.trim(),secret=password.value,otp=code.value.trim();
- if(mode==='login'){user=(await api('login',{email:address,password:secret})).user;message('تم تسجيل الدخول.','Signed in.');await completeSignIn();}
+ if(mode==='login'){setAccountUser((await api('login',{email:address,password:secret})).user);message('تم تسجيل الدخول.','Signed in.');await completeSignIn();}
  else if(mode==='signup'){await api('signup',{email:address,password:secret});mode='verify';message('إذا كان التسجيل متاحًا، تحقق من رمز البريد ومجلد Spam.','If signup is available, check your email and spam folder for a code.');}
  else if(mode==='recover'){await api('recover',{email:address});mode='recovery-code';message('تحقق من بريدك لاستعادة الحساب.','Check your email for recovery.');}
- else if(mode==='verify'||mode==='recovery-code'){recovery=mode==='recovery-code';user=(await api('verify',{email:address,token:otp,type:recovery?'recovery':'email'})).user;mode=recovery?'password':'login';code.value='';message(recovery?'اختر كلمة مرور جديدة.':'تم تأكيد الحساب.',recovery?'Choose a new password.':'Account verified.');if(!recovery)await completeSignIn();}
- else if(mode==='password'){await api('password',{password:secret});await api('logout');user=null;clearCloud();mode='login';recovery=false;message('تم تحديث كلمة المرور. سجل دخولك من جديد.','Password updated. Sign in again.');}
+ else if(mode==='verify'||mode==='recovery-code'){recovery=mode==='recovery-code';setAccountUser((await api('verify',{email:address,token:otp,type:recovery?'recovery':'email'})).user);mode=recovery?'password':'login';code.value='';message(recovery?'اختر كلمة مرور جديدة.':'تم تأكيد الحساب.',recovery?'Choose a new password.':'Account verified.');if(!recovery)await completeSignIn();}
+ else if(mode==='password'){await api('password',{password:secret});await api('logout');setAccountUser(null);clearCloud();mode='login';recovery=false;message('تم تحديث كلمة المرور. سجل دخولك من جديد.','Password updated. Sign in again.');}
  }));
- $('bba-account-logout').addEventListener('click',()=>run(async()=>{await api('logout');user=null;clearCloud();recovery=false;mode='login';email.value='';code.value='';message('تم تسجيل الخروج.','Signed out.');if(!entry){dialog.close();document.dispatchEvent(new Event('bba:account-signed-out'));}}));
+ $('bba-account-logout').addEventListener('click',()=>run(async()=>{await api('logout');setAccountUser(null);clearCloud();recovery=false;mode='login';email.value='';code.value='';message('تم تسجيل الخروج.','Signed out.');if(!entry){dialog.close();document.dispatchEvent(new Event('bba:account-signed-out'));}}));
 
 function cloudMessage(a,e){$('cloud-status').textContent=t(a,e);}
 function clearCloud(){stopReplay();clearSmart();cloud=null;detail=null;for(const id of ['cloud-devices','cloud-incidents','cloud-save-device','cloud-device-cards','cloud-graph','cloud-peaks'])$(id).replaceChildren();$('cloud-count-devices').textContent='—';$('cloud-count-incidents').textContent='—';for(const id of ['cloud-name','cloud-device-name'])$(id).value='';$('cloud-alerts').checked=true;$('cloud-lang').value=document.documentElement.lang;$('cloud-device-type').value='desktop';for(const id of ['cloud-sample','cloud-report','cloud-status'])$(id).textContent='';$('cloud-detail').hidden=true;}
