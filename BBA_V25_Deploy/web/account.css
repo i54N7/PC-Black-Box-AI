@@ -74,3 +74,6 @@
 
 /* Unified SAKER brand mark. */
 img.saker-mark{object-fit:cover;border-radius:8px;width:36px;height:36px;flex:none}.saker-heading>img.saker-mark{width:46px;height:46px;margin-top:3px}.saker-account-brand{display:flex;align-items:center;gap:10px}.saker-account-brand img,.saker-welcome-logo{object-fit:cover;border-radius:10px;flex:none}.saker-account-brand p{margin:0}.welcome-brand .saker-welcome-logo{width:52px;height:52px;align-self:center}@media(max-width:520px){.welcome-brand .saker-welcome-logo{width:42px;height:42px}}
+
+/* Google OAuth, no external scripts or token storage in JavaScript. */
+#bba-google-group:not([hidden]){display:grid;gap:8px;margin:14px 0;text-align:center}#bba-google-group>span{color:#a8c6d4;font-size:.85rem}#bba-account #bba-google{display:flex;justify-content:center;align-items:center;gap:10px;min-height:44px;background:#fff;color:#202124;border:1px solid #dadce0;border-radius:8px;font-weight:600}#bba-google svg{flex:none}
