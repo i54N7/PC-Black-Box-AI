@@ -46,3 +46,14 @@
 #bba-account .smart-export{margin-block:10px}#bba-account #smart-status{color:#b9edfa;overflow-wrap:anywhere}
 #bba-account #cloud-graph{min-height:150px}
 @media(max-width:520px){#bba-account{max-width:calc(100% - 16px);max-height:calc(100dvh - 16px);padding:12px}#bba-account .smart-report{padding:10px}#bba-account .smart-export button{flex:1 1 42%;min-width:0}#bba-account #smart-meta{grid-template-columns:1fr}#bba-account .cloud-overview strong{font-size:15px}}
+
+/* V22.3 account-first entry and always-visible profile/device shortcuts. */
+#bba-account .entry-guest{display:block;width:100%;margin-top:12px;background:transparent;border:1px solid #31566a;color:#c4deeb;min-height:44px}
+#bba-account #bba-entry-intro{margin-block:10px 18px;padding:12px 14px;background:#102638;border:1px solid #28536a;border-radius:12px}
+#bba-account #bba-entry-intro p{margin:0;line-height:1.8}
+#app-shell .bba-top-account{display:flex;align-items:center;gap:6px;min-width:0}
+#app-shell .bba-top-account button{display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;padding:9px 11px;min-height:42px;background:#102b3b;border:1px solid #31586c;color:#d9f3fa;border-radius:9px;font-size:13px}
+#app-shell .bba-top-account svg{width:17px;height:17px;fill:none;stroke:#79d8ed;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;flex:none}
+@media(min-width:1051px) and (max-width:1350px){:root{--header-height:116px}#app-shell .topbar{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:62px 54px;gap:0 12px}#app-shell nav{grid-row:2;grid-column:1/-1;justify-content:space-between;gap:8px;align-self:stretch;border-top:1px solid #24435566}#app-shell .top-actions{grid-row:1;grid-column:2}}
+@media(max-width:650px){#app-shell .topbar{padding:0 10px;gap:0 5px;grid-template-columns:minmax(0,1fr) auto}#app-shell .brand small{display:none}#app-shell .top-actions{gap:4px}#app-shell .bba-top-account{gap:4px}#app-shell .bba-top-account button{padding:6px 8px;gap:4px;font-size:11px;min-height:40px}#app-shell .bba-top-account svg{width:14px;height:14px}#app-shell #open-settings{padding:7px}#app-shell #open-settings span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}#app-shell #language{font-size:11px;padding:7px 5px}#app-shell .brand-word{font-size:23px!important}}
+@media(max-width:370px){#app-shell .bba-top-account svg{display:none}#app-shell .bba-top-account button{padding-inline:5px}#app-shell .topbar{padding-inline:7px}#app-shell .top-actions{gap:3px}}
