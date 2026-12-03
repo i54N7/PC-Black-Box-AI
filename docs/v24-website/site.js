@@ -87,6 +87,7 @@
     selectEndpoint(endpoint);
     updateMotion();
     updateLinks();
+    window.dispatchEvent(new Event('bba:locale'));
   }
 
   function setTheme() {
@@ -94,6 +95,7 @@
     themeButton.setAttribute('aria-pressed', String(theme === 'light'));
     updateLinks();
     drawCharts();
+    window.dispatchEvent(new Event('bba:theme'));
   }
 
   function drawCharts() {
