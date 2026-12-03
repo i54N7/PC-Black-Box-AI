@@ -3,7 +3,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const dialog=$('bba-account'), status=$('bba-account-status'), email=$('bba-account-email'), password=$('bba-account-password'), code=$('bba-account-code');
-let user=null,busy=false,mode='login',recovery=false,cloud=null,detail=null,tab='profile';
+let user=null,busy=false,mode='login',recovery=false,cloud=null,detail=null,tab='profile',entry=false,requestedTab='profile';
 const ar=()=>document.documentElement.lang==='ar';
 const t=(a,e)=>ar()?a:e;
 const labels={
@@ -33,6 +33,11 @@ Object.assign(labels,{
  'smart-mobile':['اقرأ التقرير هنا أو افتح PDF واحفظه من المتصفح. المشاركة المباشرة حسب دعم جهازك.','Read here or open PDF and save from your browser. Native sharing depends on device support.'],
  'smart-restart':['العودة للبداية','Restart replay']
 });
+Object.assign(labels,{
+ 'bba-top-profile-label':['حسابي','My account'],'bba-top-devices-label':['أجهزتي','My devices'],
+ 'bba-entry-note':['سجّل دخولك للوصول إلى أجهزتك وحوادثك المحفوظة، أو جرّب BBA كزائر بدون تخزين سحابي.','Sign in for your devices and saved incidents, or explore BBA as a guest without cloud storage.'],
+ 'bba-entry-guest':['المتابعة كزائر','Continue as guest']
+});
 const tabs=['profile','devices','archive'];
 function setTab(next,focus=false){if(next!==tab){stopReplay();$('cloud-status').textContent='';}tab=next;for(const v of tabs){const b=$('cloud-tab-'+v);b.setAttribute('aria-selected',String(v===tab));b.tabIndex=v===tab?0:-1;$('cloud-panel-'+v).hidden=v!==tab;}if(focus)$('cloud-tab-'+tab).focus();}
 for(const v of tabs){const b=$('cloud-tab-'+v);b.addEventListener('click',()=>setTab(v));b.addEventListener('keydown',e=>{let i=tabs.indexOf(tab),n=e.key==='Home'?0:e.key==='End'?2:e.key==='ArrowRight'?(i+(ar()?2:1))%3:e.key==='ArrowLeft'?(i+(ar()?1:2))%3:-1;if(n>=0){e.preventDefault();setTab(tabs[n],true);}});}
@@ -57,6 +62,13 @@ function render(){
  $('cloud-graph').setAttribute('aria-label',t('رسم قراءات المحاكاة','Simulated telemetry chart'));
  if(detail)renderDetail();
  $('smart-replay').textContent=replayTimer?t('إيقاف مؤقت','Pause'):t('تشغيل الإعادة','Play replay');
+ $('bba-account-title').textContent=entry?t('حيّاك في BBA','Welcome to BBA'):t('ذاكرة BBA','BBA System Memory');
+ $('bba-account-close').textContent=entry?t('رجوع','Back'):t('إغلاق','Close');
+ $('bba-account-close').disabled=busy;
+ $('bba-entry-intro').hidden=!entry;
+ $('bba-entry-guest').hidden=!entry||!!user||mode!=='login';
+ $('bba-entry-guest').disabled=busy;
+ $('bba-account-note').hidden=entry;
  $('bba-account-email-row').hidden=!!user;
  $('bba-account-password-row').hidden=!(mode==='login'||mode==='signup'||mode==='password')||(!!user&&mode!=='password');
  $('bba-account-code-row').hidden=!(mode==='verify'||mode==='recovery-code');
@@ -69,7 +81,8 @@ function render(){
  $('bba-account-logout').disabled=busy;
  $('bba-account-back').hidden=!!user||!['verify','recovery-code','recover','signup'].includes(mode);
  $('bba-account-resend').hidden=!!user||mode!=='verify';
- $('bba-cloud').hidden=!user||mode==='password';
+ $('bba-cloud').hidden=entry||!user||mode==='password';
+ $('bba-top-profile').setAttribute('title',user?t('إدارة حسابك','Manage your account'):t('تسجيل الدخول إلى حسابك','Sign in to your account'));
  document.querySelectorAll('#bba-cloud button,#bba-account-actions button,#bba-account-back,#bba-account-resend').forEach(el=>el.disabled=busy);
  password.autocomplete=mode==='signup'||mode==='password'?'new-password':'current-password';
 }
@@ -82,32 +95,62 @@ async function api(action,body={}){
 }
 async function run(fn){if(busy)return;busy=true;render();try{await fn();}catch(e){
  if(e.code==='rate_limit')message('طلبات كثيرة، جرّب لاحقًا.','Too many requests. Try later.');
- else if(e.code==='sign_in'){user=null;mode='login';clearCloud();message('انتهت الجلسة. سجل دخولك من جديد.','Session expired. Sign in again.');}
+ else if(e.code==='sign_in'||(e.code==='auth_failed'&&user)){user=null;mode='login';clearCloud();message('انتهت الجلسة. سجل دخولك من جديد.','Session expired. Sign in again.');}
  else if(e.code==='not_configured')message('خدمة الحسابات غير مهيأة.','Account service not configured.');
  else message('تعذر إكمال العملية. تحقق من البيانات أو حاول لاحقًا.','Unable to complete. Check your details or try later.');
  }finally{password.value='';busy=false;render();}}
 function choose(next){if(busy)return;mode=next;password.value='';code.value='';status.textContent='';render();}
- $('bba-account-open').addEventListener('click',()=>{
- const settings=$('settings-dialog');if(settings.open)settings.close();dialog.showModal();render();
- if(mode!=='password')run(async()=>{try{const r=await api('me');if(user?.id!==r.user?.id){clearCloud();setTab('profile');}user=r.user;mode='login';await loadCloud();}catch(e){if(e.code==='sign_in'||e.code==='auth_failed'){user=null;clearCloud();mode='login';}else throw e;}});
+function enterDashboard(){
+ if(!entry)return;
+ entry=false;requestedTab='profile';dialog.close();
+ document.dispatchEvent(new Event('bba:enter-dashboard'));
+}
+async function completeSignIn(){
+ if(entry){
+  try{if(await loadCloud()){const saved=cloud.preferences?.language;if(saved&&saved!==document.documentElement.lang)$('settings-language').click();}}catch(e){if(e.code==='sign_in'||e.code==='auth_failed')throw e;}
+  enterDashboard();
+ }else{setTab(requestedTab);await loadCloud();}
+}
+function openAccount(next='profile',initial=false){
+ if(busy||dialog.open)return;
+ entry=initial;requestedTab=next;setTab(next);status.textContent='';
+ const settings=$('settings-dialog');if(settings.open)settings.close();
+ dialog.showModal();dialog.scrollTop=0;render();
+ if(mode!=='password')run(async()=>{
+  try{
+   const r=await api('me');
+   if(user?.id!==r.user?.id)clearCloud();
+   user=r.user;mode='login';setTab(requestedTab);
+   await completeSignIn();
+  }catch(e){
+   if(e.code==='sign_in'||e.code==='auth_failed'){user=null;clearCloud();mode='login';}else throw e;
+  }
  });
- $('bba-account-close').addEventListener('click',()=>dialog.close());
- dialog.addEventListener('close',()=>{stopReplay();password.value='';code.value='';});
+}
+$('enter-app').addEventListener('click',()=>openAccount('profile',true));
+$('bba-account-open').addEventListener('click',()=>openAccount('profile'));
+$('bba-top-profile').addEventListener('click',()=>openAccount('profile'));
+$('bba-top-devices').addEventListener('click',()=>openAccount('devices'));
+$('bba-entry-guest').addEventListener('click',()=>{if(busy||user||!entry)return;clearCloud();mode='login';enterDashboard();});
+$('bba-account-close').addEventListener('click',()=>{if(!busy)dialog.close();});
+dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
+dialog.addEventListener('close',()=>{stopReplay();password.value='';code.value='';if(!dialog.open){entry=false;if(!user)mode='login';}});
+for(const field of [email,password,code])field.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&!busy){e.preventDefault();$('bba-account-submit').click();}});
  $('bba-account-login').addEventListener('click',()=>choose('login'));
  $('bba-account-signup').addEventListener('click',()=>choose('signup'));
  $('bba-account-recover').addEventListener('click',()=>choose('recover'));
  $('bba-account-submit').addEventListener('click',()=>run(async()=>{
  const address=email.value.trim(),secret=password.value,otp=code.value.trim();
- if(mode==='login'){user=(await api('login',{email:address,password:secret})).user;message('تم تسجيل الدخول.','Signed in.');await loadCloud();}
+ if(mode==='login'){user=(await api('login',{email:address,password:secret})).user;message('تم تسجيل الدخول.','Signed in.');await completeSignIn();}
  else if(mode==='signup'){await api('signup',{email:address,password:secret});mode='verify';message('إذا كان التسجيل متاحًا، تحقق من رمز البريد ومجلد Spam.','If signup is available, check your email and spam folder for a code.');}
  else if(mode==='recover'){await api('recover',{email:address});mode='recovery-code';message('تحقق من بريدك لاستعادة الحساب.','Check your email for recovery.');}
- else if(mode==='verify'||mode==='recovery-code'){recovery=mode==='recovery-code';user=(await api('verify',{email:address,token:otp,type:recovery?'recovery':'email'})).user;mode=recovery?'password':'login';code.value='';message(recovery?'اختر كلمة مرور جديدة.':'تم تأكيد الحساب.',recovery?'Choose a new password.':'Account verified.');if(!recovery)await loadCloud();}
+ else if(mode==='verify'||mode==='recovery-code'){recovery=mode==='recovery-code';user=(await api('verify',{email:address,token:otp,type:recovery?'recovery':'email'})).user;mode=recovery?'password':'login';code.value='';message(recovery?'اختر كلمة مرور جديدة.':'تم تأكيد الحساب.',recovery?'Choose a new password.':'Account verified.');if(!recovery)await completeSignIn();}
  else if(mode==='password'){await api('password',{password:secret});await api('logout');user=null;clearCloud();mode='login';recovery=false;message('تم تحديث كلمة المرور. سجل دخولك من جديد.','Password updated. Sign in again.');}
  }));
- $('bba-account-logout').addEventListener('click',()=>run(async()=>{await api('logout');user=null;clearCloud();recovery=false;mode='login';email.value='';code.value='';message('تم تسجيل الخروج.','Signed out.');}));
+ $('bba-account-logout').addEventListener('click',()=>run(async()=>{await api('logout');user=null;clearCloud();recovery=false;mode='login';email.value='';code.value='';message('تم تسجيل الخروج.','Signed out.');if(!entry){dialog.close();document.dispatchEvent(new Event('bba:account-signed-out'));}}));
 
 function cloudMessage(a,e){$('cloud-status').textContent=t(a,e);}
-function clearCloud(){stopReplay();clearSmart();cloud=null;detail=null;for(const id of ['cloud-devices','cloud-incidents','cloud-save-device','cloud-device-cards','cloud-graph','cloud-peaks'])$(id).replaceChildren();$('cloud-count-devices').textContent='—';$('cloud-count-incidents').textContent='—';for(const id of ['cloud-name','cloud-device-name'])$(id).value='';for(const id of ['cloud-sample','cloud-report','cloud-status'])$(id).textContent='';$('cloud-detail').hidden=true;}
+function clearCloud(){stopReplay();clearSmart();cloud=null;detail=null;for(const id of ['cloud-devices','cloud-incidents','cloud-save-device','cloud-device-cards','cloud-graph','cloud-peaks'])$(id).replaceChildren();$('cloud-count-devices').textContent='—';$('cloud-count-incidents').textContent='—';for(const id of ['cloud-name','cloud-device-name'])$(id).value='';$('cloud-alerts').checked=true;$('cloud-lang').value=document.documentElement.lang;$('cloud-device-type').value='desktop';for(const id of ['cloud-sample','cloud-report','cloud-status'])$(id).textContent='';$('cloud-detail').hidden=true;}
 async function memory(action,data={}){return (await api('memory',{action,data})).memory;}
 function option(select,value,label){const o=document.createElement('option');o.value=value;o.textContent=label;select.append(o);}
 async function loadCloud(){
