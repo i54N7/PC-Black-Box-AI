@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import io
 import re
+import webbrowser
 from http.cookies import CookieError, SimpleCookie
 from pathlib import Path
 from urllib.parse import parse_qs
@@ -81,11 +82,11 @@ def integrate_design(original):
         raise ValueError('The verified baseline is missing its style or script')
     body = replace_once(original, css.group(0),
                         '<link rel="stylesheet" href="design.css"><link rel="stylesheet" href="/account.css">'
-                        '<link rel="stylesheet" href="integration.css"><link rel="stylesheet" href="motion.css">')
+                        '<link rel="stylesheet" href="integration.css"><link rel="stylesheet" href="cinematic.css">')
     body = replace_once(body, script.group(0), account_markup() +
                         '<script src="mvp.js" defer></script><script src="workspaces.js" defer></script>'
                         '<script src="design.js" defer></script><script src="overview.js" defer></script>'
-                        '<script src="integration.js" defer></script><script src="motion.js" defer></script>'
+                        '<script src="integration.js" defer></script><script src="cinematic.js" defer></script>'
                         '<script src="legacy-account.js" defer></script>')
     body = replace_once(body, '<body>', '<body id="l03-root">')
     body = replace_once(body, '<button class="lang" id="lang">',
@@ -128,11 +129,13 @@ def integrate_design(original):
     js = replace_once(js, "if(!Object.keys(o).some(k=>k!=='timestamp'))", "BbaLandingMvp.addTemperature(a,o);if(!Object.keys(o).some(k=>k!=='timestamp'))")
     js = replace_once(js, "$('#content').innerHTML=head+inner;bindChart()", "$('#content').innerHTML=head+inner;bindChart();"
                       "BbaLandingMvp.render({lang,mode,view,workspace,rows:data(),demo:isDemo(),imported:!!imported,signedIn:l03SignedIn});"
-                      "BbaLandingWorkspaces.render({lang,mode,view,workspace,demo:isDemo(),signedIn:l03SignedIn})")
+                      "BbaLandingWorkspaces.render({lang,mode,view,workspace,demo:isDemo(),signedIn:l03SignedIn});"
+                      "document.dispatchEvent(new CustomEvent('bba:cockpit-render',{detail:{lang,mode,view,period,workspace,rows:data()}}))")
     js = replace_once(js, 'else if(b.dataset.view){view=b.dataset.view;render()}',
                       'else if(b.dataset.view){view=b.dataset.view;render();if(b.dataset.journey)'
                       '$(\'.l03-mvp-nav [aria-current="step"]\')?.focus()}')
     body, js, style_utilities = externalize_styles(body, js)
+    js += '\ndocument.addEventListener("DOMContentLoaded",render,{once:true});'
     return body, js, css.group(1) + '\n' + style_utilities
 
 
@@ -162,8 +165,8 @@ def preview_assets(archive):
     assets['integration.js'] = (ASSET_ROOT / 'landing03-integration.js').read_bytes()
     assets['integration.css'] = (ASSET_ROOT / 'landing03-integration.css').read_bytes()
     assets['mvp.js'] = (ASSET_ROOT / 'landing03-mvp.js').read_bytes()
-    assets['motion.js'] = (ASSET_ROOT / 'landing03-motion.js').read_bytes()
-    assets['motion.css'] = (ASSET_ROOT / 'landing03-motion.css').read_bytes()
+    assets['cinematic.js'] = (ASSET_ROOT / 'landing03-cinematic.js').read_bytes()
+    assets['cinematic.css'] = (ASSET_ROOT / 'landing03-cinematic.css').read_bytes()
     assets['workspaces.js'] = (ASSET_ROOT / 'landing03-workspaces.js').read_bytes()
     assets['overview.js'] = (ASSET_ROOT / 'landing03-overview.js').read_bytes()
     assets['download/'] = (ASSET_ROOT / 'landing03-download.html').read_bytes()
@@ -223,8 +226,12 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('archive', type=Path)
     parser.add_argument('--port', type=int, default=4173)
+    parser.add_argument('--open', action='store_true', help='Open the local site in your browser after the server binds.')
     options = parser.parse_args()
     app = create_app(options.archive)
     with make_server('127.0.0.1', options.port, app, handler_class=PreviewRequestHandler) as server:
-        print(f'http://127.0.0.1:{options.port}{PREFIX}', flush=True)
+        url = f'http://127.0.0.1:{server.server_port}{PREFIX}'
+        print(url, flush=True)
+        if options.open:
+            webbrowser.open(url)
         server.serve_forever()
