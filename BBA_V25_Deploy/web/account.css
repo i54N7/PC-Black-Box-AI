@@ -36,3 +36,13 @@
 #bba-account .cloud-tabs button[aria-selected=true]{color:#e4faff;border-color:#388ba3}
 #bba-account #cloud-count-devices,#bba-account #cloud-count-incidents{unicode-bidi:isolate;text-align:start}
 #bba-account .account-head{position:sticky;top:0;z-index:3;background:#102b3a;padding:6px 0;box-shadow:0 5px 12px #081c2a55}
+
+/* V22.2 mobile report */
+#bba-account .smart-report{border:1px solid #316075;border-radius:14px;background:#0b202e;padding:16px;margin:10px 0;min-width:0}
+#bba-account #smart-meta{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#bba-account #smart-meta>div{display:grid;gap:5px;padding:10px;background:#102638;border-radius:8px;min-width:0}
+#bba-account #smart-meta span{color:var(--muted);font-size:.8rem}#bba-account #smart-meta strong{font-size:.95rem;overflow-wrap:anywhere}
+#bba-account #smart-hash{display:block;color:#a8ccda;overflow-wrap:anywhere;font-size:.73rem;background:#071722;padding:8px;border-radius:6px;margin-bottom:12px}
+#bba-account .smart-export{margin-block:10px}#bba-account #smart-status{color:#b9edfa;overflow-wrap:anywhere}
+#bba-account #cloud-graph{min-height:150px}
+@media(max-width:520px){#bba-account{max-width:calc(100% - 16px);max-height:calc(100dvh - 16px);padding:12px}#bba-account .smart-report{padding:10px}#bba-account .smart-export button{flex:1 1 42%;min-width:0}#bba-account #smart-meta{grid-template-columns:1fr}#bba-account .cloud-overview strong{font-size:15px}}
