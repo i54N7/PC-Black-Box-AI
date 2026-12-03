@@ -20,7 +20,13 @@
 .l03-download-panel h1 { font-size: clamp(30px, 6vw, 60px); line-height: 1.12; margin-block: 12px 20px; }
 .l03-download-panel h2 { font-size: 18px; margin-block: 22px 6px; }
 .l03-download-panel p { line-height: 1.7; }
-.l03-download-panel a { display: inline-block; margin-block-start: 14px; }
+.l03-download-panel a { display: inline-block; margin-block-start: 14px; padding: 8px 14px; border-radius: 999px; }
+.l03-overview-links { display: flex; flex-wrap: wrap; gap: 10px; padding-block: 22px; }
+.l03-overview-links [aria-current="page"] { border-color: currentColor; }
+.l03-overview-page .below > .feature:not(.l03-edition-section) { display: none; }
+.l03-edition-section { min-height: auto; padding-block: clamp(28px, 6vw, 70px); gap: 24px; scroll-margin-top: 18px; }
+.l03-edition-section h2 { font-size: clamp(24px, 3.5vw, 45px); line-height: 1.16; margin: 0; }
+.l03-edition-section p { color: var(--muted); margin: 0; line-height: 1.7; }
 @media (max-width: 620px) {
   #l03-session-notice { margin-inline: 10px; }
   #l03-sign-in { white-space: nowrap; }

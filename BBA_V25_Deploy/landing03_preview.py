@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import io
 import re
+from http.cookies import CookieError, SimpleCookie
 from pathlib import Path
 from urllib.parse import parse_qs
 from wsgiref.simple_server import WSGIRequestHandler, make_server
@@ -83,7 +84,7 @@ def integrate_design(original):
                         '<link rel="stylesheet" href="integration.css"><link rel="stylesheet" href="motion.css">')
     body = replace_once(body, script.group(0), account_markup() +
                         '<script src="mvp.js" defer></script><script src="workspaces.js" defer></script>'
-                        '<script src="design.js" defer></script>'
+                        '<script src="design.js" defer></script><script src="overview.js" defer></script>'
                         '<script src="integration.js" defer></script><script src="motion.js" defer></script>'
                         '<script src="legacy-account.js" defer></script>')
     body = replace_once(body, '<body>', '<body id="l03-root">')
@@ -98,15 +99,26 @@ def integrate_design(original):
     body = replace_once(body, '<a class="secondary" href="#intelligence" data-t="Meet SAKER">Meet SAKER</a>',
                         '<a class="secondary" href="#intelligence" data-t="Meet SAKER">Meet SAKER</a>'
                         '<a class="secondary" id="l03-windows-download" href="download/">Windows download</a>')
+    body = replace_once(body, '<a href="#enterprise" data-t="Enterprise">Enterprise</a>',
+                        '<a href="/landing-03/personal" data-l03-public-overview="personal">Personal</a>'
+                        '<a href="/landing-03/enterprise" data-l03-public-overview="enterprise">Enterprise</a>')
+    body = replace_once(body, '<div class="below">',
+                        '<div class="below"><nav class="l03-overview-links" aria-label="BBA product editions">'
+                        '<a class="secondary" href="/landing-03/personal" data-l03-public-overview="personal">BBA Personal</a>'
+                        '<a class="secondary" href="/landing-03/enterprise" data-l03-public-overview="enterprise">BBA Enterprise</a>'
+                        '</nav>')
 
     js = replace_once(script.group(1),
                       "const data=()=>imported&&mode!=='enterprise'?imported:workspace?[]:mode==='enterprise'?[]:demo;const isDemo=()=>!workspace&&!imported;",
-                      "let l03SignedIn=false,l03SessionVersion=0,l03ContextChanged=false;const isDemo=()=>!imported&&!l03SignedIn;"
+                      "let l03SignedIn=false,l03SessionVersion=0,l03ContextChanged=false;"
+                      "const isDemo=()=>!imported&&!l03SignedIn&&!document.body.hasAttribute('data-account-pending');"
                       "const data=()=>imported&&mode!=='enterprise'?imported:isDemo()&&mode!=='enterprise'?demo:[];"
                       "function clearLandingReadings(){l03SessionVersion++;imported=null;$('#detail').hidden=true}"
                       "document.addEventListener('bba:account-context-changed',()=>{l03ContextChanged=true;clearLandingReadings()});"
                       "document.addEventListener('bba:landing-session',e=>{if(l03ContextChanged||l03SignedIn!==e.detail){"
-                      "l03ContextChanged=false;l03SignedIn=e.detail;render()}});")
+                      "l03ContextChanged=false;l03SignedIn=e.detail;render()}});"
+                      "document.addEventListener('bba:landing-session-ready',()=>{document.body.removeAttribute('data-account-pending');render()});")
+    js = replace_once(js, 'const demoCPU=', 'mode=document.body.dataset.overview||mode;const demoCPU=')
     # A signed-in user can still open an explicitly local JSON file. Guests see the fixture.
     js = replace_once(js, "else if(b.id==='import')modal(", "else if(b.id==='import'&&l03SignedIn)modal(")
     js = replace_once(js, "else if(b.id==='chooseFile')", "else if(b.id==='chooseFile'&&l03SignedIn)")
@@ -133,9 +145,19 @@ def preview_assets(archive):
         html, script, css = integrate_design(read('index.html').decode('utf-8'))
         assets = {'index.html': html.encode(), 'design.js': script.encode(), 'design.css': css.encode(),
                   'night-flight.jpg': read('night-flight.jpg'), 'saker-official.jpg': read('saker-official.jpg')}
+    for edition in ('personal', 'enterprise'):
+        page = replace_once(html, '<body id="l03-root">',
+                            f'<body id="l03-root" class="l03-overview-page" data-overview="{edition}">')
+        assets[edition] = replace_once(page, '<title>BBA — Every spike has a story</title>',
+                                       f'<title>BBA {edition.title()}</title>').encode()
     account = (ASSET_ROOT / 'account.js').read_text(encoding='utf-8')
     account = replace_once(account, 'user=next;}',
                            "user=next;document.dispatchEvent(new CustomEvent('bba:landing-session',{detail:!!user}));}")
+    account = replace_once(account, ' // The callback has already exchanged the code on the server.',
+                           " if(document.body.hasAttribute('data-account-pending')&&!googleResult)run(async()=>{"
+                           "try{setAccountUser((await api('me')).user);}catch(e){"
+                           "if(!['sign_in','auth_failed'].includes(e.code))throw e;setAccountUser(null);}});\n"
+                           " // The callback has already exchanged the code on the server.")
     assets['legacy-account.js'] = account.encode()
     assets['integration.js'] = (ASSET_ROOT / 'landing03-integration.js').read_bytes()
     assets['integration.css'] = (ASSET_ROOT / 'landing03-integration.css').read_bytes()
@@ -143,6 +165,7 @@ def preview_assets(archive):
     assets['motion.js'] = (ASSET_ROOT / 'landing03-motion.js').read_bytes()
     assets['motion.css'] = (ASSET_ROOT / 'landing03-motion.css').read_bytes()
     assets['workspaces.js'] = (ASSET_ROOT / 'landing03-workspaces.js').read_bytes()
+    assets['overview.js'] = (ASSET_ROOT / 'landing03-overview.js').read_bytes()
     assets['download/'] = (ASSET_ROOT / 'landing03-download.html').read_bytes()
     assets['download.js'] = (ASSET_ROOT / 'landing03-download.js').read_bytes()
     return assets
@@ -150,14 +173,25 @@ def preview_assets(archive):
 
 def create_app(archive, original_app=public_app.application):
     assets = preview_assets(archive)
+    pages = {'index.html', 'personal', 'enterprise'}
+
+    def has_session_hint(env):
+        cookies = SimpleCookie()
+        try:
+            cookies.load(env.get('HTTP_COOKIE', ''))
+        except CookieError:
+            return False
+        return public_app.account_api.ACCESS in cookies or public_app.account_api.REFRESH in cookies
 
     def application(env, start_response):
         url = env.get('PATH_INFO', '')
         method = env.get('REQUEST_METHOD', '')
-        if method in ('GET', 'HEAD') and url in (PREFIX[:-1], PREFIX + 'download'):
+        redirects = {PREFIX[:-1]: PREFIX, PREFIX + 'download': PREFIX + 'download/',
+                     PREFIX + 'personal/': PREFIX + 'personal', PREFIX + 'enterprise/': PREFIX + 'enterprise'}
+        if method in ('GET', 'HEAD') and url in redirects:
             query = parse_qs(env.get('QUERY_STRING', ''))
             lang = '?lang=ar' if query.get('lang') == ['ar'] else ''
-            start_response('308 Permanent Redirect', [('Location', url + '/' + lang), ('Cache-Control', 'no-store')])
+            start_response('308 Permanent Redirect', [('Location', redirects[url] + lang), ('Cache-Control', 'no-store')])
             return [b'']
         if method not in ('GET', 'HEAD') or not url.startswith(PREFIX):
             return original_app(env, start_response)
@@ -165,8 +199,10 @@ def create_app(archive, original_app=public_app.application):
         if name not in assets:
             return original_app(env, start_response)
         data = assets[name]
+        if name in pages and has_session_hint(env):
+            data = data.replace(b'<body id="l03-root"', b'<body data-account-pending id="l03-root"', 1)
         start_response('200 OK', [
-            ('Content-Type', MIME['html' if name.endswith('/') else name.rsplit('.', 1)[1]]),
+            ('Content-Type', MIME[name.rsplit('.', 1)[-1] if '.' in name else 'html']),
             ('Content-Length', str(len(data))),
             ('Cache-Control', 'no-store'), ('X-Content-Type-Options', 'nosniff'),
             ('Referrer-Policy', 'no-referrer'), ('X-Frame-Options', 'DENY'),

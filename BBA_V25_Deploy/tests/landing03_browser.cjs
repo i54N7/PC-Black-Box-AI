@@ -167,7 +167,8 @@ async function browserCase(browser, backend, viewport, name) {
     assert(cookies.every((cookie)=>cookie.secure&&cookie.httpOnly&&cookie.sameSite==='Strict'&&cookie.path==='/'));
     assert(!await page.evaluate(()=>document.cookie.includes('__Host-bba-')));
     await page.reload();
-    await button(page,'l03-sign-in').click();
+    await waitText(button(page,'l03-sign-in'),'My account');
+    await button(page,'openApp').click();
     try { await waitText(button(page,'l03-session-notice'),'No device is connected'); }
     catch (error) {
       const state = await page.evaluate(()=>({lang:document.documentElement.lang,
@@ -278,25 +279,25 @@ async function motionCase(browser, backend, viewport, label) {
     const page = await context.newPage();
     await open(page);
     await page.waitForFunction(()=>document.getElementById('top').classList.contains('l03-hero-motion'));
+    const initial = await page.locator('#top').evaluate((element)=>getComputedStyle(element,'::before').transform);
+    await page.mouse.wheel(0,84);
+    await page.waitForFunction((before)=>window.scrollY>0 &&
+      getComputedStyle(document.getElementById('top'),'::before').transform!==before,initial,{timeout:5000});
     const sample = await page.evaluate(async () => {
-      const top = document.getElementById('top');
-      const initial = getComputedStyle(top,'::before').transform;
       const marks = [];
       await new Promise((done) => {
         requestAnimationFrame(function tick(time) {
           marks.push(time);
           const elapsed = time - marks[0];
-          window.scrollTo(0, Math.min(200, elapsed / 4));
+          window.scrollTo(0,Math.min(130, elapsed / 6));
           if (elapsed < 800) requestAnimationFrame(tick);
           else done();
         });
       });
       const intervals = marks.slice(1).map((time,i)=>time-marks[i]).sort((a,b)=>a-b);
-      return {changed:initial!==getComputedStyle(top,'::before').transform,
-        frames:intervals.length, fps:Number((1000*intervals.length/(marks.at(-1)-marks[0])).toFixed(1)),
+      return {frames:intervals.length, fps:Number((1000*intervals.length/(marks.at(-1)-marks[0])).toFixed(1)),
         p95Ms:Number(intervals[Math.ceil(intervals.length*0.95)-1].toFixed(1))};
     });
-    assert(sample.changed, 'The scroll changed the approved background transform');
     await page.emulateMedia({reducedMotion:'reduce'});
     await page.waitForFunction(()=>!document.body.classList.contains('l03-motion-enabled'));
     await page.emulateMedia({reducedMotion:'no-preference'});
@@ -310,6 +311,47 @@ async function motionCase(browser, backend, viewport, label) {
     assert.deepEqual(audit.errors,[]);
     assert.deepEqual(audit.unexpected,[]);
     console.log(`PASS motion ${label}: reduced-motion, benchmark pause, CSP; rAF ${JSON.stringify(sample)}`);
+  } finally { await context.close(); }
+}
+
+async function overviewsCase(browser, backend, viewport, label) {
+  const context = await browser.newContext({viewport,reducedMotion:'reduce'});
+  try {
+    const audit = await attach(context,backend);
+    const page = await context.newPage();
+    await open(page);
+    await page.locator('.l03-overview-links [data-l03-public-overview="personal"]').click();
+    assert.equal(new URL(page.url()).pathname,'/landing-03/personal');
+    assert.equal(await page.title(),'BBA Personal');
+    await page.locator('#l03-overview-details').waitFor({state:'attached'});
+    await page.screenshot({path:path.join(OUTPUT,`overview-personal-${label}-en.png`)});
+    await button(page,'openApp').click();
+    await waitText(button(page,'l03-mvp'),'Fixed demo sample');
+    await button(page,'back').click();
+    await button(page,'lang').click();
+    await page.locator('.l03-overview-links [data-l03-public-overview="enterprise"]').click();
+    assert.equal(new URL(page.url()).pathname,'/landing-03/enterprise');
+    await page.waitForFunction(()=>document.documentElement.dir==='rtl');
+    assert.equal(await page.title(),'BBA Enterprise');
+    await page.locator('#l03-overview-details').waitFor({state:'attached'});
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth));
+    await page.screenshot({path:path.join(OUTPUT,`overview-enterprise-${label}-ar.png`)});
+    await button(page,'openApp').click();
+    await waitText(button(page,'l03-workspace-access'),'بيانات اصطناعية');
+    assert.equal(audit.requests.filter((request)=>request.startsWith(AUTH)).length,0);
+    await button(page,'back').click();
+    await button(page,'lang').click();
+    await login(page);
+    await waitText(button(page,'l03-workspace-access'),'does not grant organization access');
+    assert(!(await button(page,'content').textContent()).includes('FIN-04'));
+    await page.goto(BASE+'/landing-03/enterprise');
+    await waitText(button(page,'l03-sign-in'),'My account');
+    await button(page,'openApp').click();
+    await waitText(button(page,'l03-workspace-access'),'does not grant organization access');
+    assert(!(await button(page,'content').textContent()).includes('FIN-04'));
+    assert.deepEqual(audit.errors,[]);
+    assert.deepEqual(audit.unexpected,[]);
+    console.log(`PASS product overviews ${label}: independent routes, bilingual navigation, guest previews, active session retained, no Enterprise privilege`);
   } finally { await context.close(); }
 }
 
@@ -339,6 +381,8 @@ async function record(browser, backend) {
     await page.locator('[data-mode="enterprise"]').first().click();
     await page.waitForTimeout(1000);
     await button(page,'back').click();
+    await page.locator('.l03-overview-links [data-l03-public-overview="enterprise"]').click();
+    await page.waitForTimeout(1300);
     await button(page,'l03-windows-download').click();
     await page.waitForTimeout(1000);
     await button(page,'l03-download-home').click();
@@ -381,6 +425,8 @@ async function backendCases(backend) {
     await browserCase(browser,backend,{width:1440,height:960},'desktop');
     await browserCase(browser,backend,{width:390,height:844},'mobile');
     await browserAccountCases(browser,backend);
+    await overviewsCase(browser,backend,{width:1440,height:960},'desktop');
+    await overviewsCase(browser,backend,{width:390,height:844},'mobile');
     await motionCase(browser,backend,{width:1440,height:960},'desktop');
     await motionCase(browser,backend,{width:390,height:844},'mobile viewport');
     if (process.env.BBA_RECORD_L03 === '1') await record(browser,backend);
