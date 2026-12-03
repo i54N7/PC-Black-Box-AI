@@ -56,7 +56,7 @@ def application(env, start):
             while DAY and DAY[0]<=now-86400: DAY.popleft()
             if len(MINUTE)>=8 or len(DAY)>=150: return reply('429 Too Many Requests',{'error':'rate limit'},extra=session_headers)
             MINUTE.append(now); DAY.append(now)
-        return reply('200 OK',{'answer':ai.model_answer(messages)} if incident else ai.scoped_answer(messages),extra=session_headers)
+        return reply('200 OK',ai.incident_answer(messages) if incident else ai.scoped_answer(messages),extra=session_headers)
     except ai.ModelError as e:
         return reply('503 Service Unavailable',{'error':e.code},extra=session_headers)
     except Exception:
