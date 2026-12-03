@@ -77,3 +77,5 @@ img.saker-mark{object-fit:cover;border-radius:8px;width:36px;height:36px;flex:no
 
 /* Google OAuth, no external scripts or token storage in JavaScript. */
 #bba-google-group:not([hidden]){display:grid;gap:8px;margin:14px 0;text-align:center}#bba-google-group>span{color:#a8c6d4;font-size:.85rem}#bba-account #bba-google{display:flex;justify-content:center;align-items:center;gap:10px;min-height:44px;background:#fff;color:#202124;border:1px solid #dadce0;border-radius:8px;font-weight:600}#bba-google svg{flex:none}
+
+.bba-legal-links{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 16px;margin:12px 0;font-size:12px}.bba-legal-links a{color:#a6d9e8;text-decoration:underline;text-underline-offset:3px}
