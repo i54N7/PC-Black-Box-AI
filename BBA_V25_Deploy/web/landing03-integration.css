@@ -1,0 +1,12 @@
+/* Keep the approved layout. Only the preview entry notice and account dialog use these styles. */
+#l03-root .appbar #bba-account-open { margin: 0; }
+#l03-session-notice { margin: 12px 18px 0; background: var(--surface); }
+.light #l03-session-notice { color: #334b60; border-color: var(--line); }
+#bba-account { --ink: #eaf0f5; --muted: #aec0d0; background: #142231; border-color: #7997b26b; color: var(--ink); }
+#bba-account [hidden], #l03-session-notice[hidden] { display: none !important; }
+#bba-account input { color: #eaf0f5; }
+#bba-account .account-row { min-width: 0; }
+@media (max-width: 620px) {
+  #l03-session-notice { margin-inline: 10px; }
+  #l03-sign-in { white-space: nowrap; }
+}

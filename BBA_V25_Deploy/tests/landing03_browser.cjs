@@ -1,0 +1,252 @@
+const assert = require('node:assert/strict');
+const { spawn } = require('node:child_process');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+const readline = require('node:readline');
+const { chromium } = require(process.argv[2] || 'playwright');
+
+const BASE = 'https://bba-landing-review.test';
+const ARCHIVE = process.argv[3];
+const OUTPUT = path.resolve(process.argv[4] || 'landing03-evidence');
+const AUTH = '/api/account/';
+const SECRET_FIXTURE = 'Review-fixture-Only1';
+
+function fixture() {
+  const child = spawn(process.env.BBA_PYTHON || 'python', ['-B', path.join(__dirname, 'landing03_fixture.py'), ARCHIVE], { stdio: ['pipe', 'pipe', 'inherit'] });
+  const pending = [];
+  readline.createInterface({ input: child.stdout }).on('line', (line) => {
+    const job = pending.shift();
+    try { job.resolve(JSON.parse(line)); } catch (error) { job.reject(error); }
+  });
+  child.on('close', (code) => { for (const job of pending.splice(0)) job.reject(new Error(`Fixture exited: ${code}`)); });
+  return { run: (request) => new Promise((resolve, reject) => {
+    pending.push({ resolve, reject });
+    child.stdin.write(JSON.stringify(request)+'\n');
+  }), close: () => child.stdin.end() };
+}
+
+async function attach(context, backend) {
+  const audit = { requests: [], unexpected: [], errors: [], failNextMe: false };
+  await context.route('**/*', async (route) => {
+    const request = route.request(), url = new URL(request.url());
+    if (url.origin !== BASE) { audit.unexpected.push(url.origin); await route.abort(); return; }
+    const headers = await request.allHeaders();
+    audit.requests.push(url.pathname);
+    if (audit.failNextMe && url.pathname === AUTH+'me') {
+      audit.failNextMe = false;
+      await route.abort('failed');
+      return;
+    }
+    const result = await backend.run({path:url.pathname, query:url.search.slice(1), method:request.method(), body:request.postData() || '', origin:headers.origin, cookie:headers.cookie});
+    const responseHeaders = {};
+    for (const [key, value] of result.headers) {
+      if (key.toLowerCase() !== 'set-cookie') { responseHeaders[key] = value; continue; }
+      assert(/; Secure; HttpOnly; SameSite=Strict$/.test(value));
+      const [keyValue] = value.split(';');
+      const equals = keyValue.indexOf('=');
+      const cookieName = keyValue.slice(0, equals);
+      if (/; Max-Age=0;/.test(value)) await context.clearCookies({name:cookieName});
+      else await context.addCookies([{name:cookieName,value:keyValue.slice(equals+1),url:BASE,secure:true,httpOnly:true,sameSite:'Strict'}]);
+    }
+    await route.fulfill({ status:result.status, headers:responseHeaders, body:Buffer.from(result.body,'base64') });
+  });
+  context.on('page', (page) => {
+    page.on('pageerror', (error) => audit.errors.push(error.message));
+    page.on('console', (message) => {
+      if (message.type()==='error' && /Content Security Policy|Refused to apply|Refused to execute/.test(message.text())) audit.errors.push(message.text());
+    });
+  });
+  return audit;
+}
+
+async function open(page) {
+  const result = await page.goto(BASE+'/landing-03/');
+  assert.equal(result.status(),200);
+  assert.equal(result.headers()['cache-control'],'no-store');
+  assert(!result.headers()['content-security-policy'].includes('unsafe-inline'));
+  await page.waitForFunction(() => document.getElementById('sidebar').children.length>0);
+}
+
+async function waitText(locator, expected) {
+  await locator.evaluate((element, text) => new Promise((resolve,reject) => {
+    if (element.textContent.includes(text)) { resolve(); return; }
+    const timer=setTimeout(()=>{observer.disconnect();reject(Error('Expected message: '+text));},4500);
+    const observer=new MutationObserver(()=>{
+      if (element.textContent.includes(text)) { clearTimeout(timer); observer.disconnect(); resolve(); }
+    });
+    observer.observe(element,{subtree:true,childList:true,characterData:true});
+  }),expected);
+}
+
+const dialog = (page) => page.locator('#bba-account');
+const button = (page, id) => page.locator('#'+id);
+
+async function login(page, name='alice', alreadyOpen=false) {
+  if (!alreadyOpen) {
+    await button(page,'l03-sign-in').click();
+    await dialog(page).waitFor();
+  }
+  await button(page,'bba-account-email').fill(`${name}@bba.test`);
+  await button(page,'bba-account-password').fill(SECRET_FIXTURE);
+  await button(page,'bba-account-submit').click();
+  await dialog(page).waitFor({state:'hidden'});
+  await waitText(button(page,'l03-session-notice'),'No device is connected');
+}
+
+async function logout(page) {
+  if (!await dialog(page).isVisible()) await button(page,'bba-account-open').click();
+  await button(page,'bba-account-logout').click();
+  await dialog(page).waitFor({state:'hidden'});
+  await waitText(button(page,'l03-session-notice'),'guest mode');
+}
+
+async function browserCase(browser, backend, viewport, name) {
+  const context = await browser.newContext({viewport,reducedMotion:'reduce'});
+  try {
+    const audit = await attach(context,backend);
+    const page = await context.newPage();
+    await open(page);
+    await page.screenshot({path:path.join(OUTPUT,`after-${name}.png`)});
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth));
+    await button(page,'lang').click();
+    assert.equal(await page.locator('html').getAttribute('dir'),'rtl');
+    await button(page,'openApp').click();
+    await waitText(button(page,'l03-session-notice'),'أنت الآن في وضع الزائر');
+    assert.equal(audit.requests.filter((request)=>request.startsWith(AUTH)).length,0);
+    assert(await button(page,'import').isDisabled());
+    assert(await page.locator('#content .chart').count()>0);
+    await page.locator('#content [data-period]').first().click();
+    await page.locator('#content [data-point]').first().click();
+    await button(page,'theme').evaluate((node)=>node.click());
+    assert(await page.locator('body').evaluate((el)=>el.classList.contains('light')));
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth));
+    await button(page,'theme').evaluate((node)=>node.click());
+    await page.screenshot({path:path.join(OUTPUT,`guest-${name}-ar.png`)});
+    await button(page,'back').click();
+    await button(page,'lang').click();
+    assert.equal(await page.locator('html').getAttribute('dir'),'ltr');
+    await button(page,'l03-sign-in').click();
+    await button(page,'bba-account-submit').waitFor();
+    await page.waitForFunction(() => !document.querySelector('#bba-account-submit').disabled);
+    await page.screenshot({path:path.join(OUTPUT,`sign-in-${name}-en.png`)});
+    await login(page,'alice',true);
+    assert(await button(page,'import').isEnabled());
+    await page.screenshot({path:path.join(OUTPUT,`account-${name}-en.png`)});
+    await button(page,'import').click();
+    await button(page,'logfile').setInputFiles({name:'offline-fixture.json',mimeType:'application/json',
+      buffer:Buffer.from(JSON.stringify({readings:[{timestamp:'2026-01-01T00:00:00Z',cpu:58}]}))});
+    await waitText(button(page,'state'),'Imported file');
+    await logout(page);
+    assert.equal((await context.cookies()).filter((c)=>c.name.startsWith('__Host-bba-')).length,0);
+    await waitText(button(page,'state'),'Design sample');
+    assert.deepEqual(audit.errors,[]);
+    assert.deepEqual(audit.unexpected,[]);
+    console.log(`PASS ${name}: pre-entry language, guest fixture, chart/timeline, theme, login, disconnected account, logout`);
+  } finally { await context.close(); }
+}
+
+async function browserAccountCases(browser, backend) {
+  const context = await browser.newContext({viewport:{width:1440,height:960},reducedMotion:'reduce'});
+  try {
+    const audit = await attach(context,backend), page = await context.newPage();
+    await open(page);
+    await button(page,'l03-sign-in').click();
+    await button(page,'bba-account-signup').click();
+    await button(page,'bba-account-email').fill('alice@bba.test');
+    await button(page,'bba-account-password').fill(SECRET_FIXTURE);
+    await button(page,'bba-account-submit').click();
+    await button(page,'bba-account-code').fill('123456');
+    await button(page,'bba-account-submit').click();
+    await dialog(page).waitFor({state:'hidden'});
+    await logout(page);
+    await button(page,'bba-account-open').click();
+    await button(page,'bba-account-recover').click();
+    await button(page,'bba-account-email').fill('alice@bba.test');
+    await button(page,'bba-account-submit').click();
+    await button(page,'bba-account-code').fill('123456');
+    await button(page,'bba-account-submit').click();
+    await button(page,'bba-account-password').fill('Review-fixture-New1');
+    await button(page,'bba-account-submit').click();
+    await waitText(button(page,'bba-account-status'),'Password updated.');
+    await button(page,'bba-google').click();
+    await waitText(button(page,'bba-account-status'),'Google sign-in is not enabled');
+    assert(page.url().startsWith(BASE+'/landing-03/'));
+    await button(page,'bba-account-close').click();
+    audit.failNextMe = true;
+    await button(page,'bba-account-open').click();
+    await waitText(button(page,'bba-account-status'),'Unable to complete.');
+    await button(page,'bba-account-close').click();
+    await button(page,'back').click();
+    await login(page);
+    const refreshed = page.waitForResponse((response) => response.url() === BASE+AUTH+'memory' && response.status() === 200);
+    await button(page,'bba-account-open').click();
+    await refreshed;
+    await waitText(button(page,'cloud-status'),'Cloud memory refreshed.');
+    await page.waitForFunction(() => !document.querySelector('#cloud-refresh').disabled);
+    await context.clearCookies();
+    await button(page,'cloud-refresh').click();
+    await waitText(button(page,'bba-account-status'),'Session expired');
+    await button(page,'bba-account-close').click();
+    await waitText(button(page,'l03-session-notice'),'guest mode');
+    assert(await button(page,'import').isDisabled());
+    assert.deepEqual(audit.errors,[]);
+    assert.deepEqual(audit.unexpected,[]);
+    console.log('PASS account flows: signup, verification, recovery, unavailable Google, network failure, expired session');
+  } finally { await context.close(); }
+}
+
+async function record(browser, backend) {
+  const context = await browser.newContext({viewport:{width:1366,height:900},reducedMotion:'reduce',
+    recordVideo:{dir:OUTPUT,size:{width:1366,height:900}}});
+  const page = await context.newPage();
+  try {
+    if (process.env.BBA_LANDING03_BASELINE_HTML) {
+      await page.goto(pathToFileURL(path.resolve(process.env.BBA_LANDING03_BASELINE_HTML)).href);
+      await page.waitForFunction(()=>document.querySelector('#sidebar').children.length>0);
+      await page.waitForTimeout(900);
+    }
+    await attach(context,backend);
+    await open(page);
+    await page.waitForTimeout(900);
+    await button(page,'openApp').click();
+    await page.locator('#content [data-point]').last().click();
+    await page.waitForTimeout(900);
+    await button(page,'back').click();
+    await button(page,'l03-sign-in').click();
+    await page.waitForTimeout(1100);
+  } finally { await context.close(); }
+  await page.video().saveAs(path.join(OUTPUT,'landing03-account-review.webm'));
+  await page.video().delete();
+}
+
+async function backendCases(backend) {
+  const request=(action,body={},options={})=>backend.run({path:AUTH+action,method:'POST',body:JSON.stringify(body),...options});
+  assert.equal((await request('me',{}, {origin:'https://separate-origin.test'})).status,403);
+  assert.equal((await request('memory',{action:'list',data:{}})).status,401);
+  const signed=await request('login',{email:'alice@bba.test',password:SECRET_FIXTURE});
+  assert.equal(signed.status,200);
+  const cookies=signed.headers.filter(([name])=>name==='Set-Cookie').map(([,value])=>{
+    assert(/; Secure; HttpOnly; SameSite=Strict$/.test(value));return value.split(';')[0];
+  }).join('; ');
+  assert.equal((await request('memory',{action:'read',data:{id:'fixture-report-alice'}},{cookie:cookies})).status,200);
+  assert.equal((await request('memory',{action:'read',data:{id:'fixture-report-bob'}},{cookie:cookies})).status,403);
+  const asset=await backend.run({path:'/landing-03/',cookie:cookies});
+  assert(asset.headers.some(([key,value])=>key==='Cache-Control'&&value==='no-store'));
+  assert(!Buffer.from(asset.body,'base64').toString().includes('alice@bba.test'));
+  console.log('PASS WSGI fixture: exact origin, guest denied, owner access, other owner denied, cookies, no account data in HTML');
+}
+
+(async()=>{
+  const backend=fixture();
+  const browser=await chromium.launch({headless:true,executablePath:process.env.BBA_CHROMIUM});
+  try {
+    await fs.mkdir(OUTPUT,{recursive:true});
+    await backendCases(backend);
+    await browserCase(browser,backend,{width:1440,height:960},'desktop');
+    await browserCase(browser,backend,{width:390,height:844},'mobile');
+    await browserAccountCases(browser,backend);
+    if (process.env.BBA_RECORD_L03 === '1') await record(browser,backend);
+    console.log(`PASS integration verification, Chromium ${browser.version()}`);
+  } finally { await browser.close(); backend.close(); }
+})().catch((error)=>{console.error(error);process.exitCode=1;});

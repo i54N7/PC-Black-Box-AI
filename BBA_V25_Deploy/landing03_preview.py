@@ -1,0 +1,169 @@
+"""Opt-in WSGI preview over the unchanged BBA application and account routes."""
+
+import argparse
+import hashlib
+import io
+import re
+from pathlib import Path
+from wsgiref.simple_server import WSGIRequestHandler, make_server
+from zipfile import ZipFile
+
+import public_app
+
+
+PREFIX = '/landing-03/'
+BASELINE_SHA256 = '4f4964a3021d4a3b127e79195824df5b03e56bb1dc3b82b3f6de3c1942031e81'
+BASELINE_SIZE = 289537
+ASSET_ROOT = Path(__file__).parent / 'web'
+INLINE_STYLE = re.compile(r' style="([^"]*)"')
+STYLED_TAG = re.compile(r'<[A-Za-z][^<>]* style="[^"]*"[^<>]*>')
+SERIES = ('#74c8cb', '#80a8e2', '#b2a5d3')
+MIME = {'html': 'text/html; charset=utf-8', 'js': 'application/javascript; charset=utf-8',
+        'css': 'text/css; charset=utf-8', 'jpg': 'image/jpeg'}
+
+
+def replace_once(text, old, new):
+    if text.count(old) != 1:
+        raise ValueError('The verified preview no longer matches an integration anchor')
+    return text.replace(old, new, 1)
+
+
+def externalize_styles(html, script):
+    """Keep approved declarations while operating under the existing CSP."""
+    declarations = {}
+
+    def replace(tag):
+        current = tag.group(0)
+        style = INLINE_STYLE.search(current)
+        value = style.group(1)
+        if value == 'background:${colors[j]}':
+            name = 'l03-series-${j}'
+        else:
+            name = declarations.setdefault(value, f'l03-original-{len(declarations)}')
+        current = current[:style.start()] + current[style.end():]
+        if ' class="' in current:
+            return current.replace(' class="', f' class="{name} ', 1)
+        return current[:-1] + f' class="{name}">'
+
+    html = STYLED_TAG.sub(replace, html)
+    script = STYLED_TAG.sub(replace, script)
+    if INLINE_STYLE.search(html) or INLINE_STYLE.search(script):
+        raise ValueError('Unexpected inline style in the preview')
+    # Preserve the original inline declarations' precedence over the design selectors.
+    scope = 'body#l03-root'
+    css = '\n'.join(f'{scope} .{name}{{{value}}}' for value, name in declarations.items())
+    css += '\n' + '\n'.join(f'{scope} .l03-series-{index}{{background:{color}}}' for index, color in enumerate(SERIES))
+    return html, script, css
+
+
+def account_markup():
+    original = (ASSET_ROOT / 'index.html').read_text(encoding='utf-8')
+    dialog = re.search(r'<dialog id="bba-account"(?=\s|>).*?</dialog>', original, re.S)
+    if not dialog:
+        raise ValueError('The original account dialog is missing')
+    controls = (
+        '<div hidden><button id="enter-app" type="button"></button>'
+        '<button id="bba-top-profile" type="button"><span id="bba-top-profile-label"></span></button>'
+        '<button id="bba-top-devices" type="button"><span id="bba-top-devices-label"></span></button>'
+        '<button id="skip-startup" type="button"></button><button id="language" type="button"></button>'
+        '<button id="welcome-language" type="button"></button><button id="settings-language" type="button"></button>'
+        '<dialog id="settings-dialog"></dialog></div>'
+    )
+    return controls + dialog.group(0)
+
+
+def integrate_design(original):
+    css = re.search(r'<style>(.*?)</style>', original, re.S)
+    script = re.search(r'<script>(.*?)</script>', original, re.S)
+    if not css or not script:
+        raise ValueError('The verified baseline is missing its style or script')
+    body = replace_once(original, css.group(0),
+                        '<link rel="stylesheet" href="design.css"><link rel="stylesheet" href="/account.css">'
+                        '<link rel="stylesheet" href="integration.css">')
+    body = replace_once(body, script.group(0), account_markup() +
+                        '<script src="design.js" defer></script><script src="integration.js" defer></script>'
+                        '<script src="legacy-account.js" defer></script>')
+    body = replace_once(body, '<body>', '<body id="l03-root">')
+    body = replace_once(body, '<button class="lang" id="lang">',
+                        '<button class="lang" id="l03-sign-in" type="button" aria-haspopup="dialog">Sign in</button>'
+                        '<button class="lang" id="lang">')
+    body = replace_once(body, '<button id="import" data-t="Import log">',
+                        '<button id="bba-account-open" class="outline" type="button" aria-haspopup="dialog">Account</button>'
+                        '<button id="import" data-t="Import log">')
+    body = replace_once(body, '<div class="content"',
+                        '<p id="l03-session-notice" class="notice" role="status" hidden></p><div class="content"')
+
+    js = replace_once(script.group(1),
+                      "const data=()=>imported&&mode!=='enterprise'?imported:workspace?[]:mode==='enterprise'?[]:demo;const isDemo=()=>!workspace&&!imported;",
+                      "let l03SignedIn=false,l03SessionVersion=0;const isDemo=()=>!imported&&(!workspace||!l03SignedIn);"
+                      "const data=()=>imported&&mode!=='enterprise'?imported:isDemo()&&mode!=='enterprise'?demo:[];"
+                      "document.addEventListener('bba:landing-session',e=>{if(l03SignedIn!==e.detail){"
+                      "l03SignedIn=e.detail;l03SessionVersion++;imported=null;$('#detail').hidden=true;render()}});")
+    # A signed-in user can still open an explicitly local JSON file. Guests see the fixture.
+    js = replace_once(js, "else if(b.id==='import')modal(", "else if(b.id==='import'&&l03SignedIn)modal(")
+    js = replace_once(js, "else if(b.id==='chooseFile')", "else if(b.id==='chooseFile'&&l03SignedIn)")
+    js = replace_once(js, "let f=e.target.files[0];if(!f)return;", "let f=e.target.files[0];if(!f||!l03SignedIn)return;const sessionVersion=l03SessionVersion;")
+    js = replace_once(js, "let raw=JSON.parse(await f.text()),arr=", "const text=await f.text();if(!l03SignedIn||sessionVersion!==l03SessionVersion)return;let raw=JSON.parse(text),arr=")
+    body, js, style_utilities = externalize_styles(body, js)
+    return body, js, css.group(1) + '\n' + style_utilities
+
+
+def preview_assets(archive):
+    data = Path(archive).read_bytes()
+    if len(data) != BASELINE_SIZE or hashlib.sha256(data).hexdigest() != BASELINE_SHA256:
+        raise ValueError('Landing 03 archive size or SHA-256 did not match the approved baseline')
+    with ZipFile(io.BytesIO(data)) as zipfile:
+        read = lambda name: zipfile.read(f'BBA-Landing-03/{name}')
+        html, script, css = integrate_design(read('index.html').decode('utf-8'))
+        assets = {'index.html': html.encode(), 'design.js': script.encode(), 'design.css': css.encode(),
+                  'night-flight.jpg': read('night-flight.jpg'), 'saker-official.jpg': read('saker-official.jpg')}
+    account = (ASSET_ROOT / 'account.js').read_text(encoding='utf-8')
+    account = replace_once(account, 'user=next;}',
+                           "user=next;document.dispatchEvent(new CustomEvent('bba:landing-session',{detail:!!user}));}")
+    assets['legacy-account.js'] = account.encode()
+    assets['integration.js'] = (ASSET_ROOT / 'landing03-integration.js').read_bytes()
+    assets['integration.css'] = (ASSET_ROOT / 'landing03-integration.css').read_bytes()
+    return assets
+
+
+def create_app(archive, original_app=public_app.application):
+    assets = preview_assets(archive)
+
+    def application(env, start_response):
+        url = env.get('PATH_INFO', '')
+        method = env.get('REQUEST_METHOD', '')
+        if method in ('GET', 'HEAD') and url == PREFIX[:-1]:
+            start_response('308 Permanent Redirect', [('Location', PREFIX), ('Cache-Control', 'no-store')])
+            return [b'']
+        if method not in ('GET', 'HEAD') or not url.startswith(PREFIX):
+            return original_app(env, start_response)
+        name = url[len(PREFIX):] or 'index.html'
+        if name not in assets:
+            return original_app(env, start_response)
+        data = assets[name]
+        start_response('200 OK', [
+            ('Content-Type', MIME[name.rsplit('.', 1)[1]]), ('Content-Length', str(len(data))),
+            ('Cache-Control', 'no-store'), ('X-Content-Type-Options', 'nosniff'),
+            ('Referrer-Policy', 'no-referrer'), ('X-Frame-Options', 'DENY'),
+            ('X-Robots-Tag', 'noindex, nofollow'), ('Content-Security-Policy', public_app.CSP),
+        ])
+        return [data if method == 'GET' else b'']
+
+    return application
+
+
+class PreviewRequestHandler(WSGIRequestHandler):
+    def log_message(self, *_):
+        # OAuth callbacks can include transient codes in request URLs.
+        pass
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('archive', type=Path)
+    parser.add_argument('--port', type=int, default=4173)
+    options = parser.parse_args()
+    app = create_app(options.archive)
+    with make_server('127.0.0.1', options.port, app, handler_class=PreviewRequestHandler) as server:
+        print(f'http://127.0.0.1:{options.port}{PREFIX}', flush=True)
+        server.serve_forever()
