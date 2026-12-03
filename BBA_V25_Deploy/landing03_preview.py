@@ -5,6 +5,7 @@ import hashlib
 import io
 import re
 from pathlib import Path
+from urllib.parse import parse_qs
 from wsgiref.simple_server import WSGIRequestHandler, make_server
 from zipfile import ZipFile
 
@@ -81,7 +82,8 @@ def integrate_design(original):
                         '<link rel="stylesheet" href="design.css"><link rel="stylesheet" href="/account.css">'
                         '<link rel="stylesheet" href="integration.css"><link rel="stylesheet" href="motion.css">')
     body = replace_once(body, script.group(0), account_markup() +
-                        '<script src="mvp.js" defer></script><script src="design.js" defer></script>'
+                        '<script src="mvp.js" defer></script><script src="workspaces.js" defer></script>'
+                        '<script src="design.js" defer></script>'
                         '<script src="integration.js" defer></script><script src="motion.js" defer></script>'
                         '<script src="legacy-account.js" defer></script>')
     body = replace_once(body, '<body>', '<body id="l03-root">')
@@ -93,13 +95,18 @@ def integrate_design(original):
                         '<button id="import" data-t="Import log">')
     body = replace_once(body, '<div class="content"',
                         '<p id="l03-session-notice" class="notice" role="status" hidden></p><div class="content"')
+    body = replace_once(body, '<a class="secondary" href="#intelligence" data-t="Meet SAKER">Meet SAKER</a>',
+                        '<a class="secondary" href="#intelligence" data-t="Meet SAKER">Meet SAKER</a>'
+                        '<a class="secondary" id="l03-windows-download" href="download/">Windows download</a>')
 
     js = replace_once(script.group(1),
                       "const data=()=>imported&&mode!=='enterprise'?imported:workspace?[]:mode==='enterprise'?[]:demo;const isDemo=()=>!workspace&&!imported;",
-                      "let l03SignedIn=false,l03SessionVersion=0;const isDemo=()=>!imported&&!l03SignedIn;"
+                      "let l03SignedIn=false,l03SessionVersion=0,l03ContextChanged=false;const isDemo=()=>!imported&&!l03SignedIn;"
                       "const data=()=>imported&&mode!=='enterprise'?imported:isDemo()&&mode!=='enterprise'?demo:[];"
-                      "document.addEventListener('bba:landing-session',e=>{if(l03SignedIn!==e.detail){"
-                      "l03SignedIn=e.detail;l03SessionVersion++;imported=null;$('#detail').hidden=true;render()}});")
+                      "function clearLandingReadings(){l03SessionVersion++;imported=null;$('#detail').hidden=true}"
+                      "document.addEventListener('bba:account-context-changed',()=>{l03ContextChanged=true;clearLandingReadings()});"
+                      "document.addEventListener('bba:landing-session',e=>{if(l03ContextChanged||l03SignedIn!==e.detail){"
+                      "l03ContextChanged=false;l03SignedIn=e.detail;render()}});")
     # A signed-in user can still open an explicitly local JSON file. Guests see the fixture.
     js = replace_once(js, "else if(b.id==='import')modal(", "else if(b.id==='import'&&l03SignedIn)modal(")
     js = replace_once(js, "else if(b.id==='chooseFile')", "else if(b.id==='chooseFile'&&l03SignedIn)")
@@ -108,7 +115,8 @@ def integrate_design(original):
     js = replace_once(js, "let raw=JSON.parse(await f.text()),arr=", "const text=await f.text();if(!l03SignedIn||sessionVersion!==l03SessionVersion)return;let raw=JSON.parse(text),arr=")
     js = replace_once(js, "if(!Object.keys(o).some(k=>k!=='timestamp'))", "BbaLandingMvp.addTemperature(a,o);if(!Object.keys(o).some(k=>k!=='timestamp'))")
     js = replace_once(js, "$('#content').innerHTML=head+inner;bindChart()", "$('#content').innerHTML=head+inner;bindChart();"
-                      "BbaLandingMvp.render({lang,mode,view,workspace,rows:data(),demo:isDemo(),imported:!!imported,signedIn:l03SignedIn})")
+                      "BbaLandingMvp.render({lang,mode,view,workspace,rows:data(),demo:isDemo(),imported:!!imported,signedIn:l03SignedIn});"
+                      "BbaLandingWorkspaces.render({lang,mode,view,workspace,demo:isDemo(),signedIn:l03SignedIn})")
     js = replace_once(js, 'else if(b.dataset.view){view=b.dataset.view;render()}',
                       'else if(b.dataset.view){view=b.dataset.view;render();if(b.dataset.journey)'
                       '$(\'.l03-mvp-nav [aria-current="step"]\')?.focus()}')
@@ -134,6 +142,9 @@ def preview_assets(archive):
     assets['mvp.js'] = (ASSET_ROOT / 'landing03-mvp.js').read_bytes()
     assets['motion.js'] = (ASSET_ROOT / 'landing03-motion.js').read_bytes()
     assets['motion.css'] = (ASSET_ROOT / 'landing03-motion.css').read_bytes()
+    assets['workspaces.js'] = (ASSET_ROOT / 'landing03-workspaces.js').read_bytes()
+    assets['download/'] = (ASSET_ROOT / 'landing03-download.html').read_bytes()
+    assets['download.js'] = (ASSET_ROOT / 'landing03-download.js').read_bytes()
     return assets
 
 
@@ -143,8 +154,10 @@ def create_app(archive, original_app=public_app.application):
     def application(env, start_response):
         url = env.get('PATH_INFO', '')
         method = env.get('REQUEST_METHOD', '')
-        if method in ('GET', 'HEAD') and url == PREFIX[:-1]:
-            start_response('308 Permanent Redirect', [('Location', PREFIX), ('Cache-Control', 'no-store')])
+        if method in ('GET', 'HEAD') and url in (PREFIX[:-1], PREFIX + 'download'):
+            query = parse_qs(env.get('QUERY_STRING', ''))
+            lang = '?lang=ar' if query.get('lang') == ['ar'] else ''
+            start_response('308 Permanent Redirect', [('Location', url + '/' + lang), ('Cache-Control', 'no-store')])
             return [b'']
         if method not in ('GET', 'HEAD') or not url.startswith(PREFIX):
             return original_app(env, start_response)
@@ -153,7 +166,8 @@ def create_app(archive, original_app=public_app.application):
             return original_app(env, start_response)
         data = assets[name]
         start_response('200 OK', [
-            ('Content-Type', MIME[name.rsplit('.', 1)[1]]), ('Content-Length', str(len(data))),
+            ('Content-Type', MIME['html' if name.endswith('/') else name.rsplit('.', 1)[1]]),
+            ('Content-Length', str(len(data))),
             ('Cache-Control', 'no-store'), ('X-Content-Type-Options', 'nosniff'),
             ('Referrer-Policy', 'no-referrer'), ('X-Frame-Options', 'DENY'),
             ('X-Robots-Tag', 'noindex, nofollow'), ('Content-Security-Policy', public_app.CSP),

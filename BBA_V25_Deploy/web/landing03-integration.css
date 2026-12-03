@@ -13,6 +13,14 @@
 .l03-mvp-panel p, .l03-event-list { font-size: 12px; line-height: 1.65; margin-block: 6px; }
 .l03-mvp-source { color: var(--accent); }
 .l03-event-list { padding-inline-start: 20px; }
+.l03-download { min-height: 100vh; background: radial-gradient(ellipse at 45% 4%, #213c56, #0a111b 65%); color: #e6eef5; }
+.l03-download-wrap { max-width: 830px; margin: 0 auto; padding: clamp(15px, 4vw, 44px); }
+.l03-download-panel { margin-block-start: clamp(28px, 8vw, 90px); padding: clamp(18px, 5vw, 52px); background: #142231; }
+.l03-download-panel[hidden] { display: none; }
+.l03-download-panel h1 { font-size: clamp(30px, 6vw, 60px); line-height: 1.12; margin-block: 12px 20px; }
+.l03-download-panel h2 { font-size: 18px; margin-block: 22px 6px; }
+.l03-download-panel p { line-height: 1.7; }
+.l03-download-panel a { display: inline-block; margin-block-start: 14px; }
 @media (max-width: 620px) {
   #l03-session-notice { margin-inline: 10px; }
   #l03-sign-in { white-space: nowrap; }

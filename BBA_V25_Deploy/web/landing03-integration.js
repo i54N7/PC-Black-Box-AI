@@ -6,6 +6,7 @@
   const root = document.documentElement;
   const notice = byId('l03-session-notice');
   const signIn = byId('l03-sign-in');
+  const download = byId('l03-windows-download');
   const importButton = byId('import');
   let signedIn = false;
   let previousLanguage = root.lang;
@@ -14,6 +15,8 @@
     const ar = root.lang === 'ar';
     const inside = document.body.classList.contains('workspace-open');
     signIn.textContent = signedIn ? (ar ? 'حسابي' : 'My account') : (ar ? 'سجّل دخولك' : 'Sign in');
+    download.textContent = ar ? 'تحميل Windows' : 'Windows download';
+    download.href = 'download/' + (ar ? '?lang=ar' : '');
     importButton.disabled = !signedIn || byId('shell').dataset.mode === 'enterprise';
     importButton.title = signedIn ? '' : (ar ? 'سجّل دخولك لاستيراد ملف محلي' : 'Sign in to import a local file');
     notice.hidden = !inside;
@@ -25,6 +28,8 @@
   }
 
   signIn.addEventListener('click', () => byId(signedIn ? 'bba-account-open' : 'enter-app').click());
+  if (new URLSearchParams(location.search).get('lang') === 'ar' && root.lang !== 'ar') byId('lang').click();
+  previousLanguage = root.lang;
   byId('settings-language').addEventListener('click', () => byId('lang').click());
   document.addEventListener('bba:enter-dashboard', () => { if (!document.body.classList.contains('workspace-open')) byId('openApp').click(); });
   document.addEventListener('bba:landing-session', (event) => { signedIn = event.detail === true; updateEntry(); });
@@ -32,6 +37,10 @@
   const observe = new MutationObserver(() => {
     if (root.lang !== previousLanguage) {
       previousLanguage = root.lang;
+      const current = new URL(location.href);
+      if (root.lang === 'ar') current.searchParams.set('lang','ar');
+      else current.searchParams.delete('lang');
+      history.replaceState(history.state, '', current);
       byId('language').click();
     }
     updateEntry();

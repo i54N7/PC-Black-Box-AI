@@ -27,7 +27,7 @@ function fixture() {
 }
 
 async function attach(context, backend) {
-  const audit = { requests: [], unexpected: [], errors: [], failNextMe: false };
+  const audit = { requests: [], accountResponses: [], unexpected: [], errors: [], failNextMe: false };
   await context.route('**/*', async (route) => {
     const request = route.request(), url = new URL(request.url());
     if (url.origin !== BASE) { audit.unexpected.push(url.origin); await route.abort(); return; }
@@ -39,16 +39,15 @@ async function attach(context, backend) {
       return;
     }
     const result = await backend.run({path:url.pathname, query:url.search.slice(1), method:request.method(), body:request.postData() || '', origin:headers.origin, cookie:headers.cookie});
+    if (url.pathname.startsWith(AUTH)) audit.accountResponses.push([url.pathname, result.status, !!headers.cookie]);
     const responseHeaders = {};
+    const cookies = [];
     for (const [key, value] of result.headers) {
       if (key.toLowerCase() !== 'set-cookie') { responseHeaders[key] = value; continue; }
       assert(/; Secure; HttpOnly; SameSite=Strict$/.test(value));
-      const [keyValue] = value.split(';');
-      const equals = keyValue.indexOf('=');
-      const cookieName = keyValue.slice(0, equals);
-      if (/; Max-Age=0;/.test(value)) await context.clearCookies({name:cookieName});
-      else await context.addCookies([{name:cookieName,value:keyValue.slice(equals+1),url:BASE,secure:true,httpOnly:true,sameSite:'Strict'}]);
+      cookies.push(value);
     }
+    if (cookies.length) responseHeaders['set-cookie'] = cookies.join('\n');
     await route.fulfill({ status:result.status, headers:responseHeaders, body:Buffer.from(result.body,'base64') });
   });
   context.on('page', (page) => {
@@ -138,7 +137,24 @@ async function browserCase(browser, backend, viewport, name) {
     assert(await journey('SAKER AI').evaluate((node)=>node===document.activeElement));
     await page.screenshot({path:path.join(OUTPUT,`mvp-saker-${name}-ar.png`)});
     await journey('Overview').click();
+    await page.locator('[data-mode="enterprise"]').first().click();
+    await waitText(button(page,'l03-workspace-access'),'بيانات اصطناعية');
+    assert((await button(page,'content').textContent()).includes('FIN-04'));
+    await page.screenshot({path:path.join(OUTPUT,`enterprise-${name}-ar.png`)});
+    await page.locator('[data-mode="personal"]').first().click();
     await button(page,'back').click();
+    await button(page,'l03-windows-download').click();
+    assert.equal(new URL(page.url()).pathname, '/landing-03/download/');
+    await page.waitForFunction(()=>document.documentElement.dir==='rtl');
+    assert.equal(await page.locator('a[download],a[href$=".exe"],a[href$=".msi"]').count(),0);
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth));
+    await page.screenshot({path:path.join(OUTPUT,`download-${name}-ar.png`)});
+    await button(page,'l03-download-lang').click();
+    await page.waitForFunction(()=>document.documentElement.dir==='ltr');
+    await waitText(page.locator('[data-download-lang="en"] .notice'),'Download is unavailable');
+    await button(page,'l03-download-lang').click();
+    await button(page,'l03-download-home').click();
+    await page.waitForFunction(()=>document.documentElement.dir==='rtl');
     await button(page,'lang').click();
     assert.equal(await page.locator('html').getAttribute('dir'),'ltr');
     await button(page,'l03-sign-in').click();
@@ -146,8 +162,33 @@ async function browserCase(browser, backend, viewport, name) {
     await page.waitForFunction(() => !document.querySelector('#bba-account-submit').disabled);
     await page.screenshot({path:path.join(OUTPUT,`sign-in-${name}-en.png`)});
     await login(page,'alice',true);
+    const cookies = (await context.cookies()).filter((cookie)=>cookie.name.startsWith('__Host-bba-'));
+    assert.equal(cookies.length,2);
+    assert(cookies.every((cookie)=>cookie.secure&&cookie.httpOnly&&cookie.sameSite==='Strict'&&cookie.path==='/'));
+    assert(!await page.evaluate(()=>document.cookie.includes('__Host-bba-')));
+    await page.reload();
+    await button(page,'l03-sign-in').click();
+    try { await waitText(button(page,'l03-session-notice'),'No device is connected'); }
+    catch (error) {
+      const state = await page.evaluate(()=>({lang:document.documentElement.lang,
+        workspace:document.body.classList.contains('workspace-open'),open:document.getElementById('bba-account').open,
+        notice:document.getElementById('l03-session-notice').textContent}));
+      throw new Error(`Session restore failed: ${JSON.stringify({responses:audit.accountResponses.slice(-5),state,errors:audit.errors})}`,{cause:error});
+    }
     assert(await button(page,'import').isEnabled());
     await page.screenshot({path:path.join(OUTPUT,`account-${name}-en.png`)});
+    await page.locator('[data-mode="enterprise"]').first().click();
+    await waitText(button(page,'l03-workspace-access'),'does not grant organization access');
+    assert(!(await button(page,'content').textContent()).includes('FIN-04'));
+    assert(await button(page,'import').isDisabled());
+    await page.locator('[data-mode="personal"]').first().click();
+    await page.locator('#sidebar [data-view="Devices"]').click();
+    await page.getByRole('button',{name:'My account devices'}).click();
+    const deviceTab = button(page,'cloud-tab-devices');
+    await deviceTab.waitFor();
+    assert.equal(await deviceTab.getAttribute('aria-selected'),'true');
+    await button(page,'bba-account-close').click();
+    await page.locator('#sidebar [data-view="Overview"]').click();
     await journey('Incident replay').click();
     assert(!(await mvp.textContent()).includes('81%'));
     await button(page,'import').click();
@@ -176,7 +217,7 @@ async function browserCase(browser, backend, viewport, name) {
     assert.deepEqual(audit.errors,[]);
     assert.deepEqual(audit.unexpected,[]);
     assert(!(await mvp.textContent()).includes('92 °C'));
-    console.log(`PASS ${name}: Arabic/English, guest and account isolation, chart, incident thresholds, SAKER evidence, JSON round-trip, logout`);
+    console.log(`PASS ${name}: Arabic/English, guest and account isolation, chart, incidents, SAKER, JSON, Personal devices, Enterprise access states, Windows download, logout`);
   } finally { await context.close(); }
 }
 
@@ -295,7 +336,12 @@ async function record(browser, backend) {
     await page.waitForTimeout(1100);
     await page.locator('[data-journey="SAKER AI"]').click();
     await page.waitForTimeout(1100);
+    await page.locator('[data-mode="enterprise"]').first().click();
+    await page.waitForTimeout(1000);
     await button(page,'back').click();
+    await button(page,'l03-windows-download').click();
+    await page.waitForTimeout(1000);
+    await button(page,'l03-download-home').click();
     await button(page,'l03-sign-in').click();
     await page.waitForTimeout(1100);
   } finally { await context.close(); }
@@ -317,6 +363,12 @@ async function backendCases(backend) {
   const asset=await backend.run({path:'/landing-03/',cookie:cookies});
   assert(asset.headers.some(([key,value])=>key==='Cache-Control'&&value==='no-store'));
   assert(!Buffer.from(asset.body,'base64').toString().includes('alice@bba.test'));
+  const download=await backend.run({path:'/landing-03/download/'});
+  assert.equal(download.status,200);
+  assert(download.headers.some(([key,value])=>key==='Content-Type'&&value==='text/html; charset=utf-8'));
+  const redirect=await backend.run({path:'/landing-03/download',query:'lang=ar&next=https://other.test'});
+  assert.equal(redirect.status,308);
+  assert(redirect.headers.some(([key,value])=>key==='Location'&&value==='/landing-03/download/?lang=ar'));
   console.log('PASS WSGI fixture: exact origin, guest denied, owner access, other owner denied, cookies, no account data in HTML');
 }
 
