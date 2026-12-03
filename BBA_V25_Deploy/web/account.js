@@ -117,7 +117,7 @@ async function completeSignIn(){
   enterDashboard();
  }else{setTab(requestedTab);await loadCloud();}
 }
-function openAccount(next='profile',initial=false){
+function openAccount(next='profile',initial=false,reportRequest=null){
  if(busy||dialog.open)return;
  entry=initial;requestedTab=next;setTab(next);status.textContent='';
  const settings=$('settings-dialog');if(settings.open)settings.close();
@@ -128,6 +128,11 @@ function openAccount(next='profile',initial=false){
    if(user?.id!==r.user?.id)clearCloud();
    user=r.user;mode='login';setTab(requestedTab);
    await completeSignIn();
+   if(reportRequest&&user&&cloud&&cloud.incidents.some(r=>r.id===reportRequest.id)){
+    const own=user.id;const selected=await memory('read',{id:reportRequest.id});if(user?.id!==own)return;stopReplay();clearSmart();detail=selected;$('cloud-incidents').value=reportRequest.id;$('cloud-detail').hidden=false;$('cloud-slider').max=String(Math.max(0,detail.samples.length-1));$('cloud-slider').value='0';renderDetail();
+    if(reportRequest.compare&&cloud.incidents.some(r=>r.id===reportRequest.compare)&&reportRequest.compare!==reportRequest.id){const other=await memory('read',{id:reportRequest.compare});if(user?.id!==own)return;comparison=other;$('intel-compare').value=reportRequest.compare;$('intel-export').checked=true;renderIntel();}
+    $('cloud-detail').scrollIntoView({block:'start'});
+   }
   }catch(e){
    if(e.code==='sign_in'||e.code==='auth_failed'){user=null;clearCloud();mode='login';}else throw e;
   }
@@ -137,6 +142,7 @@ $('enter-app').addEventListener('click',()=>openAccount('profile',true));
 $('bba-account-open').addEventListener('click',()=>openAccount('profile'));
 $('bba-top-profile').addEventListener('click',()=>openAccount('profile'));
 $('bba-top-devices').addEventListener('click',()=>openAccount('devices'));
+document.addEventListener('bba:agent-report',e=>{const req=e.detail;if(req&&typeof req.id==='string')openAccount('archive',false,req);});
 $('bba-entry-guest').addEventListener('click',()=>{if(busy||user||!entry)return;clearCloud();mode='login';enterDashboard();});
 $('bba-account-close').addEventListener('click',()=>{if(!busy)dialog.close();});
 dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
