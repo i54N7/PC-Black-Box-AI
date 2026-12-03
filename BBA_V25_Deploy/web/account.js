@@ -25,8 +25,16 @@ Object.assign(labels,{
  'cloud-device-select-label':['الجهاز المحدد','Selected device'],'cloud-device-name-label':['اسم الجهاز','Device name'],'cloud-device-type-label':['نوع الجهاز','Device type'],
  'cloud-local-note':['اختر حادثة من الصندوق الأسود في اللوحة الرئيسية أولاً.','Select an incident in the main dashboard first.'],'cloud-save-device-label':['ربط الحادثة بجهاز (اختياري)','Link incident to a device (optional)'],'cloud-incidents-label':['الحوادث المحفوظة','Saved incidents'],'cloud-slider-label':['استعرض القراءات','Explore samples']
 });
+Object.assign(labels,{
+ 'smart-title':['تقرير الحادثة الذكي','Smart incident report'],
+ 'smart-note':['بيانات محاكاة فقط، لا تثبت سبب عطل حقيقي. لا يتضمن التقرير البريد الإلكتروني أو اسم الحساب.','Simulated readings only; not proof of real hardware failure. Account name and email omitted.'],
+ 'smart-hash-label':['بصمة القراءات SHA-256 (ليست توقيعاً رقمياً)','SHA-256 sample fingerprint (not a digital signature)'],
+ 'smart-pdf':['حفظ PDF','Save PDF'],'smart-open':['فتح PDF','Open PDF'],'smart-share':['مشاركة الملف','Share file'],'cloud-download':['تنزيل TXT','Download TXT'],
+ 'smart-mobile':['اقرأ التقرير هنا أو افتح PDF واحفظه من المتصفح. المشاركة المباشرة حسب دعم جهازك.','Read here or open PDF and save from your browser. Native sharing depends on device support.'],
+ 'smart-restart':['العودة للبداية','Restart replay']
+});
 const tabs=['profile','devices','archive'];
-function setTab(next,focus=false){tab=next;for(const v of tabs){const b=$('cloud-tab-'+v);b.setAttribute('aria-selected',String(v===tab));b.tabIndex=v===tab?0:-1;$('cloud-panel-'+v).hidden=v!==tab;}if(focus)$('cloud-tab-'+tab).focus();}
+function setTab(next,focus=false){if(next!==tab){stopReplay();$('cloud-status').textContent='';}tab=next;for(const v of tabs){const b=$('cloud-tab-'+v);b.setAttribute('aria-selected',String(v===tab));b.tabIndex=v===tab?0:-1;$('cloud-panel-'+v).hidden=v!==tab;}if(focus)$('cloud-tab-'+tab).focus();}
 for(const v of tabs){const b=$('cloud-tab-'+v);b.addEventListener('click',()=>setTab(v));b.addEventListener('keydown',e=>{let i=tabs.indexOf(tab),n=e.key==='Home'?0:e.key==='End'?2:e.key==='ArrowRight'?(i+(ar()?2:1))%3:e.key==='ArrowLeft'?(i+(ar()?1:2))%3:-1;if(n>=0){e.preventDefault();setTab(tabs[n],true);}});}
 const scenarioName=v=>({normal:t('أداء اعتيادي','Typical load'),cpu:t('ارتفاع استخدام المعالج','High CPU usage'),ram:t('ضغط على الذاكرة','Memory pressure'),unknown:t('قراءات غير متاحة','Unavailable readings'),recorded:t('تسجيل يدوي','Manual recording')})[v]||v;
 const deviceName=v=>({desktop:t('مكتبي','Desktop'),laptop:t('محمول','Laptop'),other:t('أخرى','Other')})[v]||v;
@@ -48,6 +56,7 @@ function render(){
  for(const o of $('cloud-device-type').options)o.textContent=deviceName(o.value);
  $('cloud-graph').setAttribute('aria-label',t('رسم قراءات المحاكاة','Simulated telemetry chart'));
  if(detail)renderDetail();
+ $('smart-replay').textContent=replayTimer?t('إيقاف مؤقت','Pause'):t('تشغيل الإعادة','Play replay');
  $('bba-account-email-row').hidden=!!user;
  $('bba-account-password-row').hidden=!(mode==='login'||mode==='signup'||mode==='password')||(!!user&&mode!=='password');
  $('bba-account-code-row').hidden=!(mode==='verify'||mode==='recovery-code');
@@ -83,7 +92,7 @@ function choose(next){if(busy)return;mode=next;password.value='';code.value='';s
  if(mode!=='password')run(async()=>{try{const r=await api('me');if(user?.id!==r.user?.id){clearCloud();setTab('profile');}user=r.user;mode='login';await loadCloud();}catch(e){if(e.code==='sign_in'||e.code==='auth_failed'){user=null;clearCloud();mode='login';}else throw e;}});
  });
  $('bba-account-close').addEventListener('click',()=>dialog.close());
- dialog.addEventListener('close',()=>{password.value='';code.value='';});
+ dialog.addEventListener('close',()=>{stopReplay();password.value='';code.value='';});
  $('bba-account-login').addEventListener('click',()=>choose('login'));
  $('bba-account-signup').addEventListener('click',()=>choose('signup'));
  $('bba-account-recover').addEventListener('click',()=>choose('recover'));
@@ -98,7 +107,7 @@ function choose(next){if(busy)return;mode=next;password.value='';code.value='';s
  $('bba-account-logout').addEventListener('click',()=>run(async()=>{await api('logout');user=null;clearCloud();recovery=false;mode='login';email.value='';code.value='';message('تم تسجيل الخروج.','Signed out.');}));
 
 function cloudMessage(a,e){$('cloud-status').textContent=t(a,e);}
-function clearCloud(){cloud=null;detail=null;for(const id of ['cloud-devices','cloud-incidents','cloud-save-device','cloud-device-cards','cloud-graph','cloud-peaks'])$(id).replaceChildren();$('cloud-count-devices').textContent='—';$('cloud-count-incidents').textContent='—';for(const id of ['cloud-name','cloud-device-name'])$(id).value='';for(const id of ['cloud-sample','cloud-report','cloud-status'])$(id).textContent='';$('cloud-detail').hidden=true;}
+function clearCloud(){stopReplay();clearSmart();cloud=null;detail=null;for(const id of ['cloud-devices','cloud-incidents','cloud-save-device','cloud-device-cards','cloud-graph','cloud-peaks'])$(id).replaceChildren();$('cloud-count-devices').textContent='—';$('cloud-count-incidents').textContent='—';for(const id of ['cloud-name','cloud-device-name'])$(id).value='';for(const id of ['cloud-sample','cloud-report','cloud-status'])$(id).textContent='';$('cloud-detail').hidden=true;}
 async function memory(action,data={}){return (await api('memory',{action,data})).memory;}
 function option(select,value,label){const o=document.createElement('option');o.value=value;o.textContent=label;select.append(o);}
 async function loadCloud(){
@@ -106,7 +115,7 @@ async function loadCloud(){
  try{
   const next=await memory('list');if(user?.id!==owner)return;
   if(!next||!Array.isArray(next.devices)||!Array.isArray(next.incidents))throw Error('invalid response');
-  cloud=next;detail=null;$('cloud-detail').hidden=true;
+  cloud=next;stopReplay();clearSmart();detail=null;$('cloud-detail').hidden=true;
   $('cloud-name').value=cloud.profile?.display_name||'';$('cloud-lang').value=cloud.preferences?.language||document.documentElement.lang;$('cloud-alerts').checked=cloud.preferences?.alerts_enabled??true;
   renderLists();
   cloudMessage('تم تحديث الذاكرة السحابية.','Cloud memory refreshed.');return true;
@@ -136,12 +145,66 @@ function peaks(){return metrics.map(k=>{const v=(detail?.samples||[]).map(r=>r[k
 function reportText(){if(!detail?.report)return '';const p=peaks().map(v=>v??'—');return [t('تقرير الصندوق الأسود — محاكاة','Black Box Report — Simulation'),t('قراءات محاكاة فقط، لا تثبت سبب العطل.','Simulated readings only; not proof of a root cause.'),t('نوع الحادثة: ','Scenario: ')+scenarioName(detail.incident.scenario),t('عدد القراءات: ','Samples: ')+detail.samples.length,t('أعلى استهلاك (%)','Peak utilization (%)'),...metrics.map((k,i)=>k.toUpperCase()+': '+p[i])].join('\n');}
 function node(tag,attrs){const n=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));return n;}
 function showSample(){const rows=detail?.samples||[],idx=Number($('cloud-slider').value),s=rows[idx];$('cloud-sample').textContent=s?dateLabel(s.recorded_at)+'\nCPU: '+(s.cpu??'—')+'%  RAM: '+(s.ram??'—')+'%  GPU: '+(s.gpu??'—')+'%':'';const svg=$('cloud-graph');svg.replaceChildren();if(!rows.length)return;const px=i=>rows.length===1?208:34+i*350/(rows.length-1),py=v=>123-v;for(const v of [0,25,50,75,100]){svg.append(node('line',{x1:34,x2:384,y1:py(v),y2:py(v),stroke:'#315060','stroke-dasharray':'3 4'}));const l=node('text',{x:28,y:py(v)+3,'text-anchor':'end',fill:'#9ab4c4','font-size':10});l.textContent=v;svg.append(l);}svg.append(node('line',{x1:px(idx),x2:px(idx),y1:23,y2:123,stroke:'#9ab4c4','stroke-dasharray':'3 3'}));for(const [k,i] of metrics.map((k,i)=>[k,i])){let d='',open=false;rows.forEach((r,j)=>{const v=r[k];if(typeof v!=='number'||!Number.isFinite(v)){open=false;return;}d+=(open?'L':'M')+px(j)+' '+py(v)+' ';open=true;});svg.append(node('path',{d,fill:'none',stroke:colors[i],'stroke-width':2}));if(typeof s?.[k]==='number')svg.append(node('circle',{cx:px(idx),cy:py(s[k]),r:4,fill:colors[i]}));}}
-function renderDetail(){const p=$('cloud-peaks');p.replaceChildren();peaks().forEach((v,i)=>{const box=document.createElement('div'),label=document.createElement('span'),value=document.createElement('strong');label.textContent=metrics[i].toUpperCase();value.textContent=v===null?'—':v+'%';box.append(label,value);p.append(box);});$('cloud-report').textContent=reportText();showSample();}
-$('cloud-read').addEventListener('click',()=>cloudRun(async()=>{const id=$('cloud-incidents').value;if(!id)return;detail=await memory('read',{id});$('cloud-detail').hidden=false;$('cloud-slider').max=String(Math.max(0,detail.samples.length-1));$('cloud-slider').value='0';renderDetail();}));
-$('cloud-slider').addEventListener('input',showSample);
-$('cloud-incidents').addEventListener('change',()=>{detail=null;$('cloud-detail').hidden=true;$('cloud-sample').textContent='';$('cloud-report').textContent='';});
+function renderDetail(){const p=$('cloud-peaks');p.replaceChildren();peaks().forEach((v,i)=>{const box=document.createElement('div'),label=document.createElement('span'),value=document.createElement('strong');label.textContent=metrics[i].toUpperCase();value.textContent=v===null?'—':v+'%';box.append(label,value);p.append(box);});$('cloud-report').textContent=reportText();showSample();renderSmart();}
+$('cloud-read').addEventListener('click',()=>cloudRun(async()=>{const id=$('cloud-incidents').value;if(!id)return;stopReplay();clearSmart();detail=await memory('read',{id});$('cloud-detail').hidden=false;$('cloud-slider').max=String(Math.max(0,detail.samples.length-1));$('cloud-slider').value='0';renderDetail();}));
+$('cloud-slider').addEventListener('input',()=>{stopReplay();showSample();});
+$('cloud-incidents').addEventListener('change',()=>{stopReplay();clearSmart();detail=null;$('cloud-detail').hidden=true;$('cloud-sample').textContent='';$('cloud-report').textContent='';});
 $('cloud-delete').addEventListener('click',()=>cloudRun(async()=>{const id=$('cloud-incidents').value;if(!id||!confirm(t('حذف الحادثة وقراءاتها وتقريرها من السحابة؟','Delete this cloud incident, readings and report?')))return;const r=await memory('delete',{id});if(!r.ok)throw Error('missing incident');if(await loadCloud())cloudMessage('تم حذف الحادثة.','Incident deleted.');}));
 $('cloud-download').addEventListener('click',()=>{if(!user||!detail?.report)return;const blob=new Blob(['\ufeff'+reportText()],{type:'text/plain;charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='BBA-cloud-report.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);});
+
+let replayTimer=null,hash='',hashFor=null,pdfUrl=null,urlTimer=null;
+const reportLogo=new Image();reportLogo.src='/saker-email.png';
+function stopReplay(){if(replayTimer!==null)clearInterval(replayTimer);replayTimer=null;$('smart-replay').textContent=t('تشغيل الإعادة','Play replay');}
+function releasePDF(){if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=null;if(urlTimer!==null)clearTimeout(urlTimer);urlTimer=null;}
+function clearSmart(){releasePDF();hash='';hashFor=null;for(const id of ['smart-meta','smart-averages','smart-hash','smart-status'])$(id).replaceChildren();}
+function averages(){return metrics.map(k=>{const v=(detail?.samples||[]).map(r=>r[k]).filter(v=>typeof v==='number'&&Number.isFinite(v));return v.length?Math.round(v.reduce((a,b)=>a+b,0)/v.length*10)/10:null;});}
+function span(){const r=detail?.samples||[];return r.length?Math.max(0,Math.round((Date.parse(r.at(-1).recorded_at)-Date.parse(r[0].recorded_at))/1000)):0;}
+function renderSmart(){
+ if(!detail)return;const meta=$('smart-meta'),avg=$('smart-averages');meta.replaceChildren();avg.replaceChildren();
+ for(const [k,v] of [[t('الحالة','Scenario'),scenarioName(detail.incident.scenario)],[t('تاريخ الحفظ','Archived'),dateLabel(detail.incident.created_at)],[t('القراءات','Samples'),detail.samples.length],[t('المدة بين أول وآخر قراءة','Sample span'),span()+' '+t('ثانية','s')]]){const r=document.createElement('div'),a=document.createElement('span'),b=document.createElement('strong');a.textContent=k;b.textContent=v;r.append(a,b);meta.append(r);}
+ averages().forEach((v,i)=>{const r=document.createElement('div'),a=document.createElement('span'),b=document.createElement('strong');a.textContent=t('متوسط ','Avg ')+metrics[i].toUpperCase();b.textContent=v===null?'—':v+'%';r.append(a,b);avg.append(r);});
+ if(hashFor!==detail){const snap=detail;hashFor=snap;hash='';$('smart-hash').textContent='…';const data=JSON.stringify({v:1,id:snap.incident.id,scenario:snap.incident.scenario,samples:snap.samples.map(s=>[s.sample_index,s.recorded_at,s.cpu,s.ram,s.gpu])});if(!crypto.subtle){$('smart-hash').textContent=t('غير متاحة','Unavailable');return;}crypto.subtle.digest('SHA-256',new TextEncoder().encode(data)).then(buf=>{if(detail!==snap||hashFor!==snap)return;hash=Array.from(new Uint8Array(buf),v=>v.toString(16).padStart(2,'0')).join('');$('smart-hash').textContent=hash;}).catch(()=>{if(detail===snap)$('smart-hash').textContent=t('غير متاحة','Unavailable');});}
+}
+$('smart-replay').addEventListener('click',()=>{if(!detail?.samples.length)return;if(replayTimer!==null){stopReplay();return;}const s=$('cloud-slider');if(Number(s.value)>=Number(s.max))s.value='0';showSample();$('smart-replay').textContent=t('إيقاف مؤقت','Pause');replayTimer=setInterval(()=>{if(!detail||Number(s.value)>=Number(s.max)){stopReplay();return;}s.value=String(Number(s.value)+1);showSample();if(Number(s.value)>=Number(s.max))stopReplay();},450);});
+$('smart-restart').addEventListener('click',()=>{stopReplay();$('cloud-slider').value='0';showSample();});
+function pdfFromJpeg(bytes,w,h){
+ const enc=new TextEncoder(),chunks=[],offset=[0];let pos=0;
+ const add=x=>{const b=typeof x==='string'?enc.encode(x):x;chunks.push(b);pos+=b.length;};
+ const obj=(n,body)=>{offset[n]=pos;add(n+' 0 obj\n'+body+'\nendobj\n');};
+ add('%PDF-1.4\n%');add(new Uint8Array([226,227,207,211]));add('\n');
+ obj(1,'<< /Type /Catalog /Pages 2 0 R >>');
+ obj(2,'<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+ obj(3,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>');
+ offset[4]=pos;add('4 0 obj\n<< /Type /XObject /Subtype /Image /Width '+w+' /Height '+h+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+bytes.length+' >>\nstream\n');add(bytes);add('\nendstream\nendobj\n');
+ const content='q\n595.28 0 0 841.89 0 0 cm\n/Im0 Do\nQ\n';obj(5,'<< /Length '+enc.encode(content).length+' >>\nstream\n'+content+'endstream');
+ const xref=pos;add('xref\n0 6\n0000000000 65535 f \n');for(let n=1;n<=5;n++)add(String(offset[n]).padStart(10,'0')+' 00000 n \n');add('trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n');
+ return new Blob(chunks,{type:'application/pdf'});
+}
+function buildPDF(){
+ if(!user||!detail?.report||!detail.samples.length)throw Error('no report');
+ const cv=document.createElement('canvas');cv.width=1240;cv.height=1754;const ctx=cv.getContext('2d',{alpha:false});if(!ctx)throw Error('canvas');
+ const W=cv.width,rtl=ar(),rows=detail.samples,p=peaks(),avg=averages(),ink='#153346',muted='#4e6877';
+ const rect=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h);};
+ function txt(v,x,y,size=26,color=ink,weight=400,align=rtl?'right':'left',dir=rtl?'rtl':'ltr'){ctx.font=weight+' '+size+'px Arial, sans-serif';ctx.fillStyle=color;ctx.textAlign=align;ctx.direction=dir;ctx.textBaseline='alphabetic';ctx.fillText(String(v),x,y);}
+ rect(0,0,W,1754,'#f2f7f9');rect(0,0,W,265,'#0b2333');rect(0,265,W,9,'#12a9c7');
+ if(reportLogo.complete&&reportLogo.naturalWidth){const r=Math.min(160/reportLogo.naturalWidth,150/reportLogo.naturalHeight);ctx.drawImage(reportLogo,64,46,reportLogo.naturalWidth*r,reportLogo.naturalHeight*r);}
+ txt('BBA / SAKER AI',1176,75,32,'#56d6ef',700,'right','ltr');txt(t('تقرير الحادثة الذكي','SMART INCIDENT REPORT'),1176,145,48,'#fff',700,'right');txt(t('بيانات محاكاة • للاستخدام التجريبي','SIMULATED DATA • DEMONSTRATION ONLY'),1176,205,24,'#b5d6e3',400,'right');
+ const edge=rtl?1176:64;txt(t('ملخص الحادثة','Incident overview'),edge,330,32,ink,700);txt(t('الحالة: ','Scenario: ')+scenarioName(detail.incident.scenario),edge,385,27);txt(t('وقت الحفظ: ','Archived: ')+dateLabel(detail.incident.created_at),edge,430,25);txt(t('القراءات: ','Samples: ')+rows.length+'  |  '+t('المدة: ','Span: ')+span()+' '+t('ثانية','s'),edge,475,25);
+ const series=['#078ba5','#bd8117','#7067b5'];
+ for(let i=0;i<3;i++){const x=64+i*376;rect(x,520,360,178,'#fff');rect(x,520,360,7,series[i]);txt(metrics[i].toUpperCase(),x+22,562,23,muted,700,'left','ltr');txt(p[i]===null?'—':p[i]+'%',x+22,620,44,ink,700,'left','ltr');txt(t('المتوسط: ','Average: ')+(avg[i]===null?'—':avg[i]+'%'),rtl?x+338:x+22,670,23,muted);}
+ txt(t('اتجاه القراءات المسجلة','Recorded telemetry trend'),edge,760,32,ink,700);rect(64,795,1112,405,'#fff');const left=132,right=1130,bottom=1138,px=i=>rows.length===1?(left+right)/2:left+i*(right-left)/(rows.length-1),yy=v=>bottom-v*3;
+ ctx.lineWidth=1.5;for(const v of [0,25,50,75,100]){ctx.strokeStyle='#cbdbe2';ctx.beginPath();ctx.moveTo(left,yy(v));ctx.lineTo(right,yy(v));ctx.stroke();txt(v+'%',left-12,yy(v)+8,19,muted,400,'right','ltr');}
+ metrics.forEach((k,i)=>{ctx.strokeStyle=series[i];ctx.fillStyle=series[i];ctx.lineWidth=5;ctx.beginPath();let open=false;rows.forEach((r,j)=>{const v=r[k];if(typeof v!=='number'||!Number.isFinite(v)){open=false;return;}if(open)ctx.lineTo(px(j),yy(v));else ctx.moveTo(px(j),yy(v));open=true;});ctx.stroke();rows.forEach((r,j)=>{const v=r[k];if(typeof v==='number'&&Number.isFinite(v)){ctx.beginPath();ctx.arc(px(j),yy(v),rows.length>20?2.5:4.5,0,Math.PI*2);ctx.fill();}});txt(metrics[i].toUpperCase(),350+i*260,1182,22,series[i],700,'center','ltr');});
+ txt(t('أول قراءة','First sample'),64,1250,23,muted,400,'left');txt(dateLabel(rows[0].recorded_at),64,1285,24,ink,400,'left');txt(t('آخر قراءة','Last sample'),1176,1250,23,muted,400,'right');txt(dateLabel(rows.at(-1).recorded_at),1176,1285,24,ink,400,'right');
+ rect(64,1323,1112,138,'#e0eef3');txt(t('تنبيه: القراءات محاكاة ولا تثبت سبب عطل حقيقي.','Notice: simulated readings do not establish a real root cause.'),rtl?1150:90,1374,25,ink,700);txt(t('لا يتضمن التقرير هوية الحساب أو بريده الإلكتروني.','Account identity and email are not included.'),rtl?1150:90,1423,23,muted);
+ txt(t('بصمة القراءات (ليست توقيعاً رقمياً)','Sample fingerprint (not a digital signature)'),edge,1520,23,muted);txt(hash||'N/A',64,1562,23,ink,400,'left','ltr');rect(0,1630,W,124,'#0b2333');txt('BBA • SYSTEM MEMORY',64,1680,26,'#56d6ef',700,'left','ltr');txt('Security First. Privacy Always.',64,1720,22,'#d2e6ef',400,'left','ltr');txt('01 / 01',1176,1720,22,'#d2e6ef',400,'right','ltr');
+ const base=cv.toDataURL('image/jpeg',.94).split(',')[1];if(!base)throw Error('PDF');const bytes=Uint8Array.from(atob(base),c=>c.charCodeAt(0));return pdfFromJpeg(bytes,cv.width,cv.height);
+}
+function pdfName(){return 'BBA-Report-'+detail.incident.id.slice(0,8)+'.pdf';}
+function smartStatus(a,e){$('smart-status').textContent=t(a,e);}
+function exportPDF(open=false){try{const blob=buildPDF();releasePDF();pdfUrl=URL.createObjectURL(blob);const a=document.createElement('a');a.href=pdfUrl;if(open){a.target='_blank';a.rel='noopener noreferrer';}else a.download=pdfName();document.body.append(a);a.click();a.remove();urlTimer=setTimeout(releasePDF,120000);smartStatus(open?'تم طلب فتح الملف. إذا لم يفتح استخدم حفظ PDF.':'تم طلب حفظ الملف من المتصفح.',open?'PDF opening requested. If unavailable, use Save PDF.':'PDF save requested.');}catch(e){smartStatus('تعذر إنشاء PDF. يمكنك قراءة التقرير هنا أو تنزيل TXT.','PDF unavailable. Read here or download TXT.');}}
+$('smart-pdf').addEventListener('click',()=>exportPDF(false));$('smart-open').addEventListener('click',()=>exportPDF(true));
+$('smart-share').addEventListener('click',async()=>{try{const f=new File([buildPDF()],pdfName(),{type:'application/pdf'});if(!navigator.share||!navigator.canShare?.({files:[f]})){smartStatus('جهازك لا يدعم مشاركة PDF مباشرة. احفظه ثم شاركه من الملفات.','Native PDF sharing unavailable. Save PDF, then share from Files.');return;}await navigator.share({files:[f],title:'BBA Smart Incident Report'});smartStatus('تم إنهاء قائمة المشاركة.','Share dialog completed.');}catch(e){if(e.name!=='AbortError')smartStatus('تعذرت المشاركة المباشرة. استخدم حفظ PDF.','Sharing unavailable. Use Save PDF.');}});
 
  for(const id of ['language','welcome-language','settings-language'])$(id).addEventListener('click',()=>{render();renderLists();});
  render();
