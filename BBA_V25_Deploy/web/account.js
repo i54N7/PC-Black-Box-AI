@@ -44,6 +44,7 @@ Object.assign(labels,{
  'intel-consent':['التحليل المتصل اختياري: يُرسل نوع الحالة واللغة وقراءات CPU/RAM/GPU فقط إلى خادم BBA وGroq. لا يُرسل البريد أو الاسم أو معرّف الحادثة أو التواريخ.','Optional connected analysis sends scenario, language and CPU/RAM/GPU samples only to BBA and Groq. No email, name, incident ID or timestamps.'],
  'intel-run':['حلّل الحادثة مع الحُرّ','Analyze with SAKER'],'intel-export-label':['إضافة التحليل المحلي والمقارنة ورد الحُرّ المتاح إلى التقرير','Include local analysis, comparison and available SAKER response in report']
 });
+Object.assign(labels,{'bba-google-label':['تسجيل الدخول باستخدام Google','Sign in with Google'],'bba-google-or':['أو','or']});
 const tabs=['profile','devices','archive'];
 function setTab(next,focus=false){if(next!==tab){stopReplay();$('cloud-status').textContent='';}tab=next;for(const v of tabs){const b=$('cloud-tab-'+v);b.setAttribute('aria-selected',String(v===tab));b.tabIndex=v===tab?0:-1;$('cloud-panel-'+v).hidden=v!==tab;}if(focus)$('cloud-tab-'+tab).focus();}
 for(const v of tabs){const b=$('cloud-tab-'+v);b.addEventListener('click',()=>setTab(v));b.addEventListener('keydown',e=>{let i=tabs.indexOf(tab),n=e.key==='Home'?0:e.key==='End'?2:e.key==='ArrowRight'?(i+(ar()?2:1))%3:e.key==='ArrowLeft'?(i+(ar()?1:2))%3:-1;if(n>=0){e.preventDefault();setTab(tabs[n],true);}});}
@@ -80,6 +81,8 @@ function render(){
  $('bba-account-code-row').hidden=!(mode==='verify'||mode==='recovery-code');
  $('bba-account-actions').hidden=!!user||mode==='verify'||mode==='recovery-code';
  $('bba-account-submit').hidden=!!user&&mode!=='password';
+ $('bba-google-group').hidden=!!user||!['login','signup'].includes(mode);
+ $('bba-google').disabled=busy;
  $('bba-account-logout').hidden=!user;
  $('bba-account-identity').textContent=user?user.email:'';
  $('bba-account-submit').textContent=mode==='verify'||mode==='recovery-code'?t('تحقق','Verify'):mode==='recover'?t('أرسل الرمز','Send code'):mode==='password'?t('حفظ كلمة المرور','Save password'):mode==='signup'?t('إنشاء حساب','Create account'):t('دخول','Sign in');
@@ -102,6 +105,7 @@ async function api(action,body={}){
 async function run(fn){if(busy)return;busy=true;render();try{await fn();}catch(e){
  if(e.code==='rate_limit')message('طلبات كثيرة، جرّب لاحقًا.','Too many requests. Try later.');
  else if(e.code==='sign_in'||(e.code==='auth_failed'&&user)){setAccountUser(null);mode='login';clearCloud();message('انتهت الجلسة. سجل دخولك من جديد.','Session expired. Sign in again.');}
+ else if(e.code==='google_unavailable')message('تسجيل Google غير مفعّل حالياً. استخدم البريد أو الدخول كزائر.','Google sign-in is not enabled yet. Use email or guest access.');
  else if(e.code==='not_configured')message('خدمة الحسابات غير مهيأة.','Account service not configured.');
  else message('تعذر إكمال العملية. تحقق من البيانات أو حاول لاحقًا.','Unable to complete. Check your details or try later.');
  }finally{password.value='';busy=false;render();}}
@@ -135,9 +139,19 @@ function openAccount(next='profile',initial=false,reportRequest=null){
     $('cloud-detail').scrollIntoView({block:'start'});
    }
   }catch(e){
-   if(e.code==='sign_in'||e.code==='auth_failed'){setAccountUser(null);clearCloud();mode='login';}else throw e;
+   if(e.code==='sign_in'||e.code==='auth_failed'){setAccountUser(null);clearCloud();mode='login';if(googleResult==='failed')message('لم يكتمل تسجيل Google. تقدر تعيد المحاولة أو تستخدم البريد.','Google sign-in did not complete. Retry or use email.');}else throw e;
   }
  });
+}
+$('bba-google').addEventListener('click',()=>run(async()=>{
+ const result=await api('google/start');
+ const target=new URL(result.url);
+ if(target.origin!=='https://zccjruguycabrwrxiqhr.supabase.co'||target.pathname!=='/auth/v1/authorize'||target.searchParams.get('provider')!=='google')throw Error('redirect');
+ location.assign(target.href);
+}));
+const googleResult=new URLSearchParams(location.search).get('google');
+if(googleResult==='success'||googleResult==='failed'){
+ const clean=new URL(location.href);clean.searchParams.delete('google');history.replaceState(null,'',clean.pathname+clean.search);
 }
 $('enter-app').addEventListener('click',()=>openAccount('profile',true));
 $('bba-account-open').addEventListener('click',()=>openAccount('profile'));
