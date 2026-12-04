@@ -95,8 +95,13 @@
   const title = document.getElementById('sr-chapter-title');
   const chapters = [...rail.querySelectorAll('.sr-chapter-jump')].map(link => {
     const section = document.querySelector(link.hash);
+    const frame = section.querySelector(':scope > .sr-frame');
     const tail = document.querySelector('[data-sr-tail="' + section.id + '"]');
-    return {link, section, tail};
+    return {
+      link, section, frame, tail,
+      lead: frame.firstElementChild.classList.contains('dual-product-lines') ? frame.querySelector('.dual-overline') : frame.firstElementChild,
+      lastPart: tail?.lastElementChild,
+    };
   });
   const clamp = value => Math.min(1, Math.max(0, value));
   let pendingFrame = 0;
@@ -104,14 +109,15 @@
 
   function clearHandoff() {
     if (!handoff) return;
-    handoff.incoming.removeAttribute('data-scene-enter');
-    handoff.outgoing.removeAttribute('data-scene-exit');
-    handoff.tail?.removeAttribute('data-scene-exit');
+    handoff.incoming.section.classList.remove('sr-scene-enter');
+    handoff.outgoing.section.classList.remove('sr-scene-exit');
+    handoff.outgoingFrame.classList.remove('sr-scene-trailing');
     handoff = undefined;
   }
 
   function paintHandoff(bounds, scrollRange) {
-    // Center each overlap in the viewport. Short neighboring chapters get shorter windows.
+    // Only the original scene contents move. Sections remain stable document anchors
+    // for native scrolling, the chapter rail, and view timelines inside each scene.
     const height = innerHeight;
     const center = height * .59;
     for (let index = 1; index < bounds.length; index++) {
@@ -120,47 +126,61 @@
       const availableAfter = index + 1 < bounds.length ? bounds[index + 1].top - top : Infinity;
       const half = Math.min(height * .28, availableBefore * .46, availableAfter * .46);
       const start = index === 1 ? Math.min(center + half, top + scrollY - 8) : center + half;
-      // Finish the last transition before the document reaches its scroll limit.
       const end = index === bounds.length - 1 ? Math.max(center - half, top + scrollY - scrollRange + 24) : center - half;
       if (top < start && top > end) {
-        paintBoundary(index, (start - top) / (start - end), start - end, bounds);
+        paintBoundary(index, (start - top) / (start - end), start - end, bounds[index - 1]);
         return;
       }
     }
     clearHandoff();
   }
 
-  function paintBoundary(index, progress, distance, bounds) {
-    const incoming = chapters[index].section;
-    const {section:outgoing, tail} = chapters[index - 1];
-    const overlap = Math.sin(Math.PI * progress);
-    if (handoff?.incoming !== incoming) {
+  function flowTop(node) {
+    // offset geometry excludes both the handoff transform and local view animations.
+    let top = 0;
+    for (let element = node; element; element = element.offsetParent) {
+      top += element.offsetTop + (element.offsetParent?.clientTop ?? 0);
+    }
+    return top;
+  }
+
+  function paintBoundary(index, phase, distance, previous) {
+    const incoming = chapters[index];
+    const outgoing = chapters[index - 1];
+    const tailVisible = outgoing.lastPart && !outgoing.tail.hidden;
+    const outgoingFrame = tailVisible ? outgoing.lastPart : outgoing.frame;
+    if (handoff?.incoming !== incoming || handoff.outgoingFrame !== outgoingFrame) {
       clearHandoff();
-      handoff = {incoming, outgoing, tail};
-      incoming.setAttribute('data-scene-enter', '');
-      outgoing.setAttribute('data-scene-exit', '');
-      tail?.setAttribute('data-scene-exit', '');
+      handoff = {
+        incoming, outgoing, outgoingFrame,
+        visibleEnd: tailVisible
+          ? [...outgoingFrame.children]
+          : outgoing.section.id === 'origin' ? [outgoing.lead] : [outgoing.frame],
+      };
     }
 
-    // The lead and trailing fields have different scroll velocities through the overlap.
-    const lift = Math.min(118, distance * .205, innerWidth * .14);
-    incoming.style.setProperty('--sr-overlap', overlap);
-    incoming.style.setProperty('--sr-band', distance + 'px');
-    incoming.style.setProperty('--sr-front-y', distance * (.60 - progress * 1.22) + 'px');
-    incoming.style.setProperty('--sr-back-y', distance * (.69 * progress - .25) + 'px');
-    incoming.style.setProperty('--sr-heading-y', -lift * overlap + 'px');
-    incoming.style.setProperty('--sr-visual-y', -lift * Math.sin(Math.PI * progress ** 1.4) * .53 + 'px');
-    outgoing.style.setProperty('--sr-recede', overlap);
+    const first = flowTop(incoming.lead);
+    const last = Math.max(...handoff.visibleEnd.map(node => flowTop(node) + node.offsetHeight));
+    const mix = Math.sin(Math.PI * phase);
+    // Reserve clearance for the real content. Early entry uses the unused space
+    // below the seam, then the leading composition moves ahead of native scroll.
+    const travel = Math.min(distance * .19, innerWidth * .155, Math.max(0, (first - last - 20) / 1.46));
+    const approach = distance * .075 * Math.max(0, Math.sin(phase * 2 * Math.PI));
+    const lead = approach - travel * mix;
+    const trailing = travel * mix * .46;
+    const lag = index === 1 ? Math.min(trailing, Math.max(0, -previous.top)) : trailing;
 
-    if (index === 1) {
-      // Hold the original image in the viewport without exposing a new edge above it.
-      const room = Math.max(0, -bounds[0].top);
-      outgoing.style.setProperty('--sr-hold-y', Math.min(room, distance * .33 * overlap) + 'px');
-    }
-    if (tail) {
-      tail.style.setProperty('--sr-trail-y', distance * .27 * overlap + 'px');
-      tail.style.setProperty('--sr-recede', overlap);
-    }
+    incoming.section.style.setProperty('--sr-entry-shift', lead + 'px');
+    incoming.section.style.setProperty('--sr-seam-feather', Math.max(0,approach + distance * .22 * mix) + 'px');
+    incoming.section.style.setProperty('--sr-surface-extend', Math.max(0,-lead) + 'px');
+    outgoing.section.style.setProperty('--sr-recede', mix);
+    outgoingFrame.style.setProperty('--sr-trailing-shift', lag + 'px');
+    outgoingFrame.style.setProperty('--sr-recede', mix);
+    outgoing.section.style.setProperty('--sr-scene-lag', lag + 'px');
+    outgoing.section.style.setProperty('--sr-outgoing-feather', distance * .13 * mix + 'px');
+    incoming.section.classList.add('sr-scene-enter');
+    outgoing.section.classList.add('sr-scene-exit');
+    outgoingFrame.classList.add('sr-scene-trailing');
   }
 
   function paintProgress() {

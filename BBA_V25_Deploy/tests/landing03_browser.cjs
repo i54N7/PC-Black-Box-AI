@@ -770,82 +770,88 @@ async function strictCorrections(browser,backend,mobile) {
     console.log(`PASS A ${label}: fixed vertical right rail, four localized labels, native progress in both directions, resize and keyboard anchors`);
 
     await page.evaluate(()=>document.activeElement.blur());
-    const boundaries=[
-      ['origin','story','.ig-story-heading'],
-      ['story','intelligence','.dual-intelligence-copy'],
-      ['intelligence','product-entry','#dual-product-title'],
-    ];
-    for (const [from, to, lead] of boundaries) {
-      const result=await page.evaluate(async ([from,to,lead])=>{
-        const scene=document.getElementById(to);
-        const outgoing=document.getElementById(from);
-        const heading=scene.querySelector(lead);
-        const blend=scene.querySelector('.sr-scene-blend');
-        const field=part=>getComputedStyle(blend,part);
-        const offset=part=>parseFloat(field(part).translate.split(' ').at(-1));
-        const chapterY=scrollY+scene.getBoundingClientRect().top;
+    const boundaries=[['origin','story'],['story','intelligence'],['intelligence','product-entry']];
+    for (const [from,to] of boundaries) {
+      const result=await page.evaluate(async ([from,to])=>{
+        const section=document.getElementById(to);
+        const previous=document.getElementById(from);
+        const frame=section.querySelector(':scope > .sr-frame');
+        const tail=document.querySelector('[data-sr-tail="'+from+'"]');
+        const retiring=tail&&!tail.hidden?tail.lastElementChild:previous.querySelector(':scope > .sr-frame');
+        const intro=frame.querySelector('.dual-overline');
+        const content=retiring.querySelectorAll('.story-intro,.story-content,.intro');
+        const surface=()=>getComputedStyle(section,'::before');
+        const offset=element=>parseFloat(getComputedStyle(element).translate.split(' ').at(-1));
+        const chapterY=scrollY+section.getBoundingClientRect().top;
         const next=to==='product-entry'?null:document.getElementById(to==='story'?'intelligence':'product-entry');
-        const roomAbove=chapterY-(scrollY+outgoing.getBoundingClientRect().top);
-        const roomBelow=next?scrollY+next.getBoundingClientRect().top-chapterY:Infinity;
-        const half=Math.min(innerHeight*.28,roomAbove*.46,roomBelow*.46);
+        const upper=chapterY-(scrollY+previous.getBoundingClientRect().top);
+        const lower=next?scrollY+next.getBoundingClientRect().top-chapterY:Infinity;
+        const half=Math.min(innerHeight*.28,upper*.46,lower*.46);
         const center=innerHeight*.59;
         const start=from==='origin'?Math.min(center+half,chapterY-8):center+half;
         const maxScroll=document.documentElement.scrollHeight-innerHeight;
         const end=next?center-half:Math.max(center-half,chapterY-maxScroll+24);
-        const positions=[.23,.5,.77].map(fraction=>Math.round(chapterY-start+(start-end)*fraction));
+        const positions=[.21,.5,.76].map(fraction=>Math.round(chapterY-start+(start-end)*fraction));
         const snap=()=>{
-          const before=field('::before'), after=field('::after');
           const rail=document.getElementById('sr-progress');
-          const tail=document.querySelector('[data-sr-tail="'+from+'"]');
-          const hero=from==='origin'?getComputedStyle(outgoing.querySelector('.ig-hero-light')):null;
-          const backY=offset('::before'), frontY=offset('::after');
-          const backTop=parseFloat(before.insetBlockStart)+backY;
-          const frontTop=parseFloat(after.insetBlockStart)+frontY;
-          const overlap=Math.min(backTop+parseFloat(before.height),frontTop+parseFloat(after.height))-Math.max(backTop,frontTop);
-          return {
-            scrollY, backY, frontY, overlap, band:parseFloat(before.height),
-            backAlpha:Number(before.opacity),frontAlpha:Number(after.opacity),
-            masks:[before.maskImage,after.maskImage],
-            headingY:heading.getBoundingClientRect().top,
-            leadY:parseFloat(getComputedStyle(heading).translate.split(' ').at(-1)),
-            sectionY:scene.getBoundingClientRect().top,
-            from:outgoing.hasAttribute('data-scene-exit'),
-            tail:tail?.hasAttribute('data-scene-exit'),
-            heroY:hero?parseFloat(hero.translate.split(' ').at(-1)):null,
-            heroScale:hero?parseFloat(hero.scale):null,
-            hitLayer:getComputedStyle(blend).pointerEvents,
-            rail:rail.value,
-            expectedRail:scrollY/(document.documentElement.scrollHeight-innerHeight)*rail.max,
-          };
+          const lead=frame.getBoundingClientRect();
+          const trail=retiring.getBoundingClientRect();
+          const lastContent=content.length?Math.max(...Array.from(content,el=>el.getBoundingClientRect().bottom)):trail.bottom;
+          return {scrollY, sectionY:section.getBoundingClientRect().top, leadY:lead.top, trailY:trail.top,
+            front:offset(frame),back:offset(retiring),scale:getComputedStyle(retiring).scale,
+            textGap:intro.getBoundingClientRect().top-lastContent,
+            enters:section.classList.contains('sr-scene-enter'),exits:previous.classList.contains('sr-scene-exit'),
+            underlying:surface().backgroundImage,mask:surface().maskImage,pointer:surface().pointerEvents,
+            clipping:getComputedStyle(section).overflow,
+            pageWidth:document.documentElement.scrollWidth,
+            rail:rail.value,expectedRail:scrollY/(document.documentElement.scrollHeight-innerHeight)*rail.max};
         };
         const go=async top=>{
           scrollTo({top,behavior:'instant'});
           await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
           return snap();
         };
+        await go(Math.round(chapterY-innerHeight));
+        const expectedSurface=getComputedStyle(section).backgroundImage;
         const early=await go(positions[0]);
         const middle=await go(positions[1]);
         await new Promise(resolve=>setTimeout(resolve,170));
         const paused=snap();
         const late=await go(positions[2]);
         const reversed=await go(positions[1]);
-        const cleared=await go(Math.round(chapterY-innerHeight*.19));
-        return {early,middle,paused,late,reversed,cleared};
-      },[from,to,lead]);
-      const {early,middle,paused,late,reversed,cleared}=result;
-      assert(middle.from && middle.overlap>middle.band*.55 && middle.backAlpha>.72 && middle.frontAlpha>.72,JSON.stringify(result));
-      assert(middle.masks.every(mask=>mask.includes('gradient')) && middle.hitLayer==='none');
-      assert(early.backY<late.backY && early.frontY>late.frontY,JSON.stringify(result));
-      assert(early.headingY-middle.headingY>early.sectionY-middle.sectionY+12,JSON.stringify(result));
-      assert(middle.leadY<-32 && late.headingY<middle.headingY,JSON.stringify(result));
-      if (from==='origin') assert(middle.heroY>16 || middle.heroScale>1.04,JSON.stringify(result));
-      else assert(middle.tail,JSON.stringify(result));
-      for (const {rail,expectedRail} of [early,middle,late,reversed]) assert(Math.abs(rail-expectedRail)<1);
+        const cleared=await go(Math.round(chapterY-innerHeight*.18));
+        return {early,middle,paused,late,reversed,cleared,expectedSurface};
+      },[from,to]);
+      const {early,middle,paused,late,reversed,cleared,expectedSurface}=result;
+      assert(middle.enters&&middle.exits&&middle.front<0&&middle.textGap>=12,JSON.stringify(result));
+      assert.equal(middle.underlying,expectedSurface);
+      assert.equal(middle.pointer,'none');
+      assert.equal(middle.clipping,'visible');
+      assert(middle.mask.includes('gradient')&&early.leadY>middle.leadY&&middle.leadY>late.leadY);
+      assert(early.front>middle.front && early.leadY-middle.leadY>early.sectionY-middle.sectionY);
+      if (from!=='origin') assert(middle.back>0&&parseFloat(middle.scale)<1);
+      for (const {rail,expectedRail,pageWidth} of [early,middle,late,reversed]) {
+        assert(Math.abs(rail-expectedRail)<1);
+        assert.equal(pageWidth,viewport.width);
+      }
       assert.deepEqual(paused,middle);
       assert.deepEqual(reversed,middle);
-      assert(!cleared.from);
-      console.log(`PASS B ${label} ${from} ? ${to}: overlapping fields, different velocities, paused and reversible at matched scroll offsets`);
+      assert(!cleared.enters);
+      console.log(`PASS B ${label} ${from} ? ${to}: live scene compositions, original feathered surface, readable spacing, pause and reverse`);
     }
+    const replayClearance=await page.evaluate(async ()=>{
+      const heading=document.querySelector('#incident-replay h2');
+      const summary=document.querySelector('#incident-replay .sub');
+      const top=scrollY+document.querySelector('#incident-replay').getBoundingClientRect().top;
+      const gaps=[];
+      for (const fraction of [.93,.84,.75,.6]){
+        scrollTo({top:top-innerHeight*fraction,behavior:'instant'});
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+        gaps.push(summary.getBoundingClientRect().top-heading.getBoundingClientRect().bottom);
+      }
+      return gaps;
+    });
+    assert(replayClearance.every(gap=>gap>=0),JSON.stringify(replayClearance));
     const motionRoles=[
       ['.ig-story-heading h2','sr-title-arrive'],['#logs .story-intro p','sr-content-arrive'],
       ['.sr-trace [data-trace="cpu"]','sr-trace-arrive'],['#log-gauges .gauge svg','sr-instrument-arrive'],
@@ -887,7 +893,7 @@ async function strictCorrections(browser,backend,mobile) {
       scrollTo({top:scrollY+target.getBoundingClientRect().top-innerHeight*.59,behavior:'instant'});
       await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     });
-    assert.equal(await page.locator('[data-scene-enter],[data-scene-exit]').count(),0);
+    assert.equal(await page.locator('.sr-scene-enter,.sr-scene-exit,.sr-scene-trailing').count(),0);
     assert.equal(await page.locator('#story .ig-story-heading').evaluate(node=>getComputedStyle(node).translate),'none');
     assert(await button(page,'log-record').isEnabled());
     console.log(`PASS B ${label}: reversible scene layers, phased content motion and readable reduced-motion controls`);

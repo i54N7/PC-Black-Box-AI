@@ -37,7 +37,8 @@
 :root[dir="rtl"] .dual-overline { letter-spacing: 0; }
 .dual-data {
   padding-block: clamp(3rem,6vw,6.75rem);
-  background: radial-gradient(ellipse at 78% 54%,#17323c78,transparent 62%),var(--bba-canvas);
+  --sr-scene-surface: radial-gradient(ellipse at 78% 54%,#17323c78,transparent 62%),var(--bba-canvas);
+  background: var(--sr-scene-surface);
 }
 .dual-data .ig-story-heading { align-items: end; }
 .dual-data .dual-overline { margin-block-end: .62rem; }
@@ -80,8 +81,9 @@
 .dual-intelligence {
   position: relative; isolation: isolate; overflow: clip;
   padding-block: clamp(2.55rem,4.5vw,5.4rem) clamp(1.7rem,3vw,3.35rem);
-  background: radial-gradient(ellipse at 52% 61%,#2c495d 1%,#182e40 35%,transparent 66%),
+  --sr-scene-surface: radial-gradient(ellipse at 52% 61%,#2c495d 1%,#182e40 35%,transparent 66%),
     linear-gradient(171deg,#0d1722,#0c1724 67%,#101d28);
+  background: var(--sr-scene-surface);
   border-block: 1px solid var(--bba-line);
 }
 .dual-intelligence-layout { display: grid; justify-items: center; grid-template-columns: minmax(0,1fr); }
@@ -234,7 +236,11 @@ body:not([data-overview]) .l03-original #logs .table-wrap { block-size: 15rem; }
   .l03-original #ai-panel > .agent-controls { align-self: start; border-block-end: 0; }
   .l03-original #ai-panel > :is(.sr-ai-content,.ai-suggestions,.ai-disclosure,#ai-form) { grid-column: 1 / -1; }
 }
-.dual-product-entry { padding-block: clamp(2.6rem,4.5vw,5rem); background: linear-gradient(180deg,#0c151e,var(--bba-canvas)); }
+.dual-product-entry {
+  padding-block: clamp(2.6rem,4.5vw,5rem);
+  --sr-scene-surface: linear-gradient(180deg,#0c151e,var(--bba-canvas));
+  background: var(--sr-scene-surface);
+}
 .dual-product-inner {
   position: relative; isolation: isolate; overflow: clip;
   min-block-size: clamp(22rem,34vw,33rem);
@@ -250,82 +256,57 @@ body:not([data-overview]) .l03-original #logs .table-wrap { block-size: 15rem; }
     repeating-linear-gradient(90deg,#95d6ce38 0 1px,transparent 1px 4.5rem);
   mask-image: radial-gradient(ellipse at 50% 54%,transparent 26%,#000 51%,transparent 74%);
 }
-.sr-scene-blend { display: none; }
-/* Keep the blend behind the original foreground on both sides of the boundary. */
-.sr-motion:not(.workspace-open) main:has([data-scene-enter]) { isolation: isolate; }
-.sr-motion:not(.workspace-open) [data-scene-enter] {
-  position: relative; isolation: auto; overflow: visible; border-block-start-color: transparent;
+/* Share the space at each seam instead of keeping two sets of entry/exit padding. */
+body:not([data-overview]) :is(.dual-data,.dual-intelligence,.dual-product-entry) {
+  padding-block-start: clamp(1.45rem,2.8vw,3.15rem);
 }
-.sr-motion:not(.workspace-open) .dual-origin[data-scene-exit] { isolation: auto; }
-.sr-motion:not(.workspace-open) :is([data-scene-enter] > .sr-frame,[data-scene-exit] > .sr-frame,[data-sr-tail][data-scene-exit] > *) {
-  position: relative; z-index: 1;
+body:not([data-overview]) .dual-product-inner { min-block-size: clamp(17rem,25vw,25rem); }
+body:not([data-overview]) .l03-original[data-sr-tail] > .story-section:last-child {
+  padding-block-end: clamp(.95rem,1.3vw,1.6rem);
 }
-.sr-motion:not(.workspace-open) [data-scene-enter] > .sr-scene-blend {
-  display: block; position: absolute; pointer-events: none; z-index: 0;
-  inset: calc(-1 * var(--sr-band)) 0 max(0px,calc(100% - var(--sr-band))); overflow: clip;
-}
-.sr-scene-blend::before, .sr-scene-blend::after {
-  content: ''; position: absolute; inset-inline: 0;
-  inset-block-start: calc(.18 * var(--sr-band));
-  block-size: calc(1.68 * var(--sr-band));
-  opacity: var(--sr-overlap);
-}
-.sr-scene-blend::before {
-  background: var(--sr-back-field);
-  mask-image: linear-gradient(transparent, #000 36%, #000 48%, transparent 92%);
-  translate: 0 var(--sr-back-y);
-}
-.sr-scene-blend::after {
-  background: var(--sr-front-field);
-  mask-image: linear-gradient(172deg,transparent 6%, #000 39% 66%, transparent 94%);
-  translate: 0 var(--sr-front-y);
-}
+body:not([data-overview]) .dual-origin { border-block-end-color: transparent; }
+body:not([data-overview]) .dual-intelligence { border-block-start-color: transparent; }
 
-.dual-data {
-  --sr-back-field: radial-gradient(ellipse at 74% 43%,#172b44a6,transparent 74%);
-  --sr-front-field: radial-gradient(ellipse at 56% 46%,#224052f0,transparent 82%);
+/* Move the original compositions in a shared stacking context. Paint the original
+   surface beneath both live compositions and feather its edge, never the content. */
+.sr-motion:not(.workspace-open) main:has(.sr-scene-enter) { isolation: isolate; }
+.sr-motion:not(.workspace-open) :is(.sr-scene-enter,.sr-scene-exit) {
+  position: relative; isolation: auto; overflow: visible;
 }
-.dual-intelligence {
-  --sr-back-field: radial-gradient(ellipse at 74% 31%,#17323cc9,transparent 77%);
-  --sr-front-field: radial-gradient(ellipse at 54% 44%,#314f64eb,transparent 82%);
+.sr-motion:not(.workspace-open) .sr-scene-enter,
+.sr-motion:not(.workspace-open) .dual-data.sr-scene-exit { background: none; }
+.sr-motion:not(.workspace-open) .sr-scene-enter::before {
+  content: ''; position: absolute; pointer-events: none; z-index: 0;
+  inset: calc(-1 * var(--sr-seam-feather)) 0 calc(-1 * var(--sr-surface-extend));
+  background: var(--sr-scene-surface);
+  mask-image: linear-gradient(transparent,#000 var(--sr-seam-feather),#000);
+  translate: 0 var(--sr-entry-shift);
 }
-.dual-product-entry {
-  --sr-back-field: radial-gradient(ellipse at 47% 37%,#2c495dc4,transparent 76%);
-  --sr-front-field: radial-gradient(ellipse at 54% 54%,#294853ee,transparent 82%);
+.sr-motion:not(.workspace-open) .dual-data.sr-scene-exit::before {
+  content: ''; position: absolute; pointer-events: none; z-index: 0;
+  inset: calc(-1 * var(--sr-scene-lag)) 0 0;
+  background: var(--sr-scene-surface);
+  translate: 0 var(--sr-scene-lag);
+  mask-image: linear-gradient(#000 calc(100% - var(--sr-outgoing-feather)),transparent);
 }
-
-.sr-motion:not(.workspace-open) .dual-origin[data-scene-exit] .ig-hero-light {
-  z-index: 0; translate: 0 var(--sr-hold-y);
-  transform-origin: center top; scale: calc(1 + .09 * var(--sr-recede));
-  opacity: calc(1 - .22 * var(--sr-recede));
-  mask-image: linear-gradient(#000 calc(100% - var(--sr-recede) * 36%), transparent);
+.sr-motion:not(.workspace-open) .sr-scene-enter > .sr-frame,
+.sr-motion:not(.workspace-open) .sr-scene-trailing {
+  position: relative;
 }
-.sr-motion:not(.workspace-open) [data-scene-exit] :is(.intro h1,.ig-story-heading,.dual-intelligence-copy,.story-intro) {
-  opacity: calc(1 - .18 * var(--sr-recede));
+.sr-motion:not(.workspace-open) .sr-scene-enter > .sr-frame { z-index: 2; translate: 0 var(--sr-entry-shift); }
+.sr-motion:not(.workspace-open) .sr-scene-trailing { z-index: 1; translate: 0 var(--sr-trailing-shift); }
+.sr-motion:not(.workspace-open) .l03-original[data-sr-tail] > .sr-scene-trailing {
+  transform-origin: center bottom;
+  scale: calc(1 - .027 * var(--sr-recede));
 }
-.sr-motion:not(.workspace-open) [data-sr-tail][data-scene-exit] .story-intro {
-  translate: 0 calc(.08 * var(--sr-trail-y));
+.sr-motion:not(.workspace-open) .sr-scene-trailing :is(.intro,.ig-story-heading,.story-intro,.story-content) {
+  opacity: calc(1 - .12 * var(--sr-recede,0));
 }
-.sr-motion:not(.workspace-open) [data-scene-enter]:not(:has(:focus-visible)) :is(
-  .ig-story-heading,.dual-intelligence-copy,.dual-product-inner > :not(.dual-product-lines)
-) {
-  translate: 0 var(--sr-heading-y);
+.sr-motion:not(.workspace-open) .dual-origin.sr-scene-exit .ig-hero-light {
+  z-index: 0; translate: 0 var(--sr-scene-lag);
+  opacity: calc(1 - .12 * var(--sr-recede));
+  mask-image: linear-gradient(#000 calc(100% - 18% * var(--sr-recede)),transparent);
 }
-.sr-motion:not(.workspace-open) [data-scene-enter] .dual-product-lines {
-  translate: 0 calc(.56 * var(--sr-front-y) + var(--sr-visual-y));
-}
-.sr-motion:not(.workspace-open) [data-scene-enter] .sr-trace [data-trace] {
-  scale: 1 calc(1 - .13 * var(--sr-overlap)); transform-origin: center; transform-box: view-box;
-}
-.sr-motion:not(.workspace-open) [data-scene-enter] .sr-readout output { translate: 0 calc(.22 * var(--sr-visual-y)); }
-.sr-motion:not(.workspace-open) [data-sr-tail][data-scene-exit] { position: relative; }
-.sr-motion:not(.workspace-open) [data-sr-tail][data-scene-exit]::before {
-  content: ''; position: absolute; z-index: 0; inset: auto 0 0; block-size: min(25rem,70%);
-  pointer-events: none; translate: 0 var(--sr-trail-y); opacity: var(--sr-recede);
-  mask-image: linear-gradient(transparent,#000 54%,transparent);
-}
-[data-sr-tail="story"]::before { background: radial-gradient(ellipse at 78% 53%,#17323c9c,transparent 72%); }
-[data-sr-tail="intelligence"]::before { background: radial-gradient(ellipse at 52% 56%,#2c495d9c,transparent 73%); }
 /* Native view timelines drive the contents independently of chapter handoffs. */
 @media (prefers-reduced-motion: no-preference) {
   @supports (animation-timeline: view()) {
@@ -371,12 +352,19 @@ body:not([data-overview]) .l03-original #logs .table-wrap { block-size: 15rem; }
     }
   }
 }
+/* These copy pairs have tighter type spacing than a scene-sized heading. */
+.sr-motion:not(.workspace-open) :is(.dual-intelligence-copy,.dual-product-inner) {
+  --sr-title-shift: .75rem; --sr-copy-shift: .7rem;
+}
+.sr-motion:not(.workspace-open) :is(.ig-chapter-copy,.l03-original .replay-box) {
+  --sr-title-shift: .4rem; --sr-copy-shift: .62rem;
+}
 @keyframes sr-title-arrive {
-  from { opacity: .54; transform: translateY(clamp(1.35rem,4.25svh,2.9rem)); }
+  from { opacity: .54; transform: translateY(var(--sr-title-shift,clamp(1.35rem,4.25svh,2.9rem))); }
   to { opacity: 1; transform: none; }
 }
 @keyframes sr-content-arrive {
-  from { opacity: .57; transform: translateY(clamp(.85rem,2.9svh,1.9rem)); }
+  from { opacity: .57; transform: translateY(var(--sr-copy-shift,clamp(.85rem,2.9svh,1.9rem))); }
   to { opacity: 1; transform: none; }
 }
 @keyframes sr-trace-arrive {
