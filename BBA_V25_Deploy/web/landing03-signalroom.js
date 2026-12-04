@@ -283,7 +283,7 @@
         ]);
       }
       if (before.sidebar) selected?.focus({preventScroll:true});
-      else if (before.content && !before.control.hasAttribute('data-journey')) {
+      else if (before.content) {
         const heading = content.querySelector('.dashheader h2');
         heading.tabIndex = -1;
         heading.focus({preventScroll:true});

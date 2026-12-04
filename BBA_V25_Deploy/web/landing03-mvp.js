@@ -45,18 +45,6 @@ const BbaLandingMvp = (() => {
     const t = (ar, en) => lang === 'ar' ? ar : en;
     const content = document.getElementById('content');
     const title = [t('الرئيسية', 'Home'), t('القراءات', 'Readings'), t('سجل الأعطال', 'Incident log'), 'SAKER AI'];
-    const nav = element('nav', '', 'l03-mvp-nav');
-    nav.setAttribute('aria-label', t('رحلة المنتج', 'Product journey'));
-    stages.forEach((stage, i) => {
-      const button = element('button', title[i], 'outline');
-      button.type = 'button';
-      button.dataset.view = stage;
-      button.dataset.journey = stage;
-      if (view === stage) button.setAttribute('aria-current', 'step');
-      nav.append(button);
-    });
-    content.firstElementChild.after(nav);
-
     const panel = element('section', '', 'panel l03-mvp-panel');
     panel.id = 'l03-mvp';
     const heading = element('h3', title[stages.indexOf(view)]);
@@ -80,7 +68,7 @@ const BbaLandingMvp = (() => {
       panel.append(heading);
     }
     panel.append(element('p', source, 'l03-mvp-source'));
-    nav.after(panel);
+    content.firstElementChild.after(panel);
 
     const latest = rows.at(-1);
     const formatTime = (value) => new Intl.DateTimeFormat(lang === 'ar' ? 'ar-SA-u-ca-gregory' : 'en-GB', {

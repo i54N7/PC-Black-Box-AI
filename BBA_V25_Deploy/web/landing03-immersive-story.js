@@ -1,4 +1,4 @@
-/* The three public chapters share one selection and the real workspace entry points. */
+/* Public chapters share the selected reading and track native document scrolling. */
 (() => {
   'use strict';
   const story = document.getElementById('story');
@@ -81,32 +81,50 @@
   const progress = document.getElementById('sr-progress');
   const number = document.getElementById('sr-chapter-number');
   const title = document.getElementById('sr-chapter-title');
-  const chapters = [...rail.querySelectorAll('a')].map(link => ({link, section:document.querySelector(link.hash)}));
+  const chapters = [...rail.querySelectorAll('.sr-chapter-jump')].map(link => {
+    const section = document.querySelector(link.hash);
+    return {link, section, scene:section.querySelector('[data-sr-scene]')};
+  });
+  const clamp = value => Math.min(1, Math.max(0, value));
   let pendingFrame = 0;
 
   function paintProgress() {
     pendingFrame = 0;
     if (document.body.classList.contains('workspace-open')) return;
-    const threshold = rail.getBoundingClientRect().bottom + 24;
+    const threshold = Math.min(innerHeight * .24, 192);
     const scrollRange = document.documentElement.scrollHeight - innerHeight;
-    progress.value = scrollRange > 0 ? scrollY / scrollRange * progress.max : 0;
+    const bounds = chapters.map(item => item.section.getBoundingClientRect());
+    const fraction = scrollRange > 0 ? clamp(scrollY / scrollRange) : 0;
+    progress.value = fraction * progress.max;
+    rail.style.setProperty('--sr-progress-position', `${fraction * 100}%`);
+    const moving = document.body.classList.contains('sr-motion');
     let active = chapters[0];
-    for (const item of chapters) {
-      if (item.section.getBoundingClientRect().top <= threshold) active = item;
+    for (const [index, item] of chapters.entries()) {
+      const {top, bottom} = bounds[index];
+      if (top <= threshold) active = item;
+      if (moving) {
+        const entering = index === 0 ? 0 : 1 - clamp((innerHeight - top) / (innerHeight * .39));
+        const leaving = index === chapters.length - 1 ? 0 : 1 - clamp(bottom / (innerHeight * .3));
+        item.scene.style.setProperty('--sr-scene-y', `${(15 * entering - 9 * leaving).toFixed(2)}px`);
+        item.scene.style.setProperty('--sr-scene-opacity', (1 - .12 * Math.max(entering, leaving)).toFixed(3));
+      }
     }
     if (scrollRange > 0 && scrollY >= scrollRange - 2) active = chapters.at(-1);
-    for (const {link} of chapters) {
-      if (link === active.link) link.setAttribute('aria-current','location');
-      else link.removeAttribute('aria-current');
+    if (active.link.getAttribute('aria-current') !== 'location') {
+      rail.querySelector('[aria-current]')?.removeAttribute('aria-current');
+      active.link.setAttribute('aria-current','location');
+      number.textContent = active.link.firstElementChild.textContent;
     }
-    number.textContent = active.link.firstElementChild.textContent;
-    title.textContent = active.link.lastElementChild.textContent;
+    const name = active.link.lastElementChild.textContent;
+    if (title.textContent !== name) title.textContent = name;
   }
 
   function scheduleProgress() {
     if (!pendingFrame) pendingFrame = requestAnimationFrame(paintProgress);
   }
   window.addEventListener('scroll', scheduleProgress, {passive:true});
+  window.addEventListener('resize', scheduleProgress, {passive:true});
+  reduced.addEventListener('change', scheduleProgress);
   const observer = new ResizeObserver(scheduleProgress);
   observer.observe(document.querySelector('main'));
   observer.observe(rail);
@@ -126,14 +144,6 @@
     menu.open = false;
     menu.querySelector('summary').focus();
   });
-  for (const {link, section} of chapters) {
-    link.addEventListener('click', () => {
-      const heading = section.querySelector('h1,h2');
-      heading.tabIndex = -1;
-      heading.focus({preventScroll:true});
-    });
-  }
-
   function localize() {
     const arabic = document.documentElement.lang === 'ar';
     const edition = document.body.dataset.overview;

@@ -251,15 +251,11 @@ html[data-flight-transition]::view-transition-new(root) { animation: ig-portal-w
 body:has(.ig-hero).workspace-open .sr-product .content { max-inline-size: 104rem; margin-inline: auto; }
 body:has(.ig-hero).workspace-open .sr-product .metrics { border-radius: .55rem; overflow: hidden; }
 body:has(.ig-hero).workspace-open .sr-product .sr-personal-chart { border-radius: .45rem; box-shadow: 0 .35rem .95rem #080a172e; }
-.workspace-open .sr-product .l03-mvp-nav button[aria-current="step"] { border-color: var(--line); background: var(--raised); }
 
 @supports (animation-timeline: view()) {
   .sr-motion .ig-hero-light { animation: ig-tilt-field linear both; animation-timeline: view(); animation-range: exit 0% exit 98%; }
-  .sr-motion .ig-console { animation: ig-open-detail linear both; animation-timeline: view(); animation-range: entry 0% cover 23%; }
-  .sr-motion .ig-console:focus-within, html[data-flight-transition] .ig-console { animation: none; }
 }
 @keyframes ig-tilt-field { from { transform: none; } to { transform: translateY(13%) scale(1.16); } }
-@keyframes ig-open-detail { from { clip-path: inset(0 4% 0 4%); transform: translateY(20px); } to { clip-path: inset(0); transform: none; } }
 
 @media (max-width: 65rem) {
   .ig-hero .intro h1 { font-size: clamp(3.2rem,6.8vw,4.3rem); }

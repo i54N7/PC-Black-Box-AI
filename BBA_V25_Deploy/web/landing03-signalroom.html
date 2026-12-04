@@ -52,23 +52,19 @@
     </nav>
   </header>
   <nav class="sr-public sr-progress" aria-label="Page chapters" data-en-label="Page chapters" data-ar-label="فصول الصفحة">
-    <div class="sr-frame sr-progress-inner">
+    <div class="sr-progress-inner">
       <progress id="sr-progress" max="1000" value="0" aria-label="Scroll progress" data-en-label="Scroll progress" data-ar-label="تقدّم التمرير"></progress>
-      <details class="sr-menu sr-chapters">
-        <summary><span id="sr-chapter-number" dir="ltr">01</span><span id="sr-chapter-title">The Origin</span></summary>
-        <div class="sr-menu-links">
-          <a href="#origin"><span aria-hidden="true">01</span><span data-en="The Origin" data-ar="البداية">The Origin</span></a>
-          <a href="#story"><span aria-hidden="true">02</span><span data-en="The Data" data-ar="البيانات">The Data</span></a>
-          <a href="#intelligence"><span aria-hidden="true">03</span><span data-en="The Intelligence" data-ar="التحليل">The Intelligence</span></a>
-          <a href="#product-entry"><span aria-hidden="true">04</span><span data-en="The Product" data-ar="المنتج">The Product</span></a>
-        </div>
-      </details>
+      <p class="sr-progress-label"><span id="sr-chapter-number" dir="ltr">01</span><span id="sr-chapter-title" dir="auto">The Origin</span></p>
     </div>
+    <a class="sr-chapter-jump" href="#origin"><span aria-hidden="true">01</span><span data-en="The Origin" data-ar="البداية">The Origin</span></a>
+    <a class="sr-chapter-jump" href="#story"><span aria-hidden="true">02</span><span data-en="The Data" data-ar="البيانات">The Data</span></a>
+    <a class="sr-chapter-jump" href="#intelligence"><span aria-hidden="true">03</span><span data-en="The Intelligence" data-ar="التحليل">The Intelligence</span></a>
+    <a class="sr-chapter-jump" href="#product-entry"><span aria-hidden="true">04</span><span data-en="The Product" data-ar="المنتج">The Product</span></a>
   </nav>
   <main>
-    <section id="origin" class="sr-public ig-hero dual-origin" aria-labelledby="ig-title">
+    <section id="origin" class="sr-public ig-hero dual-origin" aria-labelledby="ig-title" tabindex="-1">
       <div class="ig-hero-light" aria-hidden="true"></div>
-      <div class="sr-frame ig-hero-layout">
+      <div class="sr-frame ig-hero-layout" data-sr-scene>
         <div class="intro" data-ig-portal>
           <p class="eyebrow"><span class="dual-index" aria-hidden="true">01</span><span data-hero-label data-en="The Origin" data-ar="البداية">The Origin</span></p>
           <h1 id="ig-title"><span data-hero="first">What happened</span><br> <span data-hero="second">inside?</span></h1>
@@ -80,8 +76,8 @@
         </div>
       </div>
     </section>
-    <section id="story" class="sr-public ig-story dual-data" aria-labelledby="ig-story-title">
-      <div class="sr-frame">
+    <section id="story" class="sr-public ig-story dual-data" aria-labelledby="ig-story-title" tabindex="-1">
+      <div class="sr-frame" data-sr-scene>
         <header class="ig-story-heading">
           <div>
             <p class="dual-overline"><span class="dual-index" aria-hidden="true">02</span><span data-en="The Data" data-ar="البيانات">The Data</span></p>
@@ -164,8 +160,8 @@
     <div class="sr-public l03-original sr-frame" data-original-demo hidden aria-label="Demonstration readings" data-en-label="Demonstration readings" data-ar-label="القراءات التجريبية">
       <!-- BBA original data -->
     </div>
-    <section id="intelligence" class="sr-public dual-intelligence" aria-labelledby="dual-intelligence-title">
-      <div class="sr-frame dual-intelligence-layout">
+    <section id="intelligence" class="sr-public dual-intelligence" aria-labelledby="dual-intelligence-title" tabindex="-1">
+      <div class="sr-frame dual-intelligence-layout" data-sr-scene>
         <div class="dual-intelligence-copy">
           <p class="dual-overline"><span class="dual-index" aria-hidden="true">03</span><span data-en="The Intelligence" data-ar="التحليل">The Intelligence</span></p>
           <img class="dual-saker-logo" src="saker-official.jpg" width="52" height="52" alt="SAKER AI — الحُرّ" loading="lazy">
@@ -181,8 +177,8 @@
     <div class="sr-public l03-original sr-frame">
       <!-- BBA original privacy -->
     </div>
-    <section id="product-entry" class="sr-public dual-product-entry" aria-labelledby="dual-product-title">
-      <div class="sr-frame dual-product-inner" data-ig-portal>
+    <section id="product-entry" class="sr-public dual-product-entry" aria-labelledby="dual-product-title" tabindex="-1">
+      <div class="sr-frame dual-product-inner" data-sr-scene data-ig-portal>
         <div class="dual-product-lines" aria-hidden="true"></div>
         <p class="dual-overline"><span class="dual-index" aria-hidden="true">04</span><span data-en="The Product" data-ar="المنتج">The Product</span></p>
         <h2 id="dual-product-title" data-en="Step into BBA." data-ar="ادخل مساحة BBA.">Step into BBA.</h2>

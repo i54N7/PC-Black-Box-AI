@@ -44,7 +44,7 @@
 #l03-root :is(button, .ctas a), .l03-download :is(button, .secondary) { min-height: 40px; }
 #l03-root :is(p, .rows td, .health-list, .dialog, label, .eventline, .evrow),
 .l03-download :is(p, .notice) { font-size: var(--body-size); line-height: 1.62; }
-#l03-root :is(.switch button, .side button, .navright button, .l03-mvp-nav button, .range button) { padding-block: 9px; }
+#l03-root :is(.switch button, .side button, .navright button, .range button) { padding-block: 9px; }
 #l03-root .cinema-hero .nav { max-width: 1520px; min-height: 64px; }
 #l03-root .cinema-hero .navlinks { gap: clamp(13px, 2.25vw, 34px); }
 #l03-root .cinema-hero .navright { gap: 7px; }

@@ -121,7 +121,7 @@ async function browserCase(browser, backend, viewport, name) {
     assert(await page.locator('body').evaluate((el)=>el.classList.contains('light')));
     assert(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth));
     await button(page,'theme').evaluate((node)=>node.click());
-    const journey = (view) => page.locator(`[data-journey="${view}"]`);
+    const journey = (view) => page.locator(`#sidebar [data-view="${view}"]`);
     const mvp = button(page,'l03-mvp');
     await journey('Performance').click();
     await waitText(mvp,'حرارة المعالج · غير متاحة');
@@ -697,6 +697,164 @@ async function backendCases(backend) {
   console.log('PASS WSGI fixture: exact origin, guest denied, owner access, other owner denied, cookies, no account data in HTML');
 }
 
+async function strictCorrections(browser,backend,mobile) {
+  const viewport=mobile?{width:390,height:844}:{width:1920,height:1080};
+  const context=await browser.newContext({viewport,reducedMotion:'no-preference'});
+  try {
+    const audit=await attach(context,backend);
+    const page=await context.newPage();
+    await open(page);
+    if (mobile) await button(page,'lang').click();
+    const label=mobile?'RTL mobile':'LTR desktop';
+    const sections=['origin','story','intelligence','product-entry'];
+    const names=mobile?['البداية','البيانات','التحليل','المنتج']:['The Origin','The Data','The Intelligence','The Product'];
+    const rail=page.locator('.sr-progress');
+    const progress=button(page,'sr-progress');
+    const current=button(page,'sr-chapter-number');
+    const value=()=>progress.evaluate(node=>node.value);
+    const scroll=async (id, fraction=.35) => page.evaluate(async ([id,fraction])=>{
+      const rect=document.getElementById(id).getBoundingClientRect();
+      window.scrollTo({top:scrollY+rect.top+rect.height*fraction,behavior:'instant'});
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    },[id,fraction]);
+
+    assert.equal(await rail.count(),1);
+    assert.equal(await rail.locator('details,.dual-route').count(),0);
+    const track=await progress.boundingBox();
+    const progressStyle=await progress.evaluate(node=>getComputedStyle(node).writingMode);
+    assert.equal(progressStyle,'vertical-lr');
+    assert(track.height>track.width*20 && viewport.width-track.x<24);
+    assert.equal(await value(),0);
+    const startY=(await rail.locator('.sr-progress-label').boundingBox()).y;
+    let former=0;
+    for (const [i,id] of sections.entries()) {
+      await scroll(id);
+      assert.equal(await current.textContent(),`0${i+1}`);
+      assert.equal(await button(page,'sr-chapter-title').textContent(),names[i]);
+      await page.waitForFunction(()=>{
+        const node=document.getElementById('sr-progress');
+        return Math.abs(node.value - scrollY/(document.documentElement.scrollHeight-innerHeight)*node.max)<1;
+      });
+      const next=await value();
+      assert(next>=former);
+      former=next;
+    }
+    await page.evaluate(()=>scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'}));
+    await page.waitForFunction(()=>document.getElementById('sr-progress').value===1000);
+    assert((await rail.locator('.sr-progress-label').boundingBox()).y>startY+track.height*.8);
+    await scroll('story');
+    assert.equal(await current.textContent(),'02');
+    assert(await value()<former);
+    await page.setViewportSize({width:viewport.width,height:viewport.height-24});
+    await page.waitForFunction(()=>Math.abs(document.getElementById('sr-progress').value - scrollY/(document.documentElement.scrollHeight-innerHeight)*1000)<1);
+    await rail.locator('a[href="#intelligence"]').press('Enter');
+    await waitText(current,'03');
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'intelligence');
+    await page.setViewportSize(viewport);
+    console.log(`PASS A ${label}: fixed vertical right rail, four localized labels, native progress in both directions, resize and keyboard anchors`);
+
+    await page.evaluate(()=>document.activeElement.blur());
+    const below=await page.evaluate(async ()=>{
+      const target=document.getElementById('intelligence');
+      const near=scrollY+target.getBoundingClientRect().top-innerHeight+35;
+      const check=async top=>{
+        window.scrollTo({top,behavior:'instant'});
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+        const scene=getComputedStyle(target.querySelector('[data-sr-scene]'));
+        return [scene.translate,Number(scene.opacity)];
+      };
+      const entry=await check(near);
+      const entered=await check(near+innerHeight*.48);
+      const reversed=await check(near);
+      const exit=await check(scrollY+target.getBoundingClientRect().bottom-innerHeight*.1);
+      return [entry,entered,reversed,exit];
+    });
+    assert(parseFloat(below[0][0].split(' ').at(-1))>6);
+    assert(below[0][1]<below[1][1] && below[0][1]>=.86);
+    assert.deepEqual(below[0],below[2]);
+    assert(parseFloat(below[3][0].split(' ').at(-1))<0 && below[3][1]<1);
+    for (const selector of ['.ig-story-heading','.sr-trace-wrap','.sr-readout','#logs .log-live','#logs .table-wrap',
+      '#alert-list','#diagnostic','#fields','#incident-replay']) {
+      assert.equal(await page.locator(selector).evaluate(node=>getComputedStyle(node).animationName),'sr-content-arrive',selector);
+    }
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await page.waitForFunction(()=>!document.body.classList.contains('sr-motion'));
+    assert.equal(await page.locator('#logs .log-live').evaluate(node=>getComputedStyle(node).animationName),'none');
+    assert.equal(await page.locator('#story [data-sr-scene]').evaluate(node=>getComputedStyle(node).opacity),'1');
+    assert(await button(page,'log-record').isEnabled());
+    console.log(`PASS B ${label}: reversible scene layers, phased content motion and readable reduced-motion controls`);
+
+    await button(page,'ig-tab-replay').click();
+    const replay=button(page,'ig-replay');
+    const styles=await replay.evaluate(node=>{const css=getComputedStyle(node);return [css.borderTopWidth,css.paddingLeft,css.backgroundImage,css.backgroundColor];});
+    assert.deepEqual(styles,['0px','0px','none','rgba(0, 0, 0, 0)']);
+    await button(page,'ig-replay-range').press('Home');
+    const reading=await button(page,'ig-replay-time').textContent();
+    await button(page,'ig-tab-record').press('Enter');
+    await button(page,'ig-tab-replay').click();
+    assert.equal(await button(page,'ig-replay-time').textContent(),reading);
+    assert.equal(await button(page,'sr-reading').textContent(),reading);
+    await replay.locator('[data-cinema-workspace]').click();
+    assert.equal(await page.locator('#sidebar [aria-current="page"]').getAttribute('data-view'),'Incident replay');
+    await button(page,'back').click();
+    assert.equal(await button(page,'ig-replay-time').textContent(),reading);
+    console.log(`PASS C ${label}: open Replay layout, native scrubber, preserved reading across tab and workspace changes`);
+
+    const background=await page.locator('#origin .ig-hero-light').evaluate(node=>getComputedStyle(node).backgroundImage);
+    assert(background.includes('/landing-03/night-flight.jpg'));
+    const asset=await backend.run({path:'/landing-03/night-flight.jpg'});
+    assert.equal(require('node:crypto').createHash('sha256').update(Buffer.from(asset.body,'base64')).digest('hex'),
+      '8e551b204db92c49a2d2d3d1f4a3421ce29ca62b42abf78e6885c00207c94cb4');
+    if (!mobile) await button(page,'lang').click();
+    const hero=await page.locator('#origin .intro h1').boundingBox();
+    const chapterLabel=await rail.locator('.sr-progress-label').boundingBox();
+    assert(hero.x>=0 && hero.x+hero.width<(mobile?chapterLabel.x:viewport.width*.52));
+    assert(await page.locator('.sr-brand img[src="/favicon.svg"]').isVisible());
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth));
+    if (!mobile) await button(page,'lang').click();
+    console.log(`PASS D ${label}: approved backdrop bytes, original logo and RTL text separated from aircraft and rail`);
+
+    await button(page,'openApp').click();
+    assert.equal(await page.locator('.l03-mvp-nav,[data-journey]').count(),0);
+    for (const view of ['Overview','Performance','Incident replay','SAKER AI','Settings']) {
+      await page.locator(`#sidebar [data-view="${view}"]`).press('Enter');
+      assert.equal(await page.locator('#sidebar [aria-current="page"]').getAttribute('data-view'),view);
+    }
+    for (const mode of ['enterprise','windows','personal']) {
+      await page.locator(`.switch [data-mode="${mode}"]`).click();
+      assert.equal(await button(page,'shell').getAttribute('data-mode'),mode);
+    }
+    await button(page,'back').click();
+    assert(await button(page,'l03-windows-download').isVisible());
+    await page.locator('.navright details.sr-menu summary').press('Enter');
+    for (const name of ['personal','enterprise']) {
+      assert.match(await page.locator(`[data-l03-public-overview="${name}"]`).getAttribute('href'),new RegExp(`/landing-03/${name}`));
+    }
+    await page.keyboard.press('Escape');
+    console.log(`PASS E ${label}: sidebar destinations, edition modes, contextual tabs and website/download routes`);
+
+    for (const id of sections) {
+      await scroll(id,.05);
+      const launcher=button(page,'ai-launch');
+      assert(await launcher.isVisible());
+      assert(await launcher.locator('img[src="/saker-official.jpg"]').isVisible());
+      await launcher.press('Enter');
+      assert(await button(page,'ai-panel').isVisible());
+      await waitText(button(page,'ai-messages'),mobile?'يا هلا والله':'I’m SAKER');
+      assert.equal(await page.locator('.ai-suggestions button').count(),3);
+      assert((await page.locator('.ai-disclosure').textContent()).length>40);
+      await button(page,'agent-toggle').click();
+      assert(await button(page,'agent-examples').isVisible());
+      await button(page,'agent-toggle').click();
+      await page.keyboard.press('Escape');
+      assert(!await button(page,'ai-panel').isVisible());
+    }
+    assert.deepEqual(audit.errors,[]);
+    assert.deepEqual(audit.unexpected,[]);
+    console.log(`PASS F ${label}: original floating SAKER in all four chapters with greeting, tasks, quick questions and privacy`);
+  } finally { await context.close(); }
+}
+
 (async()=>{
   const backend=fixture();
   const browser=await chromium.launch({headless:true,executablePath:process.env.BBA_CHROMIUM});
@@ -716,6 +874,8 @@ async function backendCases(backend) {
     await productRoundTrip(browser,backend,{width:390,height:844},true);
     await motionFallbackCase(browser,backend);
     await originalPublicCase(browser,backend);
+    await strictCorrections(browser,backend,false);
+    await strictCorrections(browser,backend,true);
     console.log(`PASS integration verification, Chromium ${browser.version()}`);
   } finally { await browser.close(); backend.close(); }
 })().catch((error)=>{console.error(error);process.exitCode=1;});
