@@ -71,11 +71,11 @@
 .dual-data .sr-instrument :is(.sr-trace,.sr-hosts)[hidden] { display: none; }
 .dual-data .sr-instrument .sr-trace-grid { stroke: #a4b9c04c; }
 #l03-root .dual-data .ig-chapter.ig-replay {
-  min-block-size: 0; padding: clamp(1rem,2.3vw,2rem) 0; gap: clamp(.9rem,3vw,3rem);
+  min-block-size: 0; padding: .85rem 0; gap: clamp(.65rem,2vw,2rem);
   background: transparent; border: 0; border-radius: 0;
 }
 #l03-root .dual-data .ig-chapter.ig-replay::before { content: none; }
-.dual-data .ig-replay .ig-replay-dial { min-block-size: clamp(12rem,18vw,17rem); padding: .35rem 0; }
+.dual-data .ig-replay .ig-replay-dial { min-block-size: clamp(9.5rem,13vw,12.5rem); padding: .2rem 0; }
 
 .dual-intelligence {
   position: relative; isolation: isolate; overflow: clip;
@@ -176,8 +176,14 @@
 .l03-original .story-intro .section-explain { font-size: 1rem; }
 .l03-original :is(button,select,input:not([type="range"])) { min-block-size: 2.75rem; }
 .l03-original :is(.log-actions,.alert-actions,.replay-controls,.replay-actions) { flex-wrap: wrap; }
-.l03-original .replay-box { max-inline-size: 66rem; margin-inline: auto; }
+.l03-original .replay-box {
+  max-inline-size: 66rem; margin-inline: auto; padding-block: clamp(1rem,2vw,1.65rem); gap: .65rem;
+}
+.l03-original .replay-box .replay-metrics { margin-block: .45rem; }
+.l03-original .replay-box .replay-legend { margin-block-end: .45rem; }
 .l03-original .table-wrap { max-block-size: 15rem; overflow: auto; }
+/* New simulated rows scroll inside the log; they must not move the next chapter. */
+body:not([data-overview]) .l03-original #logs .table-wrap { block-size: 15rem; }
 .l03-original :is(.ai-launch,.ai-panel,.alert-toast) { z-index: 16; }
 .l03-original #ai-panel:not([hidden]) { display: flex; flex-direction: column; gap: .55rem; overflow: hidden; box-sizing: border-box; }
 #l03-root .l03-original #ai-panel > .sr-ai-content {
@@ -243,11 +249,81 @@
     repeating-linear-gradient(90deg,#95d6ce38 0 1px,transparent 1px 4.5rem);
   mask-image: radial-gradient(ellipse at 50% 54%,transparent 26%,#000 51%,transparent 74%);
 }
-.sr-motion:not(.workspace-open) [data-sr-scene]:not(:focus-within) {
-  translate: 0 var(--sr-scene-y,0px); opacity: var(--sr-scene-opacity,1);
+.sr-scene-blend { display: none; }
+/* Keep the blend behind the original foreground on both sides of the boundary. */
+.sr-motion:not(.workspace-open) main:has([data-scene-enter]) { isolation: isolate; }
+.sr-motion:not(.workspace-open) [data-scene-enter] {
+  position: relative; isolation: auto; overflow: visible; border-block-start-color: transparent;
 }
+.sr-motion:not(.workspace-open) .dual-origin[data-scene-exit] { isolation: auto; }
+.sr-motion:not(.workspace-open) :is([data-scene-enter] > .sr-frame,[data-scene-exit] > .sr-frame,[data-sr-tail][data-scene-exit] > *) {
+  position: relative; z-index: 1;
+}
+.sr-motion:not(.workspace-open) [data-scene-enter] > .sr-scene-blend {
+  display: block; position: absolute; pointer-events: none; z-index: 0;
+  inset: calc(-1 * var(--sr-band)) 0 max(0px,calc(100% - var(--sr-band))); overflow: clip;
+}
+.sr-scene-blend::before, .sr-scene-blend::after {
+  content: ''; position: absolute; inset-inline: 0;
+  inset-block-start: calc(.18 * var(--sr-band));
+  block-size: calc(1.68 * var(--sr-band));
+  opacity: var(--sr-overlap);
+}
+.sr-scene-blend::before {
+  background: var(--sr-back-field);
+  mask-image: linear-gradient(transparent, #000 36%, #000 48%, transparent 92%);
+  translate: 0 var(--sr-back-y);
+}
+.sr-scene-blend::after {
+  background: var(--sr-front-field);
+  mask-image: linear-gradient(174deg,transparent 7%, #000 42% 65%, transparent 94%);
+  translate: 0 var(--sr-front-y);
+}
+
+.dual-data {
+  --sr-back-field: radial-gradient(ellipse at 74% 43%,#172b44a6,transparent 74%);
+  --sr-front-field: radial-gradient(ellipse at 56% 46%,#17323cf5,transparent 82%);
+}
+.dual-intelligence {
+  --sr-back-field: radial-gradient(ellipse at 74% 31%,#17323cc9,transparent 77%);
+  --sr-front-field: radial-gradient(ellipse at 54% 44%,#2c495de6,transparent 82%);
+}
+.dual-product-entry {
+  --sr-back-field: radial-gradient(ellipse at 47% 37%,#2c495dc4,transparent 76%);
+  --sr-front-field: radial-gradient(ellipse at 54% 54%,#20383fec,transparent 82%);
+}
+
+.sr-motion:not(.workspace-open) .dual-origin[data-scene-exit] .ig-hero-light {
+  z-index: 0; translate: 0 var(--sr-hold-y);
+  transform-origin: center top; scale: calc(1 + .09 * var(--sr-recede));
+  opacity: calc(1 - .22 * var(--sr-recede));
+  mask-image: linear-gradient(#000 calc(100% - var(--sr-recede) * 36%), transparent);
+}
+.sr-motion:not(.workspace-open) [data-scene-exit] :is(.intro h1,.ig-story-heading h2,.dual-intelligence-copy h2) {
+  opacity: calc(1 - .14 * var(--sr-recede));
+}
+.sr-motion:not(.workspace-open) [data-scene-enter]:not(:has(:focus-visible)) :is(
+  .ig-story-heading,.dual-intelligence-copy,.dual-product-inner > :not(.dual-product-lines)
+) {
+  translate: 0 var(--sr-heading-y);
+}
+.sr-motion:not(.workspace-open) [data-scene-enter] .dual-product-lines {
+  translate: 0 calc(.56 * var(--sr-front-y) + var(--sr-visual-y));
+}
+.sr-motion:not(.workspace-open) [data-scene-enter] .sr-trace [data-trace] {
+  scale: 1 calc(1 - .13 * var(--sr-overlap)); transform-origin: center; transform-box: view-box;
+}
+.sr-motion:not(.workspace-open) [data-scene-enter] .sr-readout output { translate: 0 calc(.22 * var(--sr-visual-y)); }
+.sr-motion:not(.workspace-open) [data-sr-tail][data-scene-exit] { position: relative; }
+.sr-motion:not(.workspace-open) [data-sr-tail][data-scene-exit]::before {
+  content: ''; position: absolute; z-index: 0; inset: auto 0 0; block-size: min(25rem,70%);
+  pointer-events: none; translate: 0 var(--sr-trail-y); opacity: var(--sr-recede);
+  mask-image: linear-gradient(transparent,#000 54%,transparent);
+}
+[data-sr-tail="story"]::before { background: radial-gradient(ellipse at 78% 53%,#17323c9c,transparent 72%); }
+[data-sr-tail="intelligence"]::before { background: radial-gradient(ellipse at 52% 56%,#2c495d9c,transparent 73%); }
 @supports (animation-timeline: view()) {
-  .sr-motion :is(.ig-story-heading,.sr-trace-wrap,.sr-readout,.ig-replay-dial,
+  .sr-motion :is(.sr-trace-wrap,.sr-readout,.ig-replay-dial,
     .l03-original :is(.story-intro,.log-live,.log-controls,.table-wrap,.field-list,.replay-box,
     .replay-chart,.replay-metrics,#diagnostic,#alert-list)):not(:focus-within) {
     animation: sr-content-arrive linear both;

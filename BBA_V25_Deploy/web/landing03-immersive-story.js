@@ -83,31 +83,94 @@
   const title = document.getElementById('sr-chapter-title');
   const chapters = [...rail.querySelectorAll('.sr-chapter-jump')].map(link => {
     const section = document.querySelector(link.hash);
-    return {link, section, scene:section.querySelector('[data-sr-scene]')};
+    const tail = document.querySelector('[data-sr-tail="' + section.id + '"]');
+    return {link, section, tail};
   });
   const clamp = value => Math.min(1, Math.max(0, value));
   let pendingFrame = 0;
+  let handoff;
+
+  function clearHandoff() {
+    if (!handoff) return;
+    handoff.incoming.removeAttribute('data-scene-enter');
+    handoff.outgoing.removeAttribute('data-scene-exit');
+    handoff.tail?.removeAttribute('data-scene-exit');
+    handoff = undefined;
+  }
+
+  function paintHandoff(bounds, scrollRange) {
+    // Center each overlap in the viewport. Short neighboring chapters get shorter windows.
+    const height = innerHeight;
+    const center = height * .59;
+    for (let index = 1; index < bounds.length; index++) {
+      const top = bounds[index].top;
+      const availableBefore = top - bounds[index - 1].top;
+      const availableAfter = index + 1 < bounds.length ? bounds[index + 1].top - top : Infinity;
+      const half = Math.min(height * .28, availableBefore * .46, availableAfter * .46);
+      const start = index === 1 ? Math.min(center + half, top + scrollY - 8) : center + half;
+      // Finish the last transition before the document reaches its scroll limit.
+      const end = index === bounds.length - 1 ? Math.max(center - half, top + scrollY - scrollRange + 24) : center - half;
+      if (top < start && top > end) {
+        paintBoundary(index, (start - top) / (start - end), start - end, bounds);
+        return;
+      }
+    }
+    clearHandoff();
+  }
+
+  function paintBoundary(index, progress, distance, bounds) {
+    const incoming = chapters[index].section;
+    const {section:outgoing, tail} = chapters[index - 1];
+    const overlap = Math.sin(Math.PI * progress);
+    if (handoff?.incoming !== incoming) {
+      clearHandoff();
+      handoff = {incoming, outgoing, tail};
+      incoming.setAttribute('data-scene-enter', '');
+      outgoing.setAttribute('data-scene-exit', '');
+      tail?.setAttribute('data-scene-exit', '');
+    }
+
+    // The lead and trailing fields have different scroll velocities through the overlap.
+    const lift = Math.min(102, distance * .18, innerWidth * .14);
+    incoming.style.setProperty('--sr-overlap', overlap);
+    incoming.style.setProperty('--sr-band', distance + 'px');
+    incoming.style.setProperty('--sr-front-y', distance * (.53 - progress * 1.05) + 'px');
+    incoming.style.setProperty('--sr-back-y', distance * (.56 * progress - .2) + 'px');
+    incoming.style.setProperty('--sr-heading-y', -lift * overlap + 'px');
+    incoming.style.setProperty('--sr-visual-y', -lift * Math.sin(Math.PI * progress ** 1.4) * .53 + 'px');
+    outgoing.style.setProperty('--sr-recede', overlap);
+
+    if (index === 1) {
+      // Hold the original image in the viewport without exposing a new edge above it.
+      const room = Math.max(0, -bounds[0].top);
+      outgoing.style.setProperty('--sr-hold-y', Math.min(room, distance * .33 * overlap) + 'px');
+    }
+    if (tail) {
+      tail.style.setProperty('--sr-trail-y', distance * .27 * overlap + 'px');
+      tail.style.setProperty('--sr-recede', overlap);
+    }
+  }
 
   function paintProgress() {
     pendingFrame = 0;
-    if (document.body.classList.contains('workspace-open')) return;
+    if (document.body.classList.contains('workspace-open')) {
+      clearHandoff();
+      return;
+    }
     const threshold = Math.min(innerHeight * .24, 192);
     const scrollRange = document.documentElement.scrollHeight - innerHeight;
     const bounds = chapters.map(item => item.section.getBoundingClientRect());
     const fraction = scrollRange > 0 ? clamp(scrollY / scrollRange) : 0;
     progress.value = fraction * progress.max;
     rail.style.setProperty('--sr-progress-position', `${fraction * 100}%`);
-    const moving = document.body.classList.contains('sr-motion');
+    if (!reduced.matches && document.body.classList.contains('sr-motion') && !document.body.hasAttribute('data-overview')) {
+      paintHandoff(bounds, scrollRange);
+    } else {
+      clearHandoff();
+    }
     let active = chapters[0];
     for (const [index, item] of chapters.entries()) {
-      const {top, bottom} = bounds[index];
-      if (top <= threshold) active = item;
-      if (moving) {
-        const entering = index === 0 ? 0 : 1 - clamp((innerHeight - top) / (innerHeight * .39));
-        const leaving = index === chapters.length - 1 ? 0 : 1 - clamp(bottom / (innerHeight * .3));
-        item.scene.style.setProperty('--sr-scene-y', `${(15 * entering - 9 * leaving).toFixed(2)}px`);
-        item.scene.style.setProperty('--sr-scene-opacity', (1 - .12 * Math.max(entering, leaving)).toFixed(3));
-      }
+      if (bounds[index].top <= threshold) active = item;
     }
     if (scrollRange > 0 && scrollY >= scrollRange - 2) active = chapters.at(-1);
     if (active.link.getAttribute('aria-current') !== 'location') {
@@ -127,6 +190,7 @@
   reduced.addEventListener('change', scheduleProgress);
   const observer = new ResizeObserver(scheduleProgress);
   observer.observe(document.querySelector('main'));
+  for (const {section} of chapters) observer.observe(section);
   observer.observe(rail);
   document.addEventListener('bba:cockpit-render', scheduleProgress);
   new MutationObserver(scheduleProgress).observe(document.documentElement, {attributes:true, attributeFilter:['lang']});

@@ -705,6 +705,7 @@ async function strictCorrections(browser,backend,mobile) {
     const page=await context.newPage();
     await open(page);
     if (mobile) await button(page,'lang').click();
+    await page.evaluate(()=>document.fonts.ready);
     const label=mobile?'RTL mobile':'LTR desktop';
     const sections=['origin','story','intelligence','product-entry'];
     const names=mobile?['البداية','البيانات','التحليل','المنتج']:['The Origin','The Data','The Intelligence','The Product'];
@@ -754,33 +755,96 @@ async function strictCorrections(browser,backend,mobile) {
     console.log(`PASS A ${label}: fixed vertical right rail, four localized labels, native progress in both directions, resize and keyboard anchors`);
 
     await page.evaluate(()=>document.activeElement.blur());
-    const below=await page.evaluate(async ()=>{
-      const target=document.getElementById('intelligence');
-      const near=scrollY+target.getBoundingClientRect().top-innerHeight+35;
-      const check=async top=>{
-        window.scrollTo({top,behavior:'instant'});
-        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-        const scene=getComputedStyle(target.querySelector('[data-sr-scene]'));
-        return [scene.translate,Number(scene.opacity)];
-      };
-      const entry=await check(near);
-      const entered=await check(near+innerHeight*.48);
-      const reversed=await check(near);
-      const exit=await check(scrollY+target.getBoundingClientRect().bottom-innerHeight*.1);
-      return [entry,entered,reversed,exit];
-    });
-    assert(parseFloat(below[0][0].split(' ').at(-1))>6);
-    assert(below[0][1]<below[1][1] && below[0][1]>=.86);
-    assert.deepEqual(below[0],below[2]);
-    assert(parseFloat(below[3][0].split(' ').at(-1))<0 && below[3][1]<1);
-    for (const selector of ['.ig-story-heading','.sr-trace-wrap','.sr-readout','#logs .log-live','#logs .table-wrap',
+    const boundaries=[
+      ['origin','story','.ig-story-heading'],
+      ['story','intelligence','.dual-intelligence-copy'],
+      ['intelligence','product-entry','#dual-product-title'],
+    ];
+    for (const [from, to, lead] of boundaries) {
+      const result=await page.evaluate(async ([from,to,lead])=>{
+        const scene=document.getElementById(to);
+        const outgoing=document.getElementById(from);
+        const heading=scene.querySelector(lead);
+        const blend=scene.querySelector('.sr-scene-blend');
+        const field=part=>getComputedStyle(blend,part);
+        const offset=part=>parseFloat(field(part).translate.split(' ').at(-1));
+        const chapterY=scrollY+scene.getBoundingClientRect().top;
+        const next=to==='product-entry'?null:document.getElementById(to==='story'?'intelligence':'product-entry');
+        const roomAbove=chapterY-(scrollY+outgoing.getBoundingClientRect().top);
+        const roomBelow=next?scrollY+next.getBoundingClientRect().top-chapterY:Infinity;
+        const half=Math.min(innerHeight*.28,roomAbove*.46,roomBelow*.46);
+        const center=innerHeight*.59;
+        const start=from==='origin'?Math.min(center+half,chapterY-8):center+half;
+        const maxScroll=document.documentElement.scrollHeight-innerHeight;
+        const end=next?center-half:Math.max(center-half,chapterY-maxScroll+24);
+        const positions=[.23,.5,.77].map(fraction=>Math.round(chapterY-start+(start-end)*fraction));
+        const snap=()=>{
+          const before=field('::before'), after=field('::after');
+          const rail=document.getElementById('sr-progress');
+          const tail=document.querySelector('[data-sr-tail="'+from+'"]');
+          const hero=from==='origin'?getComputedStyle(outgoing.querySelector('.ig-hero-light')):null;
+          const backY=offset('::before'), frontY=offset('::after');
+          const backTop=parseFloat(before.insetBlockStart)+backY;
+          const frontTop=parseFloat(after.insetBlockStart)+frontY;
+          const overlap=Math.min(backTop+parseFloat(before.height),frontTop+parseFloat(after.height))-Math.max(backTop,frontTop);
+          return {
+            scrollY, backY, frontY, overlap, band:parseFloat(before.height),
+            backAlpha:Number(before.opacity),frontAlpha:Number(after.opacity),
+            masks:[before.maskImage,after.maskImage],
+            headingY:heading.getBoundingClientRect().top,
+            leadY:parseFloat(getComputedStyle(heading).translate.split(' ').at(-1)),
+            sectionY:scene.getBoundingClientRect().top,
+            from:outgoing.hasAttribute('data-scene-exit'),
+            tail:tail?.hasAttribute('data-scene-exit'),
+            heroY:hero?parseFloat(hero.translate.split(' ').at(-1)):null,
+            heroScale:hero?parseFloat(hero.scale):null,
+            hitLayer:getComputedStyle(blend).pointerEvents,
+            rail:rail.value,
+            expectedRail:scrollY/(document.documentElement.scrollHeight-innerHeight)*rail.max,
+          };
+        };
+        const go=async top=>{
+          scrollTo({top,behavior:'instant'});
+          await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+          return snap();
+        };
+        const early=await go(positions[0]);
+        const middle=await go(positions[1]);
+        await new Promise(resolve=>setTimeout(resolve,170));
+        const paused=snap();
+        const late=await go(positions[2]);
+        const reversed=await go(positions[1]);
+        const cleared=await go(Math.round(chapterY-innerHeight*.19));
+        return {early,middle,paused,late,reversed,cleared};
+      },[from,to,lead]);
+      const {early,middle,paused,late,reversed,cleared}=result;
+      assert(middle.from && middle.overlap>middle.band*.55 && middle.backAlpha>.72 && middle.frontAlpha>.72,JSON.stringify(result));
+      assert(middle.masks.every(mask=>mask.includes('gradient')) && middle.hitLayer==='none');
+      assert(early.backY<late.backY && early.frontY>late.frontY,JSON.stringify(result));
+      assert(early.headingY-middle.headingY>early.sectionY-middle.sectionY+12,JSON.stringify(result));
+      assert(middle.leadY<-32 && late.headingY<middle.headingY,JSON.stringify(result));
+      if (from==='origin') assert(middle.heroY>16 || middle.heroScale>1.04,JSON.stringify(result));
+      else assert(middle.tail,JSON.stringify(result));
+      for (const {rail,expectedRail} of [early,middle,late,reversed]) assert(Math.abs(rail-expectedRail)<1);
+      assert.deepEqual(paused,middle);
+      assert.deepEqual(reversed,middle);
+      assert(!cleared.from);
+      console.log(`PASS B ${label} ${from} ? ${to}: overlapping fields, different velocities, paused and reversible at matched scroll offsets`);
+    }
+    for (const selector of ['.sr-trace-wrap','.sr-readout','#logs .log-live','#logs .table-wrap',
       '#alert-list','#diagnostic','#fields','#incident-replay']) {
       assert.equal(await page.locator(selector).evaluate(node=>getComputedStyle(node).animationName),'sr-content-arrive',selector);
     }
     await page.emulateMedia({reducedMotion:'reduce'});
     await page.waitForFunction(()=>!document.body.classList.contains('sr-motion'));
     assert.equal(await page.locator('#logs .log-live').evaluate(node=>getComputedStyle(node).animationName),'none');
-    assert.equal(await page.locator('#story [data-sr-scene]').evaluate(node=>getComputedStyle(node).opacity),'1');
+    await page.evaluate(async ()=>{
+      const target=document.getElementById('story');
+      scrollTo({top:scrollY+target.getBoundingClientRect().top-innerHeight*.59,behavior:'instant'});
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    });
+    assert.equal(await page.locator('[data-scene-enter],[data-scene-exit]').count(),0);
+    assert.equal(await page.locator('#story .ig-story-heading').evaluate(node=>getComputedStyle(node).translate),'none');
     assert(await button(page,'log-record').isEnabled());
     console.log(`PASS B ${label}: reversible scene layers, phased content motion and readable reduced-motion controls`);
 
@@ -788,6 +852,9 @@ async function strictCorrections(browser,backend,mobile) {
     const replay=button(page,'ig-replay');
     const styles=await replay.evaluate(node=>{const css=getComputedStyle(node);return [css.borderTopWidth,css.paddingLeft,css.backgroundImage,css.backgroundColor];});
     assert.deepEqual(styles,['0px','0px','none','rgba(0, 0, 0, 0)']);
+    const replayPadding=await replay.evaluate(node=>parseFloat(getComputedStyle(node).paddingBlockStart));
+    const incidentPadding=await button(page,'incident-replay').evaluate(node=>parseFloat(getComputedStyle(node).paddingBlockStart));
+    assert(replayPadding<=14 && incidentPadding<=27);
     await button(page,'ig-replay-range').press('Home');
     const reading=await button(page,'ig-replay-time').textContent();
     await button(page,'ig-tab-record').press('Enter');
