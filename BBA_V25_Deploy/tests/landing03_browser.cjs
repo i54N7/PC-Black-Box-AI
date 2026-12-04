@@ -130,11 +130,15 @@ async function browserCase(browser, backend, viewport, name) {
     await waitText(mvp,'CPU 81%');
     await journey('SAKER AI').click();
     await waitText(mvp,'السبب غير محدد');
+    assert(await mvp.locator('.br-evidence time').first().isVisible());
+    assert(await mvp.locator('.br-evidence-context .sakeractions [data-action="explain"]').isVisible());
     assert(await journey('SAKER AI').evaluate((node)=>node===document.activeElement));
     await journey('Overview').click();
     await page.locator('[data-mode="enterprise"]').first().click();
     await waitText(button(page,'l03-workspace-access'),'بيانات اصطناعية');
     assert((await button(page,'content').textContent()).includes('FIN-04'));
+    assert(await page.locator('.br-operations .br-inventory .rows').isVisible());
+    assert(await page.locator('.br-operations-rail .br-operations-metrics').isVisible());
     await page.locator('[data-mode="personal"]').first().click();
     await button(page,'back').click();
     await button(page,'l03-windows-download').click();
@@ -169,6 +173,16 @@ async function browserCase(browser, backend, viewport, name) {
       throw new Error(`Session restore failed: ${JSON.stringify({responses:audit.accountResponses.slice(-5),state,errors:audit.errors})}`,{cause:error});
     }
     assert(await button(page,'import').isEnabled());
+    await page.locator('#sidebar [data-view="Settings"]').click();
+    const accent = page.locator('[data-bba-accent-switch]');
+    await accent.click();
+    assert.equal(await page.locator('html').getAttribute('data-bba-accent'),'amethyst');
+    assert.equal(await accent.getAttribute('aria-pressed'),'true');
+    await button(page,'theme').click();
+    assert(await page.locator('body').evaluate(node=>node.classList.contains('light')));
+    await button(page,'theme').click();
+    await accent.click();
+    assert.equal(await page.locator('html').getAttribute('data-bba-accent'),null);
     await page.locator('[data-mode="enterprise"]').first().click();
     await waitText(button(page,'l03-workspace-access'),'does not grant organization access');
     assert(!(await button(page,'content').textContent()).includes('FIN-04'));

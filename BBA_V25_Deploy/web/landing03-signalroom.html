@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="typography.css">
   <link rel="stylesheet" href="signalroom.css">
   <link rel="stylesheet" href="immersive.css">
+  <link rel="stylesheet" href="identity.css">
 </head>
 <body id="l03-root">
   <!-- BBA symbols -->
@@ -20,10 +21,18 @@
     <nav class="nav sr-frame" aria-label="Main navigation" data-en-label="Main navigation" data-ar-label="التنقل الرئيسي">
       <a class="sr-brand" href="/landing-03/" data-home><img src="/favicon.svg" width="44" height="44" alt="BBA"><span>PC BLACK<br>BOX AI</span></a>
       <div class="navlinks">
-        <a href="#story" data-en="Explore" data-ar="استكشف">Explore</a>
-        <a href="/landing-03/personal" data-l03-public-overview="personal" data-en="Personal" data-ar="للأفراد">Personal</a>
-        <a href="/landing-03/enterprise" data-l03-public-overview="enterprise" data-en="Enterprise" data-ar="للشركات">Enterprise</a>
-        <a href="#ig-evidence" data-ig-jump="2">SAKER AI</a>
+        <a href="#story"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg><span data-en="Explore" data-ar="استكشف">Explore</span></a>
+        <a href="/landing-03/personal" data-l03-public-overview="personal"><svg class="icon" aria-hidden="true"><use href="#i-device"/></svg><span data-en="Personal" data-ar="للأفراد">Personal</span></a>
+        <a href="/landing-03/enterprise" data-l03-public-overview="enterprise"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg><span data-en="Enterprise" data-ar="للشركات">Enterprise</span></a>
+        <a href="#ig-evidence" data-ig-jump="2"><svg class="icon" aria-hidden="true"><use href="#i-ai"/></svg><span>SAKER AI</span></a>
+        <a href="download/" id="l03-windows-download">Windows download</a>
+      </div>
+      <div class="br-editions">
+        <div class="switch" role="group" data-en-label="Edition" data-ar-label="النسخة" aria-label="Edition">
+          <button type="button" data-mode="personal" class="active" data-en="Personal" data-ar="للأفراد">Personal</button>
+          <button type="button" data-mode="windows" data-en="Windows Recorder" data-ar="مسجّل Windows">Windows Recorder</button>
+          <button type="button" data-mode="enterprise" data-en="Enterprise" data-ar="للشركات">Enterprise</button>
+        </div>
       </div>
       <div class="navright">
         <button id="lang" class="sr-text" type="button">العربية</button>
@@ -52,8 +61,7 @@
           <div class="ig-fallback-shape" aria-hidden="true"></div>
           <canvas id="ig-object" aria-hidden="true"></canvas>
           <figcaption class="ig-art-caption">
-            <span data-en="A visual model of the black box" data-ar="تمثيل بصري للصندوق الأسود">A visual model of the black box</span>
-            <span class="ig-coordinates" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span data-en="SAKER falcon · original 3D sculpture" data-ar="صقر الحُرّ · مجسّم ثلاثي الأبعاد أصلي">SAKER falcon · original 3D sculpture</span>
           </figcaption>
         </figure>
       </div>
@@ -137,14 +145,6 @@
       </div>
     </section>
     <section id="product" class="showcase sr-product" tabindex="-1" aria-label="BBA product workspace" data-en-label="BBA product workspace" data-ar-label="مساحة عمل BBA">
-      <div class="showhead">
-        <span class="hint"></span>
-        <div class="switch" role="group" data-en-label="Edition" data-ar-label="النسخة" aria-label="Edition">
-          <button type="button" data-mode="personal" class="active" data-en="Personal" data-ar="للأفراد">Personal</button>
-          <button type="button" data-mode="windows" data-en="Windows Recorder" data-ar="مسجّل Windows">Windows Recorder</button>
-          <button type="button" data-mode="enterprise" data-en="Enterprise" data-ar="للشركات">Enterprise</button>
-        </div>
-      </div>
       <div id="shell" class="shell" data-mode="personal">
         <aside class="side" id="sidebar" aria-label="Workspace navigation" data-en-label="Workspace navigation" data-ar-label="التنقل في مساحة العمل"></aside>
         <div class="app">
@@ -184,7 +184,6 @@
   <footer class="sr-public sr-footer sr-frame">
     <div><strong>BBA</strong><p data-en="We monitor your device, not your life." data-ar="نراقب جهازك، مو حياتك.">We monitor your device, not your life.</p></div>
     <nav aria-label="Product information" data-en-label="Product information" data-ar-label="معلومات المنتج">
-      <a id="l03-windows-download" href="download/">Windows download</a>
       <a href="/privacy" data-en="Privacy" data-ar="الخصوصية">Privacy</a>
       <a href="/terms" data-en="Terms" data-ar="الشروط">Terms</a>
     </nav>
@@ -206,6 +205,7 @@
   <script src="flight-motion.js" defer></script>
   <script src="immersive-scene.js" defer></script>
   <script src="immersive-story.js" defer></script>
+  <script src="identity.js" defer></script>
   <script src="signalroom.js" defer></script>
   <script src="legacy-account.js" defer></script>
 </body>

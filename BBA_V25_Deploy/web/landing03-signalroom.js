@@ -212,33 +212,6 @@
     });
   }
 
-  function compose(detail) {
-    if (detail.mode === 'personal' && detail.view === 'Performance') {
-      const panel = content.querySelector('#l03-mvp');
-      const chart = content.querySelector('.chart')?.closest('.panel');
-      if (panel && chart) chart.after(panel);
-    }
-    if (detail.view !== 'Overview') return;
-    if (detail.mode === 'personal') {
-      const layout = content.querySelector('.personal-layout');
-      const first = layout.firstElementChild;
-      const [chart, processes] = first.querySelector('.workgrid').children;
-      const metrics = first.querySelector('.metrics');
-      const timeline = first.querySelector('.bottomgrid > .panel');
-      chart.classList.add('sr-personal-chart');
-      layout.prepend(metrics, chart, timeline, processes);
-      first.remove();
-      const source = content.querySelector('#l03-mvp');
-      if (source) layout.after(source);
-    } else if (detail.mode === 'enterprise') {
-      const layout = content.querySelector('.workgrid');
-      const low = content.querySelector('.bottomgrid');
-      layout.classList.add('sr-enterprise-grid');
-      layout.append(...low.children);
-      low.remove();
-    }
-  }
-
   function animate(element, keyframes, duration = 275) {
     if (!element || !enabled()) return;
     const animation = element.animate(keyframes, {duration, easing:'cubic-bezier(.2,.75,.22,1)'});
@@ -261,8 +234,6 @@
     content.dataset.cinemaView = detail.view;
     localize();
     paintInstrument(detail);
-    document.querySelector('.showhead .hint').textContent = detail.workspace ?
-      locale('Workspace', 'مساحة العمل') : locale('Interactive workspace preview', 'معاينة تفاعلية لمساحة العمل');
     const selected = sidebar.querySelector('button.selected');
     if (selected) {
       selected.setAttribute('aria-current', 'page');
@@ -279,7 +250,7 @@
         personal:'مساحة الأفراد', enterprise:'مساحة الشركات', windows:'مسجّل Windows',
       }[detail.mode];
     }
-    compose(detail);
+    BbaIdentity.compose(content,sidebar,detail);
     for (const button of content.querySelectorAll('button[data-view]')) {
       if (button.textContent.trim() === '↗') {
         button.setAttribute('aria-label', button.closest('.panel').querySelector('h3').textContent);

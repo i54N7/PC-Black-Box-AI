@@ -160,6 +160,8 @@ def preview_assets(archive):
     assets['signalroom.js'] = (ASSET_ROOT / 'landing03-signalroom.js').read_bytes()
     for name in ('immersive.css', 'immersive-scene.js', 'immersive-story.js'):
         assets[name] = (ASSET_ROOT / f'landing03-{name}').read_bytes()
+    for name in ('identity.css', 'identity.js'):
+        assets[name] = (ASSET_ROOT / f'landing03-{name}').read_bytes()
     assets.update({f'fonts/{name}': (ASSET_ROOT / 'fonts' / name).read_bytes() for name in FONTS})
     assets['workspaces.js'] = (ASSET_ROOT / 'landing03-workspaces.js').read_bytes()
     assets['download/'] = (ASSET_ROOT / 'landing03-download.html').read_bytes()
@@ -219,7 +221,8 @@ def check_preview(app):
     for path in (PREFIX, PREFIX + 'personal', PREFIX + 'enterprise', PREFIX + 'download/',
                  PREFIX + 'fonts/inter.woff2', PREFIX + 'chart.js', PREFIX + 'flight-motion.js',
                  PREFIX + 'signalroom.js', PREFIX + 'signalroom.css',
-                 PREFIX + 'immersive.css', PREFIX + 'immersive-scene.js', PREFIX + 'immersive-story.js'):
+                 PREFIX + 'immersive.css', PREFIX + 'immersive-scene.js', PREFIX + 'immersive-story.js',
+                 PREFIX + 'identity.css', PREFIX + 'identity.js'):
         environ = {'PATH_INFO': path}
         setup_testing_defaults(environ)
         response = []

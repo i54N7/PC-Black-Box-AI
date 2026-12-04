@@ -130,10 +130,6 @@ body:has(.ig-hero).workspace-open.light .sr-header { --paper-ink: #1b1d2c; --pap
   display: flex; align-items: center; gap: .7rem;
   color: #cdd8ed; font-size: var(--label-size); line-height: 1.4;
 }
-.ig-coordinates { display: flex; gap: .24rem; align-items: end; flex: none; }
-.ig-coordinates i { display: inline-block; width: .17rem; height: .35rem; background: currentColor; }
-.ig-coordinates i:nth-child(2) { height: .57rem; }
-.ig-coordinates i:last-child { height: .82rem; color: var(--ig-acid); }
 
 .ig-story {
   padding-block: clamp(3.75rem,8vw,9rem);

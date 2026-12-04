@@ -72,7 +72,8 @@ const BbaLandingMvp = (() => {
       brand.alt = '';
       brand.width = brand.height = 64;
       const context = element('div');
-      context.append(heading,element('p',t('استقصاء مبني على أدلة القراءات','Investigation from recorded evidence')));
+      heading.textContent = t('الأدلة المسجّلة', 'Recorded evidence');
+      context.append(heading);
       handoff.append(brand,context);
       panel.append(handoff);
     } else {
@@ -105,7 +106,8 @@ const BbaLandingMvp = (() => {
     const events = findEvents(rows);
     if (!events.length) {
       panel.append(element('p', rows.length ? t('ما فيه تجاوز للحدود في القراءات المتاحة.', 'No thresholds crossed in the available readings.')
-        : t('التحليل يحتاج قراءات مسجلة. تقدر تستورد ملف من جهازك.', 'Import recorded readings to review the evidence.')));
+        : t('التحليل يحتاج قراءات مسجلة. تقدر تستورد ملف من جهازك.', 'Import recorded readings to review the evidence.'),
+      view === 'SAKER AI' ? 'br-evidence-empty' : ''));
       return;
     }
     panel.append(element('p', t('تنبيهات قواعد العرض. حدود الاستخدام والحرارة مؤشرات للمراجعة فقط.',
@@ -117,12 +119,15 @@ const BbaLandingMvp = (() => {
       timestamp.dateTime = event.timestamp;
       const value = element('strong',`${event.label} ${event.value}${event.unit}`);
       value.dir = 'ltr';
-      row.append(timestamp,' · ',value,` / ${t('حد المراجعة', 'Review threshold')} ${event.limit}${event.unit}`);
       if (view === 'SAKER AI') {
+        const finding = element('div', '', 'br-evidence-value');
+        finding.append(value,element('span',`${t('حد المراجعة', 'Review threshold')} ${event.limit}${event.unit}`));
         const replay = element('button',t('افتح القراءة في الإعادة','Review sample in Replay'),'outline');
         replay.type='button';
         replay.dataset.evidenceTime=event.timestamp;
-        row.append(replay);
+        row.append(finding,timestamp,replay);
+      } else {
+        row.append(timestamp,' · ',value,` / ${t('حد المراجعة', 'Review threshold')} ${event.limit}${event.unit}`);
       }
       list.append(row);
     });
