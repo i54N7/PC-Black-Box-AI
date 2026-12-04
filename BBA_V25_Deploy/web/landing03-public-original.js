@@ -4,6 +4,59 @@ let demoStarted = false;
 const demoSections = [...document.querySelectorAll('[data-original-demo]')];
 const assistantPanel = $('ai-panel');
 const conversation = assistantPanel.querySelector('.sr-ai-content');
+const launcher = $('ai-launch');
+const assistantHost = assistantPanel.parentElement;
+const transcripts = new Map();
+let assistantSurface = 'public';
+let dockScroll = null;
+
+conversation.addEventListener('scroll', () => {
+  if (!assistantPanel.hasAttribute('data-saker-docked') || assistantPanel.hidden) return;
+  const distance = conversation.scrollHeight - conversation.clientHeight - conversation.scrollTop;
+  dockScroll = distance <= 56 ? null : conversation.scrollTop;
+}, {passive:true});
+
+function setAssistantSurface(surface) {
+  if (assistantSurface === surface) return;
+  // Close the original session's pending UI before swapping transcript and draft.
+  // The request engine and read-only account checks belong to the existing assistant.
+  if (!assistantPanel.isConnected) assistantHost.append(assistantPanel);
+  hideAssistant();
+  const messages = $('ai-messages');
+  const input = $('ai-input');
+  transcripts.set(assistantSurface, {messages:[...messages.childNodes], draft:input.value, history:aiHistory});
+  const next = transcripts.get(surface);
+  messages.replaceChildren(...(next?.messages ?? []));
+  input.value = next?.draft ?? '';
+  aiHistory = next?.history ?? [];
+  assistantSurface = surface;
+}
+
+function syncAssistant(publicPage) {
+  setAssistantSurface(publicPage ? 'public' : 'workspace');
+  const dock = publicPage ? null : document.querySelector('#product .br-saker-dock');
+  if (dock) {
+    const remount = assistantPanel.parentElement !== dock;
+    if (remount) dock.append(assistantPanel);
+    assistantPanel.setAttribute('data-saker-docked', '');
+    assistantPanel.setAttribute('role', 'region');
+    localizeAssistantDisclosure();
+    openAssistant(false);
+    if (remount) conversation.scrollTop = dockScroll ?? conversation.scrollHeight;
+    return;
+  }
+
+  if (assistantPanel.parentElement !== assistantHost) assistantHost.append(assistantPanel);
+  assistantPanel.removeAttribute('data-saker-docked');
+  assistantPanel.removeAttribute('role');
+  localizeAssistantDisclosure();
+  if (publicPage) {
+    if (launcher.hidden) showAssistantLauncher();
+  } else {
+    assistantPanel.hidden = true;
+    assistantPanel.inert = true;
+  }
+}
 
 function layoutFloatingAssistant() {
   const heading = conversation.querySelector('.ai-head');
@@ -15,6 +68,7 @@ function layoutFloatingAssistant() {
   conversation.prepend(...notes, taskDetails);
   assistantPanel.prepend(heading, tasks);
   $('ai-form').before(conversation.querySelector('.ai-suggestions'), conversation.querySelector('.ai-disclosure'));
+  $('ai-input').dir = 'auto';
   conversation.tabIndex = 0;
   conversation.setAttribute('role', 'region');
   $('agent-toggle').addEventListener('click', () => {
@@ -34,13 +88,21 @@ function syncOriginal() {
   for (const section of demoSections) section.hidden = !showDemo;
   if (!showDemo && recording) setRecording(false);
 
-  if (publicPage && $('ai-launch').hidden) showAssistantLauncher();
-  else if (!publicPage && !$('ai-launch').hidden) hideAssistant();
+  syncAssistant(publicPage);
+}
+
+function localizeAssistantDisclosure() {
+  const disclosure = assistantPanel.querySelector('.ai-disclosure');
+  disclosure.textContent = assistantPanel.hasAttribute('data-saker-docked')
+    ? say('?? ???? ?????? ?????. ??? ???????? ???? ?????? ????? ????? ???????? ?????? ??? ???? ??????? ?Groq. ?????? ????? ????? ?? ????? ?????????.',
+      'Do not enter personal data. When connected, your question and recent chat context go to the assistant server and Groq. Workspace readings are not attached to chat.')
+    : tr('chatDisclosure');
 }
 
 function localizeOriginal() {
   renderLanguage();
   aiMode();
+  localizeAssistantDisclosure();
   conversation.setAttribute('aria-label', say('المحادثة', 'Conversation'));
   const note = document.querySelector('#logs [data-key="logNote"]');
   note.textContent = say('قراءات المحاكاة وحوادثها تُحفظ في هذا المتصفح. الحفظ السحابي إجراء مستقل من ذاكرة BBA.',
@@ -50,6 +112,11 @@ function localizeOriginal() {
     'These readings are simulated. If you ask SAKER, the connected service may review your question and its demo context. Device control is outside BBA’s scope.');
 }
 
+document.addEventListener('bba:account-context-changed', () => {
+  transcripts.clear();
+  dockScroll = null;
+  if (assistantPanel.hasAttribute('data-saker-docked')) openAssistant(false);
+});
 document.addEventListener('bba:landing-session', ({detail}) => {
   originalSignedIn = detail === true;
   syncOriginal();

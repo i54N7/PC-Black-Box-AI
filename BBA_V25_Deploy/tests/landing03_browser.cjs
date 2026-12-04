@@ -619,9 +619,18 @@ async function readabilityCase(browser, backend, ar) {
     const labels=await chartLabels(page);
     assert(labels.length>0&&labels.every(pixels=>Math.round(pixels*100)/100>=14),JSON.stringify(labels));
 
-    const ratings=()=>page.evaluate(()=>{
-      const selectors=['.sr-header #back','.dashheader p','.metric strong','#sidebar button.selected','.l03-mvp-source','#chart svg text','.cinema-range-label'];
-      const rgb=(value)=>value.match(/[\d.]+/g)?.map(Number);
+    const ratings=(selectors=['.sr-header #back','.dashheader p','.metric strong','#sidebar button.selected',
+      '.l03-mvp-source','#chart svg text','.cinema-range-label'])=>page.evaluate(selectors=>{
+      const pixel=document.createElement('canvas');
+      pixel.width=pixel.height=1;
+      const sample=pixel.getContext('2d',{willReadFrequently:true});
+      const rgb=value=>{
+        sample.clearRect(0,0,1,1);
+        sample.fillStyle=value;
+        sample.fillRect(0,0,1,1);
+        const [r,g,b,a]=sample.getImageData(0,0,1,1).data;
+        return [r,g,b,a/255];
+      };
       const luminance=(color)=>color.slice(0,3).reduce((sum,channel,i)=>{
         const unit=channel/255;
         return sum+[.2126,.7152,.0722][i]*(unit<=.04045?unit/12.92:((unit+.055)/1.055)**2.4);
@@ -641,7 +650,7 @@ async function readabilityCase(browser, backend, ar) {
         const values=[luminance(foreground),luminance(background)].sort((one,two)=>one-two);
         return [selector,Number(((values[1]+.05)/(values[0]+.05)).toFixed(2))];
       });
-    });
+    },selectors);
     const dark=await ratings();
     assert(dark.every(([,ratio])=>ratio>=4.5),JSON.stringify(dark));
     await button(page,'theme').click();
@@ -650,6 +659,12 @@ async function readabilityCase(browser, backend, ar) {
     await button(page,'theme').click();
 
     await page.locator('#sidebar [data-view="SAKER AI"]').click();
+    const chatText=['#ai-title','#ai-mode','#ai-input','#ai-send','.br-saker-dock .ai-message'];
+    const chatDark=await ratings(chatText);
+    await button(page,'theme').click();
+    const chatLight=await ratings(chatText);
+    assert([...chatDark,...chatLight].every(([,ratio])=>ratio>=4.5),JSON.stringify({chatDark,chatLight}));
+    await button(page,'theme').click();
     const sample=page.locator('button[data-evidence-time]').first();
     const timestamp=await sample.getAttribute('data-evidence-time');
     await sample.click();
@@ -922,6 +937,141 @@ async function strictCorrections(browser,backend,mobile) {
   } finally { await context.close(); }
 }
 
+async function workspaceRefinement(browser,backend,mobile) {
+  const viewport=mobile?{width:390,height:844}:{width:1920,height:1080};
+  const context=await browser.newContext({viewport,reducedMotion:'no-preference',hasTouch:mobile,isMobile:mobile});
+  try {
+    const audit=await attach(context,backend);
+    const page=await context.newPage();
+    const requests=[];
+    const publicQuestion=mobile?'???? ?????? ????????':'Public test question';
+    const workspaceQuestion=mobile?'???? ??????? ????????':'Workspace test question';
+    const response=mobile?'??? ?? ???? ???? ??????? ?????? ???? ???????? ???? ????????. ':'A local test response for wrapping and scrolling in the conversation. ';
+    await page.route(BASE+'/api/chat',async route=>{
+      const payload=route.request().postDataJSON();
+      requests.push(payload);
+      await route.fulfill({json:{answer:payload.question===workspaceQuestion?response.repeat(32):response}});
+    });
+    await open(page);
+    if (mobile) await button(page,'lang').click();
+    await page.evaluate(()=>document.fonts.ready);
+    const view=name=>page.locator('#sidebar [data-view="'+name+'"]');
+    const panel=button(page,'ai-panel');
+    const transcript=panel.locator('.sr-ai-content');
+    const message=button(page,'ai-messages');
+    const say=async question=>{
+      await button(page,'ai-input').fill(question);
+      await button(page,'ai-input').press('Enter');
+      await page.waitForFunction(()=>!document.querySelector('#ai-send').disabled);
+      await waitText(message,response.trim());
+    };
+    const settle=()=>page.waitForFunction(()=>!document.documentElement.dataset.flightTransition);
+    const scrollY=()=>page.evaluate(()=>window.scrollY);
+    const touch=mobile?await context.newCDPSession(page):null;
+    const nativeScroll=async (delta,x=viewport.width*.7,y=viewport.height*.64)=>{
+      if (!touch) {
+        await page.mouse.move(x,y);
+        await page.mouse.wheel(0,delta);
+        return;
+      }
+      x=Math.floor(x);
+      y=Math.floor(y);
+      await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+      for(let i=1;i<=8;i++) {
+        await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:Math.round(y-delta*i/8)}]});
+      }
+      await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    };
+    const to=async top=>{
+      await page.evaluate(top=>scrollTo({top,behavior:'instant'}),top);
+      await page.waitForFunction(top=>Math.abs(scrollY-Math.min(top,document.documentElement.scrollHeight-innerHeight))<=2,top);
+    };
+
+    await button(page,'ai-launch').click();
+    await say(publicQuestion);
+    await page.keyboard.press('Escape');
+    await panel.waitFor({state:'hidden'});
+    assert(requests[0].telemetry);
+    const dataOffset=await button(page,'story').evaluate(node=>scrollY+node.getBoundingClientRect().top);
+    await to(Math.round(dataOffset+28));
+    const insideData=await scrollY();
+    await nativeScroll(120);
+    await page.waitForFunction(y=>scrollY>y+50,insideData);
+    assert.equal(await button(page,'sr-chapter-number').textContent(),'02');
+    const dataAfter=await scrollY();
+    await nativeScroll(-92);
+    await page.waitForFunction(y=>scrollY<y-28,dataAfter);
+    await button(page,'openApp').evaluate(node=>node.click());
+    await settle();
+
+    await view('SAKER AI').click();
+    const dock=page.locator('#product .br-saker-dock');
+    assert(await dock.locator('#ai-panel').isVisible());
+    assert(await page.locator('#content .br-evidence').isVisible());
+    assert(!await button(page,'ai-launch').isVisible());
+    assert(!(await message.textContent()).includes(publicQuestion));
+    assert.equal(await page.locator('#ai-panel').count(),1);
+    await say(workspaceQuestion);
+    assert.equal(requests[1].telemetry,undefined);
+    assert.deepEqual(requests[1].history,[]);
+    assert(await panel.locator('.ai-disclosure').textContent().then(text=>mobile?text.includes('?? ?????'):text.includes('not attached')));
+    assert(await transcript.evaluate(node=>node.scrollHeight>node.clientHeight && node.scrollWidth<=node.clientWidth));
+    await page.keyboard.press('Escape');
+    assert(await dock.locator('#ai-panel').isVisible());
+    assert.equal(await transcript.evaluate(node=>getComputedStyle(node).overscrollBehaviorY),'auto');
+    if (mobile) {
+      await transcript.scrollIntoViewIfNeeded();
+      await page.evaluate(()=>{document.querySelector('.br-saker-dock .sr-ai-content').scrollTop=1e6;});
+      const chat=await transcript.boundingBox(), above=await scrollY();
+      await nativeScroll(85,chat.x+chat.width*.6,Math.max(90,chat.y+chat.height*.65));
+      await page.waitForFunction(above=>scrollY>above+18,above);
+    }
+    await button(page,'ai-input').fill('Draft');
+    await view('Performance').click();
+    await to(165);
+    const review=await scrollY();
+    const getPanel=selector=>page.locator(selector).evaluate(node=>{
+      const css=getComputedStyle(node);
+      return {radius:parseFloat(css.borderRadius),border:parseFloat(css.borderTopWidth),fill:css.backgroundColor};
+    });
+    for(const selector of ['#content .metrics','#content .panel:has(.chart)','#l03-mvp']){
+      const style=await getPanel(selector);
+      assert(style.radius>=12&&style.border===1&&/\/ 0\.[78]/.test(style.fill),selector+' '+JSON.stringify(style));
+    }
+    await nativeScroll(120);
+    await page.waitForFunction(y=>scrollY>y+52,review);
+    const further=await scrollY();
+    await nativeScroll(-92);
+    await page.waitForFunction(y=>scrollY<y-28,further);
+    await to(180);
+    await view('SAKER AI').evaluate(node=>node.click());
+    assert.equal(await button(page,'ai-input').inputValue(),'Draft');
+    assert((await message.textContent()).includes(workspaceQuestion));
+    assert(!(await message.textContent()).includes(publicQuestion));
+    await view('Performance').evaluate(node=>node.click());
+    assert(Math.abs(await scrollY()-180)<=2);
+    await button(page,'back').evaluate(node=>node.click());
+    await settle();
+    await button(page,'ai-launch').click();
+    assert((await message.textContent()).includes(publicQuestion));
+    assert(!(await message.textContent()).includes(workspaceQuestion));
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),viewport.width);
+
+    if (!mobile) {
+      await page.keyboard.press('Escape');
+      await login(page);
+      await button(page,'openApp').evaluate(node=>node.click());
+      await settle();
+      await view('SAKER AI').click();
+      assert(!(await message.textContent()).includes(workspaceQuestion));
+      assert.equal(await button(page,'ai-input').inputValue(),'');
+    }
+    assert.deepEqual(audit.errors,[]);
+    assert.deepEqual(audit.unexpected,[]);
+    console.log(`PASS workspace refinement ${mobile?'RTL touch mobile':'LTR desktop'}: integrated SAKER and isolated transcripts, glass panels, native scrolling and restored view position`);
+  } finally {await context.close();}
+}
+
 async function floatingSakerStability(browser,backend,{viewport,ar,light,amethyst}) {
   const context=await browser.newContext({viewport,reducedMotion:ar?'reduce':'no-preference'});
   try {
@@ -1052,6 +1202,8 @@ async function floatingSakerStability(browser,backend,{viewport,ar,light,amethys
     await originalPublicCase(browser,backend);
     await strictCorrections(browser,backend,false);
     await strictCorrections(browser,backend,true);
+    await workspaceRefinement(browser,backend,false);
+    await workspaceRefinement(browser,backend,true);
     for (const [i,[light,amethyst]] of [[false,false],[true,false],[false,true],[true,true]].entries()) {
       await floatingSakerStability(browser,backend,{viewport:i%2?{width:320,height:568}:{width:1920,height:1080},ar:false,light,amethyst});
       await floatingSakerStability(browser,backend,{viewport:i%2?{width:390,height:844}:{width:320,height:568},ar:true,light,amethyst});

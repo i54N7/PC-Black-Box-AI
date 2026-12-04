@@ -41,8 +41,8 @@ const BbaFlightMotion = (() => {
 
       function update() {
         apply();
-        after?.();
         window.scrollTo({ top: open ? workspacePosition : landingPosition, behavior: 'instant' });
+        after?.();
         repaint();
         focus(open,returnTarget);
       }

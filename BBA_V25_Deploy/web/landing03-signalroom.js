@@ -32,6 +32,8 @@
   let replayIndex = null;
   let benchmarkRunning = false;
   const readingByView = new Map();
+  const scrollByView = new Map();
+  const viewKey = ({mode, view}) => mode + ":" + view;
   const animations = new Set();
   const indicator = document.createElement('span');
   indicator.className = 'sr-indicator';
@@ -275,6 +277,10 @@
     const before = snapshot;
     snapshot = null;
     if (before.control.dataset.view || before.control.dataset.mode) {
+      if (previous.workspace && detail.workspace && viewKey(previous) !== viewKey(detail)) {
+        scrollByView.set(viewKey(previous), before.scroll);
+        window.scrollTo({top:scrollByView.get(viewKey(detail)) ?? 0,behavior:'instant'});
+      }
       if (!flight.moving) {
         moveFrom(indicator, before.indicator);
         animate(content.querySelector('.dashheader h2'), [
@@ -335,6 +341,7 @@
     snapshot = {
       indicator:indicator.isConnected ? indicator.getBoundingClientRect() : null,
       sidebar:sidebar.contains(action), content:content.contains(action), control:action,
+      scroll:window.scrollY,
     };
     for (const animation of animations) animation.cancel();
   }, true);
@@ -359,6 +366,13 @@
     flight.interrupt();
     updateMotion();
   }
+  // A user can take over with the wheel or touch while the workspace handoff settles.
+  const giveScrollControl = () => { if (flight.moving) flight.interrupt(); };
+  window.addEventListener('wheel', giveScrollControl, {passive:true});
+  window.addEventListener('touchmove', giveScrollControl, {passive:true});
+
+  const header = document.querySelector('.sr-header');
+  new ResizeObserver(() => root.style.setProperty('--workspace-header-height', header.offsetHeight + 'px')).observe(header);
   reduced.addEventListener('change', interrupt);
   document.addEventListener('visibilitychange', interrupt);
   document.addEventListener('bba:benchmark-state', ({detail}) => {

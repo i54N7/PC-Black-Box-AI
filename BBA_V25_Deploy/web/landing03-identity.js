@@ -73,6 +73,14 @@ const BbaIdentity = (() => {
     lower.remove();
   }
 
+  function investigationLayout(analysis, lang) {
+    const layout=node('div','br-investigation-layout');
+    const chat=node('aside','l03-original br-saker-dock');
+    chat.setAttribute('aria-label',locale(lang,'SAKER conversation','?????? ??????'));
+    analysis.replaceWith(layout);
+    layout.append(chat,analysis);
+  }
+
   function investigation(content,lang) {
     const heading=content.querySelector('.dashheader');
     const panels=content.querySelector('.workgrid');
@@ -86,6 +94,7 @@ const BbaIdentity = (() => {
       'راجع الأدلة المسجّلة وتتبّع سياقها.');
     if (!panel) {
       panels.classList.add('br-investigation-basic');
+      investigationLayout(panels,lang);
       return;
     }
     const evidence=node('section','br-evidence');
@@ -106,6 +115,7 @@ const BbaIdentity = (() => {
     panel.replaceChildren(evidence,rail);
     panel.classList.add('br-investigation');
     panels.remove();
+    investigationLayout(panel,lang);
   }
 
   function settings(content,lang) {
