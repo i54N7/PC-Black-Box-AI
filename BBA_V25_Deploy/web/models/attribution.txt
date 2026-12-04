@@ -5,7 +5,9 @@ Source: https://sketchfab.com/3d-models/f-15-model-f945dc1fc12e4fd9a3c88a9676ff6
 License: Creative Commons Attribution 4.0 International
 https://creativecommons.org/licenses/by/4.0/
 Adaptations: isolated the airframe and canopy, excluded external stores and landing gear,
-centered and scaled the mesh, resized textures, and rendered new lighting, perspective and a still.
+centered and scaled the mesh, preserved the original color detail up to 4K, and rendered new
+studio lighting, reflections, camera framing and a still. The original normal and occlusion maps
+are retained at up to 2K.
 Depicts a generic F-15 Eagle. The scene presents aviation as an inspiration for BBA.
 
 Peregrine Falcon In Flight by restore50
@@ -13,8 +15,9 @@ Source: https://sketchfab.com/3d-models/peregrine-falcon-in-flight-9edec05e51174
 License: Creative Commons Attribution 4.0 International
 https://creativecommons.org/licenses/by/4.0/
 The author labels the model as generated with AI.
-Adaptations: centered and scaled the mesh, reduced triangle count, resized textures,
-and rendered a metallic finish, new lighting, perspective and a still.
+Adaptations: centered and scaled the original mesh without decimation, consolidated identical UV
+channels, resized textures to at most 2K, baked soft vertex occlusion, and rendered a metallic
+finish, studio lighting, reflections, camera framing and a still.
 Depicts a peregrine falcon, used as a visual symbol. The official SAKER mark is separate.
 
 Three.js r180

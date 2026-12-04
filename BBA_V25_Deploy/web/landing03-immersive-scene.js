@@ -5,8 +5,8 @@
   const stages = [...document.querySelectorAll('[data-dual-model]')];
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const poses = {
-    jet:{asset:'origin-jet', start:[5.25,2.4,5.1], end:[3.1,3.4,6.5]},
-    falcon:{asset:'intelligence-falcon', start:[2.75,1.28,6.6], end:[-2.1,.72,6.7]},
+    jet:{asset:'origin-jet', start:[6.6,3.3,5.15], mid:[5.55,3.5,5.65], end:[3.15,5.5,6.05]},
+    falcon:{asset:'intelligence-falcon', start:[4.6,1.7,6.2], mid:[1.8,1.0,7.2], end:[-2.9,1.55,7.2]},
   };
   const clamp = value => Math.max(0,Math.min(value,1));
   const mix = (a,b,t) => a+(b-a)*t;
@@ -15,12 +15,39 @@
   let selected = null, model = null, frame = 0, generation = 0;
   let init, renderer, scene, camera, loader, three;
   let progress=0, pointerX=0, pointerY=0, tiltX=0, tiltY=0;
-  let width=1, height=1, failed=false;
-  let resolutionScale=1, lastFrame=0, slowFrames=0;
+  let width=1, height=1, stageTop=0, density=0, failed=false;
+  let resolutionScale=1, lastFrame=0, slowFrames=0, settledFrame=0, stillQuality=false;
 
   function allowed() {
     return !failed && !reduced.matches && !document.hidden &&
       !document.body.classList.contains('workspace-open');
+  }
+
+  function studioEnvironment() {
+    const studio=new three.Scene();
+    studio.background=new three.Color('#252d39');
+    const softboxes=[
+      {color:'#e4f1ff', intensity:4, position:[-4,5,3], scale:[8,3.2]},
+      {color:'#9ac9e2', intensity:2.1, position:[3,1.7,-5], scale:[4.2,3.8]},
+      {color:'#fff1d4', intensity:1.7, position:[5,2,3], scale:[1.6,5]},
+      {color:'#97b9c8', intensity:.45, position:[0,-4,0], scale:[12,12]},
+    ];
+    for (const {color,intensity,position,scale} of softboxes) {
+      const panel=new three.Mesh(new three.PlaneGeometry(...scale), new three.MeshBasicMaterial({
+        color:new three.Color(color).multiplyScalar(intensity),
+      }));
+      panel.position.set(...position);
+      panel.lookAt(0,0,0);
+      studio.add(panel);
+    }
+    const generator=new three.PMREMGenerator(renderer);
+    const environment=generator.fromScene(studio,.06,.1,35,{size:128});
+    for (const panel of studio.children) {
+      panel.geometry.dispose();
+      panel.material.dispose();
+    }
+    generator.dispose();
+    return environment.texture;
   }
 
   async function initialize() {
@@ -34,16 +61,18 @@
     renderer.setClearColor(0x000000,0);
     renderer.outputColorSpace=three.SRGBColorSpace;
     renderer.toneMapping=three.ACESFilmicToneMapping;
-    renderer.toneMappingExposure=1.11;
+    renderer.toneMappingExposure=1.18;
     scene=new three.Scene();
+    scene.environment=studioEnvironment();
+    scene.environmentIntensity=1.15;
     camera=new three.PerspectiveCamera(35,1,.1,60);
     loader=new GLTFLoader();
 
-    scene.add(new three.HemisphereLight('#d4e5ed','#21303b',1.75));
+    scene.add(new three.HemisphereLight('#c1d1de','#57606a',.72));
     const lights=[
-      ['#e9f2ff',3.2,[-3,3,5]],
-      ['#b3dfef',2.4,[4,3,-4]],
-      ['#73c6b9',1.55,[-3,1,-3]],
+      ['#f4f8ff',2.8,[-3,4,5]],
+      ['#b3d7f2',3.25,[2,3,-4]],
+      ['#ffe9c9',1.1,[5,1,3]],
     ];
     for (const [color,power,position] of lights) {
       const area=new three.DirectionalLight(color,power);
@@ -56,25 +85,37 @@
     const pose=poses[name];
     const group=(await loader.loadAsync(`models/${pose.asset}.glb`)).scene;
     const edges=[];
+    const anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
     group.traverse(node => {
       if (!node.isMesh) return;
       const materials=Array.isArray(node.material)?node.material:[node.material];
       for (const material of materials) {
+        for (const map of [material.map,material.normalMap]) if (map) map.anisotropy=anisotropy;
         if (name==='falcon') {
-          material.color.set('#c9dadd');
-          material.metalness=.26;
+          material.color.set('#c9d5dc');
+          material.emissiveIntensity=0;
+          material.metalness=.55;
           material.metalnessMap=null;
-          material.roughness=.49;
+          material.roughness=.37;
           material.roughnessMap=null;
+          material.normalScale.setScalar(.68);
+        } else if (material.transparent) {
+          material.metalness=.62;
+          material.metalnessMap=null;
+          material.roughness=.24;
+          material.roughnessMap=null;
+          material.envMapIntensity=1.55;
         } else {
-          material.metalness=Math.min(material.metalness,.46);
-          material.roughness=Math.max(material.roughness,.4);
+          material.color.set('#d7e1e9');
+          material.metalness=.48;
+          material.roughness=.73;
+          material.aoMapIntensity=1.12;
         }
       }
       if (name==='jet') {
         const outline=new three.LineSegments(
           new three.EdgesGeometry(node.geometry,22),
-          new three.LineBasicMaterial({color:'#89e5d6',transparent:true,opacity:0,depthTest:false,depthWrite:false}),
+          new three.LineBasicMaterial({color:'#9ed8db',transparent:true,opacity:0,depthTest:true,depthWrite:false}),
         );
         outline.visible=false;
         outline.renderOrder=2;
@@ -89,21 +130,25 @@
     if (!selected || !renderer) return;
     const bounds=selected.getBoundingClientRect();
     if (bounds.width<=0 || bounds.height<=0) return;
+    stageTop=bounds.top+scrollY;
+    const mobile=bounds.width<620;
+    const pixelBudget=stillQuality?(mobile?285000:1120000):(mobile?155000:340000);
+    const ratio=Math.min(devicePixelRatio||1,1.65,Math.sqrt(pixelBudget/(bounds.width*bounds.height)));
+    const nextDensity=ratio*(stillQuality?1:resolutionScale);
+    const fov=mobile?37:selected.dataset.dualModel==='jet'?28:25;
+    if (width===bounds.width && height===bounds.height && density===nextDensity && camera.fov===fov) return;
     width=bounds.width;
     height=bounds.height;
-    const pixelBudget=width<620?255000:475000;
-    const ratio=Math.min(devicePixelRatio||1,width<620?1.25:1.55,Math.sqrt(pixelBudget/(width*height)));
-    renderer.setPixelRatio(ratio*resolutionScale);
-    renderer.setSize(width,height,false);
+    density=nextDensity;
+    renderer.setDrawingBufferSize(Math.round(width),Math.round(height),density);
     camera.aspect=width/height;
-    camera.fov=width<620?41:35;
+    camera.fov=fov;
     camera.updateProjectionMatrix();
   }
 
   function targetProgress(stage) {
-    const bounds=stage.getBoundingClientRect();
-    if (stage.dataset.dualModel==='jet') return clamp(scrollY/(bounds.height*.9+125));
-    return clamp((innerHeight*.84-bounds.top)/(innerHeight*.86));
+    if (stage.dataset.dualModel==='jet') return clamp(scrollY/(height*.53+125));
+    return clamp((innerHeight*.84-stageTop+scrollY)/(innerHeight*.86));
   }
 
   function schedule() {
@@ -117,8 +162,8 @@
     if (lastFrame) {
       const duration=time-lastFrame;
       slowFrames=duration>22?slowFrames+1:Math.max(0,slowFrames-1);
-      if (slowFrames>=4 && resolutionScale>.72) {
-        resolutionScale=Math.max(.72,resolutionScale*.86);
+      if (slowFrames>=3 && resolutionScale===1) {
+        resolutionScale=.56;
         slowFrames=0;
         size();
       }
@@ -127,14 +172,27 @@
     progress=mix(progress,target,.21);
     tiltX=mix(tiltX,pointerX,.18);
     tiltY=mix(tiltY,pointerY,.18);
-    const {start,end}=poses[name];
-    const distance=width<620?1.12:1;
+    const moving=Math.abs(progress-target)+Math.abs(tiltX-pointerX)+Math.abs(tiltY-pointerY)>.008;
+    if (moving && stillQuality) { stillQuality=false; size(); }
+    clearTimeout(settledFrame);
+    if (!moving && !stillQuality) {
+      settledFrame=setTimeout(()=>{
+        if (!selected || !model || !allowed()) return;
+        stillQuality=true;
+        size();
+        schedule();
+      },190);
+    }
+    const {start,mid,end}=poses[name];
+    const arc=(axis)=>mix(mix(start[axis],mid[axis],progress),mix(mid[axis],end[axis],progress),progress);
+    const distance=width<620?1.16:1;
     camera.position.set(
-      distance*mix(start[0],end[0],progress)+tiltX*.28,
-      distance*mix(start[1],end[1],progress)+tiltY*.16,
-      distance*mix(start[2],end[2],progress),
+      distance*arc(0)+tiltX*.28,
+      distance*arc(1)+tiltY*.16,
+      distance*arc(2),
     );
-    camera.lookAt(0,name==='jet'?-.04:.02,0);
+    camera.lookAt(0,name==='jet'?-.26:.04,0);
+    camera.rotateZ(name==='jet'?mix(-.12,.04,progress):mix(-.21,.07,progress));
     for (const line of model.outlines) {
       line.material.opacity=.55*clamp((progress-.22)*2.2);
       line.visible=line.material.opacity>.015;
@@ -142,7 +200,6 @@
     renderer.render(scene,camera);
     selected.classList.add('ig-scene-ready');
     canvas.dataset.pose=progress.toFixed(3);
-    const moving=Math.abs(progress-target)+Math.abs(tiltX-pointerX)+Math.abs(tiltY-pointerY)>.008;
     lastFrame=moving?time:0;
     if (moving) schedule();
   }
@@ -152,7 +209,9 @@
     if (model && scene) scene.remove(model.group);
     model=null;
     if (frame) cancelAnimationFrame(frame);
+    clearTimeout(settledFrame);
     frame=0;
+    stillQuality=false;
     lastFrame=slowFrames=0;
     delete canvas.dataset.pose;
   }
@@ -178,10 +237,13 @@
       if (turn!==generation || !allowed()) return;
       stage.append(canvas);
       scene.add(loaded.group);
+      for (const line of loaded.outlines) line.visible=true;
+      renderer.compile(scene,camera);
+      for (const line of loaded.outlines) line.visible=false;
       model=loaded;
+      size();
       progress=targetProgress(stage);
       pointerX=pointerY=tiltX=tiltY=0;
-      size();
       schedule();
     } catch {
       // A damaged local asset leaves its licensed still and the working experience available.
