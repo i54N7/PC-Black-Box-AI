@@ -855,6 +855,115 @@ async function strictCorrections(browser,backend,mobile) {
   } finally { await context.close(); }
 }
 
+async function floatingSakerStability(browser,backend,{viewport,ar,light,amethyst}) {
+  const context=await browser.newContext({viewport,reducedMotion:ar?'reduce':'no-preference'});
+  try {
+    const audit=await attach(context,backend);
+    const page=await context.newPage();
+    let response;
+    await page.route(BASE+'/api/chat',async route=>{
+      const {ready,answer}=response;
+      await ready;
+      await route.fulfill({json:{answer}});
+    });
+    await open(page);
+    if (ar) await button(page,'lang').click();
+    if (light || amethyst) {
+      await button(page,'openApp').click();
+      if (amethyst) {
+        await page.locator('#sidebar [data-view="Settings"]').click();
+        await page.locator('[data-bba-accent-switch]').click();
+      }
+      if (light) await button(page,'theme').click();
+      await button(page,'back').click();
+      await page.waitForFunction(()=>!document.documentElement.dataset.flightTransition);
+    }
+    assert.equal(await page.locator('body').evaluate(node=>node.classList.contains('light')),light);
+    assert.equal(await page.locator('html').getAttribute('data-bba-accent'),amethyst?'amethyst':null);
+    await button(page,'ai-launch').click();
+    const panel=button(page,'ai-panel');
+    const conversation=panel.locator('.sr-ai-content');
+    await page.waitForFunction(()=>!document.getElementById('ai-panel').getAnimations().length);
+    await page.evaluate(()=>document.fonts.ready);
+    const fixed=['#ai-panel','.ai-head','.ai-mode','#agent-toggle','.ai-suggestions','.ai-disclosure','#ai-form','#ai-input','#ai-send'];
+    const initial=await page.evaluate(selectors=>{
+      const measure=()=>selectors.map(selector=>{
+        const {x,y,width,height}=document.querySelector(selector).getBoundingClientRect();
+        return [x,y,width,height].map(value=>Math.round(value*100)/100);
+      });
+      const fixedRects=measure();
+      const [x,y,w,h]=fixedRects[0];
+      if (fixedRects.slice(1).some(([left,top,width,height])=>left<x||top<y||left+width>x+w+.1||top+height>y+h+.1)) {
+        throw Error('A floating SAKER control is clipped by the panel: '+JSON.stringify(fixedRects));
+      }
+      const state={before:fixedRects,moved:null,frames:0};
+      const monitor=()=>{
+        state.frames++;
+        if (!state.moved) {
+          const rects=measure();
+          const index=rects.findIndex((rect,i)=>rect.some((number,axis)=>number!==state.before[i][axis]));
+          if(index!==-1)state.moved={selector:selectors[index],before:state.before[index],after:rects[index]};
+        }
+        state.raf=requestAnimationFrame(monitor);
+      };
+      monitor();
+      window.reviewSakerLayout=state;
+      return fixedRects;
+    },fixed);
+    assert(initial[0][3]>0);
+    const scroller=await conversation.evaluate(node=>({room:node.clientHeight,scrollable:getComputedStyle(node).overflowY}));
+    assert(scroller.room>=44,`Only ${scroller.room}px left for the conversation`);
+    assert.equal(scroller.scrollable,'auto');
+    assert.equal(await button(page,'ai-messages').evaluate(node=>getComputedStyle(node).overflowY),'visible');
+
+    async function ask(question,answer,readEarlier) {
+      let release;
+      response={answer,ready:new Promise(resolve=>{release=resolve;})};
+      const input=button(page,'ai-input');
+      await input.fill(question);
+      await input.press('Enter');
+      const pending=panel.locator('.ai-message.ai-pending');
+      await pending.waitFor();
+      const sameBubble=await pending.elementHandle();
+      assert(await button(page,'ai-send').isDisabled());
+      await sameBubble.evaluate(node=>{
+        node.reviewChanges=[];
+        new MutationObserver(entries=>node.reviewChanges.push(...entries.map(()=>node.textContent)))
+          .observe(node,{childList:true,characterData:true,subtree:true});
+      });
+      await conversation.evaluate((node,earlier)=>{
+        node.scrollTop=earlier?0:Math.max(0,node.scrollHeight-node.clientHeight-20);
+      },readEarlier);
+      release();
+      await page.waitForFunction(()=>!document.getElementById('ai-send').disabled);
+      assert.equal(await sameBubble.evaluate(node=>node.textContent),answer);
+      assert(await sameBubble.evaluate(node=>node===document.getElementById('ai-messages').lastElementChild));
+      assert.deepEqual(await sameBubble.evaluate(node=>node.reviewChanges),[answer]);
+      const relative=await conversation.evaluate(node=>({top:node.scrollTop,bottom:node.scrollHeight-node.clientHeight-node.scrollTop}));
+      if(readEarlier){assert.equal(relative.top,0);assert(relative.bottom>56);}
+      else assert(relative.bottom<2);
+    }
+
+    const line=ar?'هذا رد للاختبار مع فقرة عربية ومصطلح SAKER وأرقام 123.':'This is a test reply with a new line and a mixed العربية example 123.';
+    await ask(ar?'اعرض رد طويل':'Show a long reply',`${Array(18).fill(line).join('\n')}\n${'UnbrokenReading'.repeat(22)}`,false);
+    await ask(ar?'اعرض رد قصير':'Show a short reply',ar?'تم، خلني أوضح لك.':'Done. Here is the short reply.',true);
+    const metrics=await panel.evaluate(node=>{
+      const chat=node.querySelector('.sr-ai-content');
+      const layout=window.reviewSakerLayout;
+      cancelAnimationFrame(layout.raf);
+      return {moved:layout.moved,frames:layout.frames,outerOverflow:node.scrollHeight-node.clientHeight,
+        horizontal:Math.max(node.scrollWidth-node.clientWidth,chat.scrollWidth-chat.clientWidth),
+        wideBubble:[...node.querySelectorAll('.ai-message')].some(bubble=>bubble.scrollWidth-bubble.clientWidth>1)};
+    });
+    assert.equal(metrics.moved,null,`A control moved in ${JSON.stringify({viewport,ar,light,amethyst,shift:metrics.moved})}`);
+    assert(metrics.frames>12);
+    assert(metrics.outerOverflow<=1 && metrics.horizontal<=1 && !metrics.wideBubble,JSON.stringify(metrics));
+    assert.deepEqual(audit.errors,[]);
+    assert.deepEqual(audit.unexpected,[]);
+    console.log(`PASS floating SAKER ${ar?'Arabic':'English'} ${light?'light':'dark'}${amethyst?'+amethyst':''} ${viewport.width}x${viewport.height}: stable chrome, one scroll region, same bubble and opt-in scroll anchoring`);
+  } finally {await context.close();}
+}
+
 (async()=>{
   const backend=fixture();
   const browser=await chromium.launch({headless:true,executablePath:process.env.BBA_CHROMIUM});
@@ -876,6 +985,11 @@ async function strictCorrections(browser,backend,mobile) {
     await originalPublicCase(browser,backend);
     await strictCorrections(browser,backend,false);
     await strictCorrections(browser,backend,true);
+    for (const [i,[light,amethyst]] of [[false,false],[true,false],[false,true],[true,true]].entries()) {
+      await floatingSakerStability(browser,backend,{viewport:i%2?{width:320,height:568}:{width:1920,height:1080},ar:false,light,amethyst});
+      await floatingSakerStability(browser,backend,{viewport:i%2?{width:390,height:844}:{width:320,height:568},ar:true,light,amethyst});
+    }
+    await floatingSakerStability(browser,backend,{viewport:{width:844,height:390},ar:true,light:true,amethyst:false});
     console.log(`PASS integration verification, Chromium ${browser.version()}`);
   } finally { await browser.close(); backend.close(); }
 })().catch((error)=>{console.error(error);process.exitCode=1;});

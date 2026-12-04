@@ -2,6 +2,26 @@
 let originalSignedIn = false;
 let demoStarted = false;
 const demoSections = [...document.querySelectorAll('[data-original-demo]')];
+const assistantPanel = $('ai-panel');
+const conversation = assistantPanel.querySelector('.sr-ai-content');
+
+function layoutFloatingAssistant() {
+  const heading = conversation.querySelector('.ai-head');
+  const tasks = $('agent-toggle').parentElement;
+  const notes = heading.querySelectorAll('.saker-tag,.saker-heritage');
+  const taskDetails = document.createElement('div');
+  taskDetails.className = 'agent-controls sr-ai-task-details';
+  taskDetails.append($('agent-hint'), $('agent-examples'));
+  conversation.prepend(...notes, taskDetails);
+  assistantPanel.prepend(heading, tasks);
+  $('ai-form').before(conversation.querySelector('.ai-suggestions'), conversation.querySelector('.ai-disclosure'));
+  conversation.tabIndex = 0;
+  conversation.setAttribute('role', 'region');
+  $('agent-toggle').addEventListener('click', () => {
+    if (!agentMode || aiBusy) return;
+    conversation.scrollTop += taskDetails.getBoundingClientRect().top - conversation.getBoundingClientRect().top;
+  });
+}
 
 function publicDemo() {
   const body = document.body;
@@ -21,6 +41,7 @@ function syncOriginal() {
 function localizeOriginal() {
   renderLanguage();
   aiMode();
+  conversation.setAttribute('aria-label', say('المحادثة', 'Conversation'));
   const note = document.querySelector('#logs [data-key="logNote"]');
   note.textContent = say('قراءات المحاكاة وحوادثها تُحفظ في هذا المتصفح. الحفظ السحابي إجراء مستقل من ذاكرة BBA.',
     'Simulated readings and incidents stay in this browser. Cloud saving is a separate action in BBA System Memory.');
@@ -49,6 +70,7 @@ $('log-record').addEventListener('click', () => {
   demoVisibility.disconnect();
 });
 
+layoutFloatingAssistant();
 localizeOriginal();
 syncOriginal();
 window.BbaPublicOriginal = Object.freeze({selectedIncident});
