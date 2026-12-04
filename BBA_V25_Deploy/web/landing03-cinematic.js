@@ -46,18 +46,32 @@
   sequence.append(stage,anchor);
   stage.append(plate,grid,intro,product,chapter);
   hero.classList.add('cinema-hero');
+  hero.querySelectorAll('a[href="#product"]').forEach(link=>{link.dataset.cinemaEntry='';});
 
   let timeline = [];
   let frame = 0;
   let visual = {};
   let snapshot = null;
-  let entranceAt = 0;
+  let entry = null;
+  let painted = -1;
+  let sequenceStart = 0;
+  let sequenceTravel = 1;
   let evidenceTime = '';
   let replayIndex = null;
   const readingByView = new Map();
 
   const enabled = () => !reduced.matches && !document.hidden && paused.size === 0 && visual.view !== 'Benchmark';
   const clamp = (n) => Math.min(1,Math.max(0,n));
+  const flight = BbaFlightMotion.create({
+    product, allowMotion: enabled, repaint: paint,
+    focus(open,origin) {
+      const destination = open ? sidebar.querySelector('.selected')
+        : origin?.isConnected && origin.checkVisibility?.({visibilityProperty:true}) ? origin : dock.querySelector('#openApp');
+      destination?.focus({preventScroll:true});
+      if (open && evidenceTime) content.querySelector('#cinema-reading-index')?.focus({preventScroll:true});
+    },
+  });
+  BbaProductStory.mount(document.querySelector('.below'));
 
   function language() {
     const enterprise = body.dataset.overview === 'enterprise';
@@ -78,32 +92,44 @@
     });
   }
 
-  const cues = [
+  const cues = () => {
+    const separation = Math.max(12, stage.clientHeight * .022);
+    const berth = chapter.offsetTop + chapter.offsetHeight + separation;
+    const travel = Math.max(0,product.offsetTop-berth);
+    return [
     [plate, [{transform:'scale(1.04) translateY(0)'},{transform:'scale(1.17) translateY(-6%)',offset:.62},
       {transform:'scale(1.12) translateY(-10%)',opacity:.29}]],
     [grid, [{transform:'translateY(10%)',opacity:.16},{transform:'translateY(-8%)',opacity:.65}]],
     [intro, [{transform:'translateY(0)',opacity:1},{transform:'translateY(-13vh)',opacity:.15,offset:.52},
       {transform:'translateY(-20vh)',opacity:0}]],
-    [product, [{transform:'perspective(1200px) translateY(4vh) scale(.82) rotateX(12deg)'},
-      {transform:'perspective(1200px) translateY(-17vh) scale(.97) rotateX(5deg)',offset:.48},
-      {transform:'perspective(1200px) translateY(-47vh) scale(1) rotateX(0deg)'}]],
+    [product, [{transform:'perspective(1200px) scale(.87) rotateX(9deg)'},
+      {transform:`perspective(1200px) translateY(${-travel*.42}px) scale(.97) rotateX(4deg)`,offset:.48},
+      {transform:`perspective(1200px) translateY(${-travel}px) scale(1) rotateX(0deg)`}]],
     [chapter, [{transform:'translateY(44px)',opacity:0},{transform:'translateY(30px)',opacity:0,offset:.51},
       {transform:'translateY(0)',opacity:1}]],
     [progress, [{transform:'scaleX(.08)'},{transform:'scaleX(1)'}]],
-  ];
+    ];
+  };
 
   function paint() {
     frame = 0;
     if (!timeline.length) return;
-    const bounds = sequence.getBoundingClientRect();
-    const span = Math.max(1,bounds.height-stage.clientHeight);
-    const point = clamp(-bounds.top/span);
+    const point = clamp((window.scrollY-sequenceStart)/sequenceTravel);
+    if (painted===point) return;
+    painted=point;
     for (const animation of timeline) animation.currentTime = point * 1000;
     stage.classList.toggle('cinema-revealed',point > .56);
   }
 
   function schedule() {
     if (timeline.length && !frame) frame = requestAnimationFrame(paint);
+  }
+
+  function geometry() {
+    const box = sequence.getBoundingClientRect();
+    sequenceStart = box.top + window.scrollY;
+    sequenceTravel = Math.max(1,box.height-stage.clientHeight);
+    return cues();
   }
 
   function sync() {
@@ -116,17 +142,25 @@
     if (!active || body.classList.contains('workspace-open')) {
       for (const animation of timeline) animation.cancel();
       timeline = [];
+      painted = -1;
       stage.classList.remove('cinema-revealed');
       if (frame) cancelAnimationFrame(frame);
       frame = 0;
     } else if (!timeline.length) {
-      timeline = cues.map(([element,keyframes]) => {
+      timeline = geometry().map(([element,keyframes]) => {
         const animation = element.animate(keyframes,{duration:1000,fill:'both'});
         animation.pause();
         return animation;
       });
       paint();
     }
+  }
+
+  function measure() {
+    if (!timeline.length) return;
+    geometry().forEach(([,keyframes], index)=>timeline[index].effect.setKeyframes(keyframes));
+    painted = -1;
+    schedule();
   }
 
   function animate(element, keyframes, duration=330, delay=0) {
@@ -182,6 +216,38 @@
     });
   }
 
+  function compose(detail) {
+    if (detail.view !== 'Overview') return;
+    if (detail.mode === 'personal') {
+      const layout = content.querySelector('.personal-layout');
+      const first = layout.firstElementChild;
+      const work = first.querySelector('.workgrid');
+      const metrics = first.querySelector('.metrics');
+      const [chart, processes] = work.children;
+      const timeline = first.querySelector('.bottomgrid > .panel');
+      metrics.classList.add('flight-personal-metrics');
+      chart.classList.add('flight-personal-chart');
+      processes.classList.add('flight-personal-processes');
+      timeline.classList.add('flight-personal-timeline');
+      layout.classList.add('flight-personal');
+      layout.prepend(metrics,chart,timeline,processes);
+      first.remove();
+    }
+    if (detail.mode === 'enterprise') {
+      const work = content.querySelector('.workgrid');
+      const low = content.querySelector('.bottomgrid');
+      const [inventory, health] = work.children;
+      const [events, analysis] = low.children;
+      inventory.classList.add('flight-enterprise-inventory');
+      health.classList.add('flight-enterprise-health');
+      events.classList.add('flight-enterprise-events');
+      analysis.classList.add('flight-enterprise-analysis');
+      work.classList.add('flight-enterprise');
+      work.append(events,analysis);
+      low.remove();
+    }
+  }
+
   document.addEventListener('bba:cockpit-render',({detail})=>{
     const previous = visual;
     visual = detail;
@@ -195,25 +261,14 @@
       else button.removeAttribute('aria-current');
     });
     if (selected) selected.prepend(indicator);
+    compose(detail);
     const chart = content.querySelector('.chart');
     drawTelemetry(chart,detail,previous,snapshot?.control);
     if (!snapshot) return;
     const before = snapshot;
     snapshot = null;
     requestAnimationFrame(()=>{
-      if (visual!==detail) return;
-      if (detail.workspace !== previous.workspace) {
-        const next = product.getBoundingClientRect();
-        if (detail.workspace) {
-          morph(product,before.product,next,560);
-          selected?.focus({preventScroll:true});
-        } else {
-          dock.querySelector('#openApp')?.focus({preventScroll:true});
-          if (entranceAt) window.scrollTo(0,entranceAt);
-          schedule();
-        }
-        return;
-      }
+      if (visual!==detail || flight.moving) return;
       if (before.control.dataset.view || before.control.dataset.mode) {
         morph(indicator,before.indicator,indicator.getBoundingClientRect(),320);
         morph(content.querySelector('.dashheader h2'),before.heading,content.querySelector('.dashheader h2')?.getBoundingClientRect(),340);
@@ -230,37 +285,58 @@
 
   document.addEventListener('click',(event)=>{
     const action = event.target.closest('button');
-    if (!action?.matches('#openApp,#openApp2,#back,[data-view],[data-period],[data-mode],[data-point]')) return;
-    if (action.id === 'openApp' || action.id === 'openApp2') entranceAt = window.scrollY;
+    if (action?.matches('#openApp,#openApp2') && !entry) entry={origin:action};
+    if (!action?.matches('[data-view],[data-period],[data-mode],[data-point]')) return;
     snapshot = {
-      product:product.getBoundingClientRect(),indicator:indicator.isConnected?indicator.getBoundingClientRect():null,
+      indicator:indicator.isConnected?indicator.getBoundingClientRect():null,
       heading:content.querySelector('.dashheader h2')?.getBoundingClientRect(),sidebar:sidebar.contains(action),control:action,
     };
     for (const animation of transitions) animation.cancel();
   },true);
 
-  start.addEventListener('click',()=>document.getElementById('openApp').click());
-  document.addEventListener('click',(event)=>{
-    const trigger = event.target.closest('button[data-cinema-workspace],button[data-evidence-time],#sakerExplore');
-    if (!trigger) return;
-    event.stopImmediatePropagation();
-    const evidence=trigger.dataset.evidenceTime;
+  function enter(origin,after) {
+    entry = {origin,after};
+    document.getElementById('openApp').click();
+  }
+
+  function openView(view,evidence) {
     if (evidence) evidenceTime=evidence;
-    const view = evidence?'Incident replay':trigger.dataset.cinemaWorkspace || 'SAKER AI';
-    if (!body.classList.contains('workspace-open')) document.getElementById('openApp').click();
     [...sidebar.querySelectorAll('[data-view]')].find(button=>button.dataset.view===view)?.click();
     if (evidence) content.querySelector('#cinema-reading-index')?.focus({preventScroll:true});
+  }
+
+  document.addEventListener('bba:workspace-request',event=>{
+    event.preventDefault();
+    const origin = entry?.origin;
+    const after = entry?.after;
+    entry = null;
+    flight.request({...event.detail,origin,after});
+  });
+  start.addEventListener('click',()=>enter(start));
+  document.addEventListener('click',(event)=>{
+    const trigger = event.target.closest('[data-cinema-entry],button[data-cinema-workspace],button[data-evidence-time],#sakerExplore');
+    if (!trigger) return;
+    if (trigger.matches('a')&&(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (trigger.hasAttribute('data-cinema-entry')) { enter(trigger); return; }
+    const evidence=trigger.dataset.evidenceTime;
+    const view = evidence?'Incident replay':trigger.dataset.cinemaWorkspace || 'SAKER AI';
+    if (body.classList.contains('workspace-open')) openView(view,evidence);
+    else enter(trigger,()=>openView(view,evidence));
   },true);
-  new MutationObserver(language).observe(root,{attributes:true,attributeFilter:['lang']});
-  reduced.addEventListener('change',sync);
-  document.addEventListener('visibilitychange',sync);
+  new MutationObserver(()=>{language();measure();}).observe(root,{attributes:true,attributeFilter:['lang']});
+  const interruption=()=>{flight.interrupt();sync();};
+  reduced.addEventListener('change',interruption);
+  document.addEventListener('visibilitychange',interruption);
   document.addEventListener('bba:benchmark-state',({detail})=>{
     if (detail === true) paused.add('benchmark');
     else paused.delete('benchmark');
-    sync();
+    interruption();
   });
   window.addEventListener('scroll',schedule,{passive:true});
-  window.addEventListener('resize',schedule,{passive:true});
+  window.addEventListener('resize',()=>{flight.interrupt();measure();},{passive:true});
+  new ResizeObserver(measure).observe(chapter);
   language();
   sync();
 })();

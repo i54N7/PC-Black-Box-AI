@@ -86,11 +86,12 @@ def integrate_design(original):
     body = replace_once(original, css.group(0),
                         '<link rel="stylesheet" href="design.css"><link rel="stylesheet" href="/account.css">'
                         '<link rel="stylesheet" href="integration.css"><link rel="stylesheet" href="cinematic.css">'
-                        '<link rel="stylesheet" href="typography.css">')
+                        '<link rel="stylesheet" href="typography.css"><link rel="stylesheet" href="flightdeck.css">')
     body = replace_once(body, script.group(0), account_markup() +
                         '<script src="mvp.js" defer></script><script src="workspaces.js" defer></script>'
                         '<script src="design.js" defer></script><script src="overview.js" defer></script>'
                         '<script src="integration.js" defer></script><script src="chart.js" defer></script>'
+                        '<script src="flight-motion.js" defer></script><script src="product-story.js" defer></script>'
                         '<script src="cinematic.js" defer></script>'
                         '<script src="legacy-account.js" defer></script>')
     body = replace_once(body, '<body>', '<body id="l03-root">')
@@ -135,7 +136,13 @@ def integrate_design(original):
     js = replace_once(js, "$('#content').innerHTML=head+inner;bindChart()", "$('#content').innerHTML=head+inner;"
                       "BbaLandingMvp.render({lang,mode,view,workspace,rows:data(),demo:isDemo(),imported:!!imported,signedIn:l03SignedIn});"
                       "BbaLandingWorkspaces.render({lang,mode,view,workspace,demo:isDemo(),signedIn:l03SignedIn});"
-                      "document.dispatchEvent(new CustomEvent('bba:cockpit-render',{detail:{lang,mode,view,period,point,workspace,rows:data()}}))")
+                      "document.dispatchEvent(new CustomEvent('bba:cockpit-render',{detail:{lang,mode,view,period,point,workspace,rows:data(),"
+                      "sample:isDemo()?demo:[],endpoints:isDemo()?ep:[]}}))")
+    js = replace_once(js, "function openWorkspace(){workspace=true;document.body.classList.add('workspace-open');$('#back').hidden=false;render();window.scrollTo(0,0)}"
+                      "function closeWorkspace(){workspace=false;document.body.classList.remove('workspace-open');$('#back').hidden=true;render();window.scrollTo(0,0)}",
+                      "function presentWorkspace(open){const apply=()=>{workspace=open;document.body.classList.toggle('workspace-open',open);"
+                      "$('#back').hidden=!open;render()};if(document.dispatchEvent(new CustomEvent('bba:workspace-request',{cancelable:true,detail:{open,apply}})))apply()}"
+                      "function openWorkspace(){presentWorkspace(true)}function closeWorkspace(){presentWorkspace(false)}")
     js = replace_once(js, 'else if(b.dataset.view){view=b.dataset.view;render()}',
                       'else if(b.dataset.view){view=b.dataset.view;render();if(b.dataset.journey)'
                       '$(\'.l03-mvp-nav [aria-current="step"]\')?.focus()}')
@@ -173,7 +180,10 @@ def preview_assets(archive):
     assets['cinematic.js'] = (ASSET_ROOT / 'landing03-cinematic.js').read_bytes()
     assets['cinematic.css'] = (ASSET_ROOT / 'landing03-cinematic.css').read_bytes()
     assets['chart.js'] = (ASSET_ROOT / 'landing03-cinematic-chart.js').read_bytes()
+    assets['flight-motion.js'] = (ASSET_ROOT / 'landing03-flight-motion.js').read_bytes()
+    assets['product-story.js'] = (ASSET_ROOT / 'landing03-product-story.js').read_bytes()
     assets['typography.css'] = (ASSET_ROOT / 'landing03-typography.css').read_bytes()
+    assets['flightdeck.css'] = (ASSET_ROOT / 'landing03-flightdeck.css').read_bytes()
     assets.update({f'fonts/{name}': (ASSET_ROOT / 'fonts' / name).read_bytes() for name in FONTS})
     assets['workspaces.js'] = (ASSET_ROOT / 'landing03-workspaces.js').read_bytes()
     assets['overview.js'] = (ASSET_ROOT / 'landing03-overview.js').read_bytes()
@@ -232,7 +242,8 @@ class PreviewRequestHandler(WSGIRequestHandler):
 
 def check_preview(app):
     for path in (PREFIX, PREFIX + 'personal', PREFIX + 'enterprise', PREFIX + 'download/',
-                 PREFIX + 'fonts/inter.woff2', PREFIX + 'chart.js'):
+                 PREFIX + 'fonts/inter.woff2', PREFIX + 'chart.js', PREFIX + 'flight-motion.js',
+                 PREFIX + 'product-story.js', PREFIX + 'flightdeck.css'):
         environ = {'PATH_INFO': path}
         setup_testing_defaults(environ)
         response = []

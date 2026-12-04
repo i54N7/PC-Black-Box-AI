@@ -306,7 +306,8 @@ async function motionCase(browser, backend, viewport, label) {
     await page.screenshot({path:path.join(OUTPUT,`cinema-reveal-${label}.png`)});
     await page.locator('.cinema-enter').click();
     assert(await originalProduct.evaluate(node=>node===document.getElementById('product')));
-    await page.waitForFunction(()=>document.getElementById('product').getAnimations().some(animation=>animation.playState==='running'));
+    await page.waitForFunction(()=>document.documentElement.dataset.flightTransition==='enter');
+    await page.waitForFunction(()=>document.body.classList.contains('workspace-open')&&!document.documentElement.dataset.flightTransition);
     const performance = page.locator('#sidebar [data-view="Performance"]');
     await performance.click();
     await page.waitForFunction(()=>document.querySelector('.cinema-indicator').getAnimations().length>0);
@@ -340,6 +341,69 @@ async function motionCase(browser, backend, viewport, label) {
   } finally { await context.close(); }
 }
 
+async function productRoundTrip(browser,backend,viewport,ar) {
+  const context=await browser.newContext({viewport,reducedMotion:'no-preference'});
+  try {
+    const audit=await attach(context,backend);
+    const page=await context.newPage();
+    await open(page);
+    if(ar) await button(page,'lang').click();
+    const origin=page.locator(ar?'.intro [data-cinema-entry]':'.navlinks [data-cinema-entry]');
+    const settle=(open)=>page.waitForFunction(expected=>document.body.classList.contains('workspace-open')===expected
+        &&!document.documentElement.dataset.flightTransition,open);
+    const product=await page.locator('#product').elementHandle();
+    await origin.press('Enter');
+    await settle(true);
+    const view=page.locator('#sidebar [data-view="Performance"]');
+    await view.click();
+    const reading=page.locator('#cinema-reading-index');
+    await reading.press('Home');
+    const before=await reading.getAttribute('aria-valuetext');
+    await button(page,'back').click();
+    await settle(false);
+    assert(await origin.evaluate(node=>node===document.activeElement));
+    assert(await product.evaluate(node=>node===document.getElementById('product')));
+    await page.evaluate(()=>window.scrollTo(0, Math.round((document.querySelector('.cinema-sequence').offsetHeight-innerHeight)*.82)));
+    await page.waitForFunction(()=>document.querySelector('.cinema-stage').classList.contains('cinema-revealed'));
+    const position=await page.evaluate(()=>scrollY);
+    await page.locator('.cinema-enter').click();
+    await settle(true);
+    assert.equal(await reading.getAttribute('aria-valuetext'),before);
+    await button(page,'back').click();
+    await settle(false);
+    assert(Math.abs((await page.evaluate(()=>scrollY))-position)<3);
+
+    await button(page,'openApp').evaluate(node=>{node.click();node.click();});
+    await page.waitForFunction(()=>document.body.classList.contains('workspace-open'));
+    await button(page,'back').evaluate(node=>node.click());
+    await page.setViewportSize({width:viewport.width-20,height:viewport.height});
+    await settle(false);
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth));
+    assert.deepEqual(audit.errors,[]);
+    assert.deepEqual(audit.unexpected,[]);
+    console.log(`PASS Product ${ar?'RTL mobile':'LTR desktop'}: keyboard, preserved sample and scroll, repeat requests, reversal and resize`);
+  } finally {await context.close();}
+}
+
+async function motionFallbackCase(browser,backend) {
+  const context=await browser.newContext({viewport:{width:1280,height:800},reducedMotion:'no-preference'});
+  try {
+    await context.addInitScript(()=>{Object.defineProperty(document,'startViewTransition',{value:undefined});});
+    const audit=await attach(context,backend);
+    const page=await context.newPage();
+    await open(page);
+    const shared=await page.locator('#product').elementHandle();
+    await page.locator('.navlinks [data-cinema-entry]').click();
+    await page.waitForFunction(()=>document.body.classList.contains('workspace-open')
+      &&document.getElementById('product').getAnimations().some(motion=>motion.playState==='running'));
+    await button(page,'back').evaluate(node=>node.click());
+    await page.waitForFunction(()=>!document.body.classList.contains('workspace-open')&&!document.documentElement.dataset.flightTransition);
+    assert(await shared.evaluate(node=>node===document.getElementById('product')));
+    assert.deepEqual(audit.errors,[]);
+    console.log('PASS Product fallback: measured FLIP and mid-transition return');
+  } finally {await context.close();}
+}
+
 async function overviewsCase(browser, backend, viewport, label) {
   const context = await browser.newContext({viewport,reducedMotion:'reduce'});
   try {
@@ -350,6 +414,17 @@ async function overviewsCase(browser, backend, viewport, label) {
     assert.equal(new URL(page.url()).pathname,'/landing-03/personal');
     assert.equal(await page.title(),'BBA Personal');
     await page.locator('#l03-overview-details').waitFor({state:'attached'});
+    await page.locator('#l03-overview-details').scrollIntoViewIfNeeded();
+    await page.screenshot({path:path.join(OUTPUT,`story-personal-${label}.png`)});
+    const story=page.locator('#l03-overview-details');
+    const first=story.getByRole('tab').first();
+    await first.press('ArrowDown');
+    assert.equal(await story.getByRole('tab').nth(1).getAttribute('aria-selected'),'true');
+    const sample=story.locator('.flight-readout');
+    const end=await sample.textContent();
+    await story.getByRole('slider').press('Home');
+    assert.notEqual(await sample.textContent(),end);
+    await story.getByRole('tab').nth(1).press('Home');
     await page.screenshot({path:path.join(OUTPUT,`overview-personal-${label}-en.png`)});
     await page.locator('#l03-overview-details [data-cinema-workspace="Performance"]').click();
     await waitText(button(page,'l03-mvp'),'Fixed demo sample');
@@ -361,6 +436,10 @@ async function overviewsCase(browser, backend, viewport, label) {
     await page.waitForFunction(()=>document.documentElement.dir==='rtl');
     assert.equal(await page.title(),'BBA Enterprise');
     await page.locator('#l03-overview-details').waitFor({state:'attached'});
+    const endpoint=page.locator('.flight-endpoint');
+    await endpoint.nth(1).click();
+    await page.screenshot({path:path.join(OUTPUT,`story-enterprise-${label}.png`)});
+    assert.equal(await endpoint.nth(1).getAttribute('aria-pressed'),'true');
     assert(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth));
     await page.screenshot({path:path.join(OUTPUT,`overview-enterprise-${label}-ar.png`)});
     await button(page,'openApp').click();
@@ -547,6 +626,9 @@ async function backendCases(backend) {
     await readabilityCase(browser,backend,true);
     await motionCase(browser,backend,{width:1920,height:1080},'desktop');
     await motionCase(browser,backend,{width:390,height:844},'mobile viewport');
+    await productRoundTrip(browser,backend,{width:1920,height:1080},false);
+    await productRoundTrip(browser,backend,{width:390,height:844},true);
+    await motionFallbackCase(browser,backend);
     if (process.env.BBA_RECORD_L03 === '1') await record(browser,backend);
     console.log(`PASS integration verification, Chromium ${browser.version()}`);
   } finally { await browser.close(); backend.close(); }

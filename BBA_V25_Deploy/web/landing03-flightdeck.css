@@ -1,0 +1,121 @@
+/* Shared scene: native snapshots use the measured bounds of the real nodes. */
+:root { --flight-ease: cubic-bezier(.2,.75,.22,1); }
+:root[data-flight-transition] #product { view-transition-name:bba-console; }
+:root[data-flight-transition] body:not(.workspace-open) .cinema-hero .nav,
+:root[data-flight-transition] body.workspace-open .cinema-hero .showhead { view-transition-name:bba-navigation; }
+:root[data-flight-transition] .cinema-hero .intro { view-transition-name:bba-introduction; }
+::view-transition { pointer-events:none; }
+::view-transition-group(bba-console) { animation-duration:610ms; animation-timing-function:var(--flight-ease); z-index:2; }
+::view-transition-group(bba-navigation) { animation-duration:490ms; animation-timing-function:var(--flight-ease); z-index:4; }
+::view-transition-group(bba-introduction) { z-index:1; }
+::view-transition-old(root),::view-transition-new(root),
+::view-transition-old(bba-console),::view-transition-new(bba-console),
+::view-transition-old(bba-navigation),::view-transition-new(bba-navigation) { mix-blend-mode:normal; }
+::view-transition-old(root) { animation:none; }
+::view-transition-new(root) { animation:flight-deck-arrive 570ms both var(--flight-ease); }
+::view-transition-old(bba-console),::view-transition-old(bba-navigation) { animation:flight-outgoing 220ms 40ms both ease; }
+::view-transition-new(bba-console),::view-transition-new(bba-navigation) { animation:flight-incoming 290ms both ease; }
+::view-transition-old(bba-introduction) { animation:flight-copy-out 330ms both var(--flight-ease); }
+::view-transition-new(bba-introduction) { animation:flight-copy-in 360ms 90ms both var(--flight-ease); }
+@keyframes flight-deck-arrive { from { clip-path:inset(65% 0 0); } to { clip-path:inset(0); } }
+@keyframes flight-outgoing { to { opacity:0; } }
+@keyframes flight-incoming { from { opacity:0; } to { opacity:1; } }
+@keyframes flight-copy-out { to { opacity:0; clip-path:inset(0 0 82%); } }
+@keyframes flight-copy-in { from { opacity:0; clip-path:inset(0 0 82%); } to { opacity:1; clip-path:inset(0); } }
+
+/* Public composition: the preview begins inside the first scene. */
+#l03-root .cinema-hero .nav { max-width:none; border-radius:10px; }
+#l03-root .cinema-hero .intro { padding-block-start:clamp(118px,14.2svh,158px); }
+.cinema-motion-enabled:not(.workspace-open) .cinema-stage .showcase { inset-block-start:63%; }
+.cinema-plate { background-position:60% 43%; }
+#l03-root .cinema-grid { mask-image:linear-gradient(transparent 28%,#000 63%,transparent 93%); }
+#l03-root .cinema-hero .intro p { max-width:46ch; }
+#l03-root .cinema-hero .intro .ctas { gap:.65rem; }
+#l03-root .cinema-hero .intro .primary { min-inline-size:12rem; }
+#l03-root .cinema-hero .intro .primary::after { content:'↗'; margin-inline-start:.6rem; }
+#l03-root[data-overview="enterprise"] .cinema-plate { background-color:#18364b; background-blend-mode:normal,normal,luminosity; }
+#l03-root .below { padding-block-start:0; }
+.flight-story { --story-accent:#9ce8e2; --story-edge:#456577; padding-block:clamp(2.5rem,7vw,5.6rem); scroll-margin-top:6rem; }
+[data-overview="enterprise"] .flight-story { --story-accent:#badbfd; --story-edge:#47657f; }
+#l03-root .below .flight-story-heading { font-size:clamp(1.5rem,2.5vw,2rem); margin:0 0 1.1rem; }
+.flight-story-deck { display:grid; grid-template-columns:minmax(11rem,.65fr) minmax(0,2.6fr); border-block:1px solid var(--story-edge); }
+.flight-story-tabs { display:grid; align-content:start; grid-auto-rows:auto; padding-block:.6rem; border-inline-end:1px solid var(--story-edge); }
+#l03-root .flight-story-tab { display:flex; align-items:center; min-height:3rem; padding:.55rem .85rem; text-align:start; border:1px solid transparent; border-radius:0; color:#afc5d7; background:transparent; }
+#l03-root .flight-story-tab[aria-selected="true"] { color:var(--story-accent); background:#162737; border-inline-start:2px solid currentColor; }
+.flight-story-panel { display:grid; gap:1rem; align-content:start; min-width:0; margin:0; padding:clamp(1rem,3vw,2rem); background:linear-gradient(145deg,#142338,#0c1623 58%); }
+.flight-story-intro h3 { margin:0; color:#eaf2f9; font-size:1.5rem; line-height:1.25; }
+.flight-story-intro p { max-width:52ch; margin:.5rem 0 0; color:#b4c8d8; }
+#l03-root .flight-story-source { color:var(--story-accent); font-size:.875rem; margin:0 0 .75rem; }
+.flight-samples { background:#0a1321; padding:clamp(.5rem,2vw,1rem); border-block:1px solid var(--story-edge); }
+.flight-samples svg { display:block; inline-size:100%; block-size:clamp(7.5rem,19vw,13rem); background:repeating-linear-gradient(0deg,transparent 0 24%,#9bc2db25 24% 25%); }
+.flight-sample-control { display:flex; align-items:center; flex-wrap:wrap; gap:.7rem; margin-block:.55rem .2rem; color:#c8d9e7; }
+.flight-sample-control input { flex:1; min-inline-size:5rem; accent-color:var(--story-accent); }
+.flight-readout,.flight-node-readout { display:block; color:var(--story-accent); font-size:.875rem; font-variant-numeric:tabular-nums; }
+.flight-readout { text-align:start; }
+:root[dir="rtl"] .flight-readout { text-align:right; }
+.flight-story-action { width:max-content; max-width:100%; }
+.flight-endpoint-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(13rem,100%),1fr)); border-block:1px solid var(--story-edge); }
+#l03-root .flight-endpoint { min-width:0; display:grid; gap:.35rem; border:0; border-inline-end:1px solid var(--story-edge); border-block-end:1px solid var(--story-edge); border-radius:0; background:#0c1727; padding:.8rem; text-align:start; }
+#l03-root .flight-endpoint[aria-pressed="true"] { background:#1a3049; color:var(--story-accent); box-shadow:inset 0 -2px var(--story-accent); }
+.flight-endpoint span { color:#bdd0e0; font-size:.875rem; }
+.flight-node-readout { padding-block:.7rem; }
+.flight-story-evidence { display:flex; align-items:center; gap:1rem; padding:.65rem 0; }
+.flight-story-evidence img { inline-size:4rem; block-size:4rem; border-radius:.55rem; }
+.cinema-motion-enabled .flight-story-panel > * { animation:flight-inspection 240ms both var(--flight-ease); }
+.cinema-motion-enabled .flight-story-panel > :nth-child(2) { animation-delay:45ms; }
+.cinema-motion-enabled .flight-story-panel > :nth-child(3) { animation-delay:85ms; }
+@keyframes flight-inspection { from { clip-path:inset(0 22% 0 0); opacity:.42; } to { clip-path:inset(0); opacity:1; } }
+:root[dir="rtl"] .cinema-motion-enabled .flight-story-panel > * { animation-name:flight-inspection-rtl; }
+@keyframes flight-inspection-rtl { from { clip-path:inset(0 0 0 22%); opacity:.42; } to { clip-path:inset(0); opacity:1; } }
+
+/* Full-width workspace with a telemetry-led Personal layout and inventory-led Enterprise layout. */
+#l03-root.workspace-open .cinema-hero { overflow:visible; }
+#l03-root.workspace-open .cinema-stage .showcase { width:100%; padding:0; }
+#l03-root.workspace-open .cinema-stage .showhead { border-radius:0; border-inline:none; min-height:3.4rem; }
+#l03-root.workspace-open .cinema-hero .shell { border-inline:0; border-radius:0; box-shadow:none; }
+#l03-root.workspace-open .cinema-hero .content { padding:clamp(1rem,2.25vw,2.35rem); }
+#l03-root.workspace-open .cinema-hero .side { padding:1rem clamp(.6rem,1.3vw,1.35rem); }
+#l03-root .cinema-hero .flight-personal { grid-template-columns:minmax(0,2.9fr) minmax(14rem,1fr); align-items:start; grid-template-areas:'meters meters' 'chart intelligence' 'timeline intelligence' 'processes intelligence'; gap:1rem; }
+.flight-personal-metrics { grid-area:meters; }
+.flight-personal-chart { grid-area:chart; }
+.flight-personal-timeline { grid-area:timeline; }
+.flight-personal-processes { grid-area:processes; }
+.flight-personal > .saker-rail { grid-area:intelligence; }
+#l03-root .cinema-hero .flight-personal .saker-rail .panel:first-child { flex:0 0 auto; }
+#l03-root .cinema-hero .flight-personal .saker-rail .saker-visual { min-height:0; aspect-ratio:2.3; margin-block:1rem; }
+#l03-root .cinema-hero .flight-personal .flight-personal-metrics { margin:0; }
+#l03-root .cinema-hero .shell[data-mode="enterprise"] .flight-enterprise { grid-template-columns:minmax(0,2.3fr) minmax(16rem,1fr); grid-template-areas:'inventory health' 'inventory events' 'inventory analysis'; align-content:start; align-items:start; gap:1rem; }
+.flight-enterprise-inventory { grid-area:inventory; }
+.flight-enterprise-health { grid-area:health; }
+.flight-enterprise-events { grid-area:events; }
+.flight-enterprise-analysis { grid-area:analysis; }
+#l03-root .flight-enterprise .flight-enterprise-inventory { border-block-start:2px solid var(--accent); }
+#l03-root .flight-enterprise .flight-enterprise-inventory .rows { border-collapse:separate; border-spacing:0; }
+#l03-root .flight-enterprise .flight-enterprise-inventory :is(th,td) { padding:1rem .55rem; }
+#l03-root .flight-enterprise .flight-enterprise-inventory tbody tr:nth-child(odd) { background:#8caecf10; }
+#l03-root .flight-enterprise .flight-enterprise-health { border-inline-start:2px solid var(--accent); }
+#l03-root .flight-enterprise-health .paneltop + div > div,
+#l03-root .cinema-hero .paneltop small { font-size:.875rem; line-height:1.52; }
+#l03-root .l03-mvp-panel:has(.cinema-saker-header) { position:relative; }
+#l03-root .cinema-saker-header { border-block-end:1px solid var(--line); padding-block-end:.9rem; }
+#l03-root .cinema-saker-header img { inline-size:4.3rem; block-size:4.3rem; box-shadow:0 0 0 4px #79cbea1a; }
+#l03-root #content[data-cinema-view="SAKER AI"] .l03-event-list li { border-block-end:1px solid var(--line); }
+#l03-root #content[data-cinema-view="SAKER AI"] .l03-event-list li time { color:var(--accent); }
+
+@media (max-width:1150px) {
+  #l03-root .cinema-hero .flight-personal { grid-template-columns:minmax(0,1fr); grid-template-areas:'meters' 'chart' 'intelligence' 'timeline' 'processes'; }
+  #l03-root .cinema-hero .shell[data-mode="enterprise"] .flight-enterprise { grid-template-columns:minmax(0,1fr); grid-template-areas:'inventory' 'health' 'events' 'analysis'; }
+}
+@media (max-width:760px) {
+  #l03-root .cinema-hero .intro { padding-block-start:114px; }
+  #l03-root.workspace-open .cinema-hero .side { padding:0; }
+  #l03-root.workspace-open .cinema-hero .content { padding:.85rem; }
+  .flight-story-deck { grid-template-columns:minmax(0,1fr); }
+  .flight-story-tabs { grid-template-columns:repeat(auto-fit,minmax(min(8.8rem,100%),1fr)); border-inline-end:0; border-block-end:1px solid var(--story-edge); }
+  #l03-root .flight-story-tab[aria-selected="true"] { border-inline-start:0; border-block-end:2px solid currentColor; }
+  .cinema-motion-enabled:not(.workspace-open) .cinema-stage .showcase { inset-block-start:69%; }
+}
+@media(prefers-reduced-motion:reduce) {
+  ::view-transition-group(*) { animation-duration:0s; }
+  .flight-story-panel > * { animation:none; }
+}
