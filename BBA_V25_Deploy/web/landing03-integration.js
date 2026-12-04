@@ -24,10 +24,10 @@
       ? (ar ? 'بانتظار التحقق من جلسة الحساب. افتح الحساب لإعادة المحاولة إذا انقطع الاتصال.'
         : 'Waiting to verify the account session. Open your account to retry if the connection is interrupted.')
       : signedIn ? (ar
-      ? 'ما فيه جهاز متصل. تقدر تدير تعريفات الأجهزة والسجلات من حسابك أو تستورد قراءاتك من ملف محلي.'
-      : 'No device is connected. Open your account to manage device labels and archives, or import your readings from a local file.') : (ar
-      ? 'أنت الآن في وضع الزائر. القراءات المعروضة توضيحية وليست من جهازك. سجّل دخولك واربط جهازك لعرض قراءاته الفعلية.'
-      : 'You are in guest mode. The readings shown are illustrative and do not come from your device. Sign in and connect your device to see actual readings.');
+      ? 'ما فيه جهاز متصل. تقدر تدير أجهزتك وسجلاتك من الحساب أو تستورد ملف قراءات محلي.'
+      : 'No device is connected. Manage devices and archives in your account, or import a local file.') : (ar
+      ? 'أنت الآن في وضع الزائر. القراءات المعروضة عيّنة توضيحية.'
+      : 'You are in guest mode. The readings shown are illustrative.');
   }
 
   signIn.addEventListener('click', () => byId(signedIn ? 'bba-account-open' : 'enter-app').click());

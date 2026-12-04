@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="BBA connects recorded device performance, incidents, and evidence in a single workspace.">
+  <title>BBA — PC Black Box AI</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="design.css">
+  <link rel="stylesheet" href="/account.css">
+  <link rel="stylesheet" href="integration.css">
+  <link rel="stylesheet" href="typography.css">
+  <link rel="stylesheet" href="signalroom.css">
+</head>
+<body id="l03-root">
+  <!-- BBA symbols -->
+  <a class="sr-skip" href="#product" data-en="Skip to product" data-ar="انتقل للمنتج">Skip to product</a>
+  <header class="sr-header" id="top">
+    <nav class="nav sr-frame" aria-label="Main navigation" data-en-label="Main navigation" data-ar-label="التنقل الرئيسي">
+      <a class="sr-brand" href="/landing-03/" data-home><img src="/favicon.svg" width="44" height="44" alt="BBA"><span>PC BLACK<br>BOX AI</span></a>
+      <div class="navlinks">
+        <a href="#product" data-en="Product" data-ar="المنتج">Product</a>
+        <a href="/landing-03/personal" data-l03-public-overview="personal" data-en="Personal" data-ar="للأفراد">Personal</a>
+        <a href="/landing-03/enterprise" data-l03-public-overview="enterprise" data-en="Enterprise" data-ar="للشركات">Enterprise</a>
+        <a href="#intelligence">SAKER AI</a>
+      </div>
+      <div class="navright">
+        <button id="lang" class="sr-text" type="button">العربية</button>
+        <button id="l03-sign-in" class="sr-text" type="button" aria-haspopup="dialog">Sign in</button>
+        <button id="openApp" class="primary" type="button" data-t="Open workspace">Open workspace</button>
+        <button id="back" class="outline" type="button" data-t="Back to website" hidden>Back to website</button>
+      </div>
+    </nav>
+  </header>
+  <main>
+    <section class="sr-public sr-hero sr-frame">
+      <div class="intro">
+        <p class="eyebrow"><span class="sr-live-mark" aria-hidden="true"></span><span data-en="Device performance, recorded" data-ar="أداء جهازك، موثّق">Device performance, recorded</span></p>
+        <h1><span data-hero="first">Every spike</span><br><span data-hero="second">leaves a trace.</span></h1>
+        <p data-hero="summary">See when performance changed, replay the recorded moment, and review the evidence with SAKER AI.</p>
+        <div class="ctas">
+          <a class="primary sr-arrow" href="#product" data-cinema-entry><span data-en="Explore workspace" data-ar="استعرض مساحة العمل">Explore workspace</span></a>
+          <a href="#intelligence" class="sr-inline" data-en="Meet SAKER" data-ar="تعرّف على الحُرّ">Meet SAKER</a>
+        </div>
+      </div>
+      <div class="sr-instrument">
+        <header>
+          <div>
+            <p class="sr-mono" data-instrument="source">ILLUSTRATIVE RECORDING</p>
+            <h2 data-instrument="title">Performance trace</h2>
+          </div>
+          <ul class="sr-signal-legend" aria-label="Metrics" data-en-label="Metrics" data-ar-label="المقاييس">
+            <li data-signal="cpu">CPU</li><li data-signal="gpu">GPU</li><li data-signal="ram">RAM</li>
+          </ul>
+          <p class="sr-signal-heading" data-instrument="status" hidden></p>
+        </header>
+        <div class="sr-trace-wrap">
+          <svg class="sr-trace" viewBox="0 0 640 224" preserveAspectRatio="none" aria-hidden="true">
+            <path class="sr-trace-grid" d="M0 12H640M0 62H640M0 112H640M0 162H640M0 212H640M0 12V212M128 12V212M256 12V212M384 12V212M512 12V212M640 12V212"/>
+            <path data-trace="ram"/><path data-trace="gpu"/><path data-trace="cpu"/>
+            <line class="sr-trace-cursor" y1="12" y2="212"/>
+            <circle class="sr-trace-point" r="5"/>
+          </svg>
+          <div class="sr-hosts" hidden></div>
+          <p class="sr-trace-empty" data-en="No preview data is available in this session." data-ar="ما فيه بيانات معاينة متاحة في هالجلسة." hidden>No preview data is available in this session.</p>
+        </div>
+        <div class="sr-readout">
+          <div>
+            <label for="sr-range" data-en="Recorded instant" data-ar="اللحظة المسجلة">Recorded instant</label>
+            <output id="sr-reading" for="sr-range" dir="ltr">—</output>
+          </div>
+          <input id="sr-range" type="range" dir="ltr" min="0" max="0" value="0" disabled>
+          <output id="sr-value" for="sr-range" dir="ltr">—</output>
+        </div>
+      </div>
+    </section>
+    <section class="sr-public sr-bridge sr-frame" id="workspace-preview">
+      <div>
+        <h2 data-en="From reading to replay." data-ar="من القراءة إلى إعادة العرض.">From reading to replay.</h2>
+        <p data-en="Open the same workspace and trace an event back to the readings behind it." data-ar="افتح نفس مساحة العمل وتتبع الحدث للقراءات اللي توضّح سياقه.">Open the same workspace and trace an event back to the readings behind it.</p>
+      </div>
+      <button type="button" class="primary sr-arrow" data-cinema-workspace="Incident replay" data-en="Open replay" data-ar="افتح إعادة العرض">Open replay</button>
+    </section>
+    <section id="product" class="showcase sr-product" tabindex="-1" aria-label="BBA product workspace" data-en-label="BBA product workspace" data-ar-label="مساحة عمل BBA">
+      <div class="showhead">
+        <span class="hint"></span>
+        <div class="switch" role="group" data-en-label="Edition" data-ar-label="النسخة" aria-label="Edition">
+          <button type="button" data-mode="personal" class="active" data-en="Personal" data-ar="للأفراد">Personal</button>
+          <button type="button" data-mode="windows" data-en="Windows Recorder" data-ar="مسجّل Windows">Windows Recorder</button>
+          <button type="button" data-mode="enterprise" data-en="Enterprise" data-ar="للشركات">Enterprise</button>
+        </div>
+      </div>
+      <div id="shell" class="shell" data-mode="personal">
+        <aside class="side" id="sidebar" aria-label="Workspace navigation" data-en-label="Workspace navigation" data-ar-label="التنقل في مساحة العمل"></aside>
+        <div class="app">
+          <div class="appbar">
+            <div class="trail"><span>BBA</span><span aria-hidden="true">/</span><span id="crumb"></span></div>
+            <div class="buttons">
+              <span id="state" class="status"></span>
+              <button class="themebtn" id="theme" type="button" aria-label="Change theme" data-en-label="Change theme" data-ar-label="تغيير المظهر">◐</button>
+              <button class="outline" id="bba-account-open" type="button" aria-haspopup="dialog" data-en="Account" data-ar="الحساب">Account</button>
+              <button id="import" type="button" data-t="Import log">Import log</button>
+            </div>
+          </div>
+          <p id="l03-session-notice" class="notice" role="status" hidden></p>
+          <div class="content" id="content"></div>
+          <div class="footerline"><span id="source"></span><span data-t="Read-only · Privacy by design">Read-only · Privacy by design</span></div>
+        </div>
+      </div>
+    </section>
+    <div class="sr-public">
+      <section class="sr-editions sr-frame" aria-labelledby="sr-editions-title">
+        <h2 id="sr-editions-title" data-en="Two workspaces, separate by design." data-ar="مساحتان منفصلتان، لكل وحدة دورها.">Two workspaces, separate by design.</h2>
+        <div class="sr-edition-grid">
+          <article>
+            <h3>Personal</h3>
+            <p data-en="Read device performance over time. Jump from recorded readings to playback, sensors, and evidence." data-ar="استعرض أداء جهازك مع الوقت وانتقل من القراءات المسجلة لإعادة العرض والمستشعرات والأدلة.">Read device performance over time. Jump from recorded readings to playback, sensors, and evidence.</p>
+            <a class="sr-inline sr-arrow" href="/landing-03/personal" data-l03-public-overview="personal" data-en="Explore Personal" data-ar="استعرض مساحة الأفراد">Explore Personal</a>
+          </article>
+          <article>
+            <h3>Enterprise</h3>
+            <p data-en="Review endpoint inventory and security events. This preview describes the operations workflow using labeled sample data." data-ar="راجع جرد الأجهزة وأحداث الأمان. هالمعاينة توضّح سير العمل ببيانات عيّنة مميزة بوضوح.">Review endpoint inventory and security events. This preview describes the operations workflow using labeled sample data.</p>
+            <a class="sr-inline sr-arrow" href="/landing-03/enterprise" data-l03-public-overview="enterprise" data-en="Explore Enterprise" data-ar="استعرض مساحة الشركات">Explore Enterprise</a>
+          </article>
+        </div>
+      </section>
+      <section class="sr-saker" id="intelligence">
+        <div class="sr-frame sr-saker-body">
+          <img src="saker-official.jpg" width="256" height="256" alt="SAKER AI — الحُرّ" loading="lazy">
+          <div>
+            <h2 data-en="Start with evidence." data-ar="ابدأ بالدليل.">Start with evidence.</h2>
+            <p data-en="SAKER presents a local summary of recorded signals, identifies missing context, and lets you open the exact reading in Incident Replay. Live AI is unavailable in this preview." data-ar="الحُرّ يعرض ملخص محلي للقراءات المسجلة، ويوضح وش السياق الناقص، ويفتح نفس القراءة في إعادة عرض الحادث. الذكاء الاصطناعي المباشر غير متاح في هالمعاينة.">SAKER presents a local summary of recorded signals, identifies missing context, and lets you open the exact reading in Incident Replay. Live AI is unavailable in this preview.</p>
+            <button id="sakerExplore" type="button" class="primary sr-arrow" data-en="Open SAKER workspace" data-ar="افتح مساحة الحُرّ">Open SAKER workspace</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+  <footer class="sr-public sr-footer sr-frame">
+    <div><strong>BBA</strong><p data-en="We monitor your device, not your life." data-ar="نراقب جهازك، مو حياتك.">We monitor your device, not your life.</p></div>
+    <nav aria-label="Product information" data-en-label="Product information" data-ar-label="معلومات المنتج">
+      <a id="l03-windows-download" href="download/">Windows download</a>
+      <a href="/privacy" data-en="Privacy" data-ar="الخصوصية">Privacy</a>
+      <a href="/terms" data-en="Terms" data-ar="الشروط">Terms</a>
+    </nav>
+  </footer>
+  <div class="detail" id="detail" hidden>
+    <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle">
+      <button class="close" type="button" id="closeDetail" aria-label="Close" data-en-label="Close" data-ar-label="إغلاق">×</button>
+      <h2 id="dialogTitle"></h2>
+      <div id="dialogBody"></div>
+    </section>
+  </div>
+  <input type="file" id="logfile" accept=".json,application/json" hidden>
+  <!-- BBA account dialog -->
+  <script src="mvp.js" defer></script>
+  <script src="workspaces.js" defer></script>
+  <script src="design.js" defer></script>
+  <script src="integration.js" defer></script>
+  <script src="chart.js" defer></script>
+  <script src="flight-motion.js" defer></script>
+  <script src="signalroom.js" defer></script>
+  <script src="legacy-account.js" defer></script>
+</body>
+</html>

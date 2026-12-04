@@ -2,7 +2,6 @@ const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { pathToFileURL } = require('node:url');
 const readline = require('node:readline');
 const { chromium } = require(process.argv[2] || 'playwright');
 
@@ -107,8 +106,7 @@ async function browserCase(browser, backend, viewport, name) {
     const audit = await attach(context,backend);
     const page = await context.newPage();
     await open(page);
-    assert(!await page.locator('body').evaluate(node=>node.classList.contains('cinema-motion-enabled')));
-    await page.screenshot({path:path.join(OUTPUT,`after-${name}.png`)});
+    assert(!await page.locator('body').evaluate(node=>node.classList.contains('sr-motion')));
     assert(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth));
     await button(page,'lang').click();
     assert.equal(await page.locator('html').getAttribute('dir'),'rtl');
@@ -123,7 +121,6 @@ async function browserCase(browser, backend, viewport, name) {
     assert(await page.locator('body').evaluate((el)=>el.classList.contains('light')));
     assert(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth));
     await button(page,'theme').evaluate((node)=>node.click());
-    await page.screenshot({path:path.join(OUTPUT,`guest-${name}-ar.png`)});
     const journey = (view) => page.locator(`[data-journey="${view}"]`);
     const mvp = button(page,'l03-mvp');
     await journey('Performance').click();
@@ -131,16 +128,13 @@ async function browserCase(browser, backend, viewport, name) {
     assert(await button(page,'import').isDisabled());
     await journey('Incident replay').click();
     await waitText(mvp,'CPU 81%');
-    await page.screenshot({path:path.join(OUTPUT,`mvp-incidents-${name}-ar.png`)});
     await journey('SAKER AI').click();
     await waitText(mvp,'السبب غير محدد');
     assert(await journey('SAKER AI').evaluate((node)=>node===document.activeElement));
-    await page.screenshot({path:path.join(OUTPUT,`mvp-saker-${name}-ar.png`)});
     await journey('Overview').click();
     await page.locator('[data-mode="enterprise"]').first().click();
     await waitText(button(page,'l03-workspace-access'),'بيانات اصطناعية');
     assert((await button(page,'content').textContent()).includes('FIN-04'));
-    await page.screenshot({path:path.join(OUTPUT,`enterprise-${name}-ar.png`)});
     await page.locator('[data-mode="personal"]').first().click();
     await button(page,'back').click();
     await button(page,'l03-windows-download').click();
@@ -148,10 +142,9 @@ async function browserCase(browser, backend, viewport, name) {
     await page.waitForFunction(()=>document.documentElement.dir==='rtl');
     assert.equal(await page.locator('a[download],a[href$=".exe"],a[href$=".msi"]').count(),0);
     assert(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth));
-    await page.screenshot({path:path.join(OUTPUT,`download-${name}-ar.png`)});
     await button(page,'l03-download-lang').click();
     await page.waitForFunction(()=>document.documentElement.dir==='ltr');
-    await waitText(page.locator('[data-download-lang="en"] .notice'),'Download is unavailable');
+    await waitText(page.locator('[data-download-lang="en"] p').first(),'Download is unavailable');
     await button(page,'l03-download-lang').click();
     await button(page,'l03-download-home').click();
     await page.waitForFunction(()=>document.documentElement.dir==='rtl');
@@ -160,7 +153,6 @@ async function browserCase(browser, backend, viewport, name) {
     await button(page,'l03-sign-in').click();
     await button(page,'bba-account-submit').waitFor();
     await page.waitForFunction(() => !document.querySelector('#bba-account-submit').disabled);
-    await page.screenshot({path:path.join(OUTPUT,`sign-in-${name}-en.png`)});
     await login(page,'alice',true);
     const cookies = (await context.cookies()).filter((cookie)=>cookie.name.startsWith('__Host-bba-'));
     assert.equal(cookies.length,2);
@@ -177,7 +169,6 @@ async function browserCase(browser, backend, viewport, name) {
       throw new Error(`Session restore failed: ${JSON.stringify({responses:audit.accountResponses.slice(-5),state,errors:audit.errors})}`,{cause:error});
     }
     assert(await button(page,'import').isEnabled());
-    await page.screenshot({path:path.join(OUTPUT,`account-${name}-en.png`)});
     await page.locator('[data-mode="enterprise"]').first().click();
     await waitText(button(page,'l03-workspace-access'),'does not grant organization access');
     assert(!(await button(page,'content').textContent()).includes('FIN-04'));
@@ -278,20 +269,21 @@ async function motionCase(browser, backend, viewport, label) {
     const audit = await attach(context,backend);
     const page = await context.newPage();
     await open(page);
-    await page.waitForFunction(()=>document.body.classList.contains('cinema-motion-enabled'));
-    const transforms = () => ['.cinema-plate','.intro','#product'].map(selector=>getComputedStyle(document.querySelector(selector)).transform);
-    const initial = await page.evaluate(transforms);
-    await page.screenshot({path:path.join(OUTPUT,`cinema-hero-${label}.png`)});
-    await page.mouse.wheel(0,225);
-    await page.waitForFunction((before)=>window.scrollY>0 && ['.cinema-plate','.intro','#product']
-      .every((selector,i)=>getComputedStyle(document.querySelector(selector)).transform!==before[i]),initial,{timeout:5000});
+    await page.waitForFunction(()=>document.body.classList.contains('sr-motion'));
+    await page.locator('#product').evaluate(node=>window.scrollTo(0,node.offsetTop-innerHeight+36));
+    await page.waitForFunction(()=>getComputedStyle(document.querySelector('#product')).transform!=='none');
+    const initial=await page.locator('#product').evaluate(node=>getComputedStyle(node).transform);
+    await page.mouse.wheel(0,200);
+    await page.waitForFunction(before=>getComputedStyle(document.querySelector('#product')).transform!==before,initial);
+    await page.locator('#product').evaluate(node=>window.scrollTo(0,node.offsetTop-innerHeight+36));
     const sample = await page.evaluate(async () => {
+      const start = scrollY;
       const marks = [];
       await new Promise((done) => {
         requestAnimationFrame(function tick(time) {
           marks.push(time);
           const elapsed = time - marks[0];
-          window.scrollTo(0,Math.min(130, elapsed / 6));
+          window.scrollTo(0,start+elapsed/4);
           if (elapsed < 800) requestAnimationFrame(tick);
           else done();
         });
@@ -301,16 +293,13 @@ async function motionCase(browser, backend, viewport, label) {
         p95Ms:Number(intervals[Math.ceil(intervals.length*0.95)-1].toFixed(1))};
     });
     const originalProduct = await page.locator('#product').elementHandle();
-    await page.evaluate(()=>window.scrollTo(0,document.querySelector('.cinema-sequence').offsetHeight-innerHeight));
-    await page.waitForFunction(()=>document.querySelector('.cinema-stage').classList.contains('cinema-revealed'));
-    await page.screenshot({path:path.join(OUTPUT,`cinema-reveal-${label}.png`)});
-    await page.locator('.cinema-enter').click();
+    await page.locator('.sr-bridge button').click();
     assert(await originalProduct.evaluate(node=>node===document.getElementById('product')));
     await page.waitForFunction(()=>document.documentElement.dataset.flightTransition==='enter');
     await page.waitForFunction(()=>document.body.classList.contains('workspace-open')&&!document.documentElement.dataset.flightTransition);
     const performance = page.locator('#sidebar [data-view="Performance"]');
     await performance.click();
-    await page.waitForFunction(()=>document.querySelector('.cinema-indicator').getAnimations().length>0);
+    await page.waitForFunction(()=>document.querySelector('.sr-indicator').getAnimations().length>0);
     assert.equal(await performance.getAttribute('aria-current'),'page');
     const reading = page.locator('#cinema-reading-index');
     const latest = await reading.getAttribute('aria-valuetext');
@@ -320,21 +309,20 @@ async function motionCase(browser, backend, viewport, label) {
     await page.locator('#sidebar [data-view="Overview"]').click();
     await performance.click();
     assert.equal(await reading.getAttribute('aria-valuetext'),retained);
-    await page.screenshot({path:path.join(OUTPUT,`cinema-workspace-${label}.png`)});
     await page.emulateMedia({reducedMotion:'reduce'});
-    await page.waitForFunction(()=>!document.body.classList.contains('cinema-motion-enabled'));
+    await page.waitForFunction(()=>!document.body.classList.contains('sr-motion'));
     await page.emulateMedia({reducedMotion:'no-preference'});
     await page.locator('#sidebar [data-view="Benchmark"]').click();
-    await page.waitForFunction(()=>!document.body.classList.contains('cinema-motion-enabled'));
+    await page.waitForFunction(()=>!document.body.classList.contains('sr-motion'));
     await page.locator('#sidebar [data-view="Performance"]').click();
     const detailButton=page.locator('.dashheader [data-action="details"]');
     await detailButton.click();
     assert(await page.locator('#detail').isVisible());
     await page.keyboard.press('Escape');
     assert(await detailButton.evaluate(node=>node===document.activeElement));
-    await page.waitForFunction(()=>document.body.classList.contains('cinema-motion-enabled'));
+    await page.waitForFunction(()=>document.body.classList.contains('sr-motion'));
     await page.evaluate(()=>document.dispatchEvent(new CustomEvent('bba:benchmark-state',{detail:true})));
-    await page.waitForFunction(()=>!document.body.classList.contains('cinema-motion-enabled'));
+    await page.waitForFunction(()=>!document.body.classList.contains('sr-motion'));
     assert.deepEqual(audit.errors,[]);
     assert.deepEqual(audit.unexpected,[]);
     console.log(`PASS cinematic ${label}: coordinated scroll, shared layout, tabs, keyboard chart, reduced-motion, benchmark pause, CSP; rAF ${JSON.stringify(sample)}`);
@@ -348,7 +336,7 @@ async function productRoundTrip(browser,backend,viewport,ar) {
     const page=await context.newPage();
     await open(page);
     if(ar) await button(page,'lang').click();
-    const origin=page.locator(ar?'.intro [data-cinema-entry]':'.navlinks [data-cinema-entry]');
+    const origin=page.locator('.intro [data-cinema-entry]');
     const settle=(open)=>page.waitForFunction(expected=>document.body.classList.contains('workspace-open')===expected
         &&!document.documentElement.dataset.flightTransition,open);
     const product=await page.locator('#product').elementHandle();
@@ -363,10 +351,10 @@ async function productRoundTrip(browser,backend,viewport,ar) {
     await settle(false);
     assert(await origin.evaluate(node=>node===document.activeElement));
     assert(await product.evaluate(node=>node===document.getElementById('product')));
-    await page.evaluate(()=>window.scrollTo(0, Math.round((document.querySelector('.cinema-sequence').offsetHeight-innerHeight)*.82)));
-    await page.waitForFunction(()=>document.querySelector('.cinema-stage').classList.contains('cinema-revealed'));
+    const preview=page.locator('#workspace-preview');
+    await preview.scrollIntoViewIfNeeded();
     const position=await page.evaluate(()=>scrollY);
-    await page.locator('.cinema-enter').click();
+    await button(page,'openApp').evaluate(node=>node.click());
     await settle(true);
     assert.equal(await reading.getAttribute('aria-valuetext'),before);
     await button(page,'back').click();
@@ -393,7 +381,7 @@ async function motionFallbackCase(browser,backend) {
     const page=await context.newPage();
     await open(page);
     const shared=await page.locator('#product').elementHandle();
-    await page.locator('.navlinks [data-cinema-entry]').click();
+    await page.locator('.intro [data-cinema-entry]').click();
     await page.waitForFunction(()=>document.body.classList.contains('workspace-open')
       &&document.getElementById('product').getAnimations().some(motion=>motion.playState==='running'));
     await button(page,'back').evaluate(node=>node.click());
@@ -410,41 +398,35 @@ async function overviewsCase(browser, backend, viewport, label) {
     const audit = await attach(context,backend);
     const page = await context.newPage();
     await open(page);
-    await page.locator('.l03-overview-links [data-l03-public-overview="personal"]').click();
+    const edition = name => page.locator(`.navlinks [data-l03-public-overview="${name}"]`);
+    await edition('personal').click();
     assert.equal(new URL(page.url()).pathname,'/landing-03/personal');
     assert.equal(await page.title(),'BBA Personal');
-    await page.locator('#l03-overview-details').waitFor({state:'attached'});
-    await page.locator('#l03-overview-details').scrollIntoViewIfNeeded();
-    await page.screenshot({path:path.join(OUTPUT,`story-personal-${label}.png`)});
-    const story=page.locator('#l03-overview-details');
-    const first=story.getByRole('tab').first();
-    await first.press('ArrowDown');
-    assert.equal(await story.getByRole('tab').nth(1).getAttribute('aria-selected'),'true');
-    const sample=story.locator('.flight-readout');
-    const end=await sample.textContent();
-    await story.getByRole('slider').press('Home');
-    assert.notEqual(await sample.textContent(),end);
-    await story.getByRole('tab').nth(1).press('Home');
-    await page.screenshot({path:path.join(OUTPUT,`overview-personal-${label}-en.png`)});
-    await page.locator('#l03-overview-details [data-cinema-workspace="Performance"]').click();
+    const range=page.locator('#sr-range');
+    await range.waitFor();
+    assert(await range.isEnabled());
+    const end=await range.getAttribute('aria-valuetext');
+    await range.press('Home');
+    assert.notEqual(await range.getAttribute('aria-valuetext'),end);
+    const selectedTime = await page.locator('#sr-reading').textContent();
+    await page.locator('.sr-bridge button').click();
     await waitText(button(page,'l03-mvp'),'Fixed demo sample');
-    assert.equal(await page.locator('#sidebar [aria-current="page"]').getAttribute('data-view'),'Performance');
+    assert.equal(await page.locator('#sidebar [aria-current="page"]').getAttribute('data-view'),'Incident replay');
+    assert.equal(await page.locator('.cinema-reading').textContent(), selectedTime);
     await button(page,'back').click();
     await button(page,'lang').click();
-    await page.locator('.l03-overview-links [data-l03-public-overview="enterprise"]').click();
+    await edition('enterprise').click();
     assert.equal(new URL(page.url()).pathname,'/landing-03/enterprise');
     await page.waitForFunction(()=>document.documentElement.dir==='rtl');
     assert.equal(await page.title(),'BBA Enterprise');
-    await page.locator('#l03-overview-details').waitFor({state:'attached'});
-    const endpoint=page.locator('.flight-endpoint');
-    await endpoint.nth(1).click();
-    await page.screenshot({path:path.join(OUTPUT,`story-enterprise-${label}.png`)});
-    assert.equal(await endpoint.nth(1).getAttribute('aria-pressed'),'true');
+    const endpoint=page.locator('.sr-hosts button').nth(1);
+    await endpoint.click();
+    assert.equal(await endpoint.getAttribute('aria-pressed'),'true');
+    assert((await page.locator('#sr-value').textContent()).includes('IT-SRV-01'));
     assert(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth));
-    await page.screenshot({path:path.join(OUTPUT,`overview-enterprise-${label}-ar.png`)});
-    await button(page,'openApp').click();
+    await page.locator('.sr-bridge button').click();
     await waitText(button(page,'l03-workspace-access'),'بيانات اصطناعية');
-    assert.notEqual(await page.locator('#shell').evaluate(node=>getComputedStyle(node).getPropertyValue('--accent').trim()),'#75deec');
+    assert.equal(await page.locator('#sidebar [aria-current="page"]').getAttribute('data-view'),'Devices');
     assert.equal(audit.requests.filter((request)=>request.startsWith(AUTH)).length,0);
     await button(page,'back').click();
     await button(page,'lang').click();
@@ -453,6 +435,8 @@ async function overviewsCase(browser, backend, viewport, label) {
     assert(!(await button(page,'content').textContent()).includes('FIN-04'));
     await page.goto(BASE+'/landing-03/enterprise');
     await waitText(button(page,'l03-sign-in'),'My account');
+    assert.equal(await page.locator('.sr-hosts button').count(),0);
+    assert(await range.isDisabled());
     await button(page,'openApp').click();
     await waitText(button(page,'l03-workspace-access'),'does not grant organization access');
     assert(!(await button(page,'content').textContent()).includes('FIN-04'));
@@ -476,15 +460,18 @@ async function readabilityCase(browser, backend, ar) {
     assert(await page.evaluate(()=>devicePixelRatio===1&&visualViewport.scale===1));
     const headline=await size('.intro h1');
     assert(headline>=64 && headline<=96,`Headline ${headline}px`);
-    assert(await size('.intro p')>=16);
+    assert(await size('.intro > p:not(.eyebrow)')>=16);
     assert(await size('.navlinks a')>=15);
-    await page.screenshot({path:path.join(OUTPUT,`readability-hero-${ar?'ar':'en'}.png`)});
     await button(page,'openApp').click();
     assert(await size('#sidebar button[data-view]')>=15);
     const heading=await size('.dashheader h2');
     assert(heading>=28&&heading<=36,`Dashboard heading ${heading}px`);
     const metric=await size('.metric strong');
     assert(metric>=32&&metric<=48,`Metric ${metric}px`);
+    assert(await size('.sr-timeline-source')>=14);
+    await page.locator('.switch [data-mode="enterprise"]').click();
+    assert(await size('.sr-health-legend')>=14);
+    await page.locator('.switch [data-mode="personal"]').click();
     await page.locator('#sidebar [data-view="Performance"]').click();
     const chartLabels=(page)=>page.locator('#chart text').evaluateAll(labels=>labels.map(label=>{
       const transform=label.getScreenCTM();
@@ -522,7 +509,6 @@ async function readabilityCase(browser, backend, ar) {
     const light=await ratings();
     assert(light.every(([,ratio])=>ratio>=4.5),JSON.stringify(light));
     await button(page,'theme').click();
-    await page.screenshot({path:path.join(OUTPUT,`readability-console-${ar?'ar':'en'}.png`)});
 
     await page.locator('#sidebar [data-view="SAKER AI"]').click();
     const sample=page.locator('button[data-evidence-time]').first();
@@ -543,49 +529,10 @@ async function readabilityCase(browser, backend, ar) {
     const larger=await chartLabels(page);
     assert(larger.length>0&&larger.every(pixels=>Math.round(pixels*100)/100>=28),JSON.stringify(larger));
     assert(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth));
-    await page.screenshot({path:path.join(OUTPUT,`readability-200-${ar?'ar':'en'}.png`)});
     assert.deepEqual(audit.errors,[]);
     assert.deepEqual(audit.unexpected,[]);
     console.log(`PASS 1920x1080 ${ar?'Arabic':'English'} at 100%: ${font}, sizes, minimum sampled contrast ${Math.min(...dark.concat(light).map(([,ratio])=>ratio))}:1; 200% reflow; linked Replay and evidence`);
   } finally {await context.close();}
-}
-
-async function record(browser, backend) {
-  const context = await browser.newContext({viewport:{width:1366,height:900},reducedMotion:'no-preference',
-    recordVideo:{dir:OUTPUT,size:{width:1366,height:900}}});
-  const page = await context.newPage();
-  try {
-    if (process.env.BBA_LANDING03_BASELINE_HTML) {
-      await page.goto(pathToFileURL(path.resolve(process.env.BBA_LANDING03_BASELINE_HTML)).href);
-      await page.waitForFunction(()=>document.querySelector('#sidebar').children.length>0);
-      await page.waitForTimeout(900);
-    }
-    await attach(context,backend);
-    await open(page);
-    await page.waitForTimeout(900);
-    await page.mouse.wheel(0,200);
-    await page.waitForTimeout(850);
-    await button(page,'openApp').click();
-    await page.locator('[data-journey="Performance"]').click();
-    await page.waitForTimeout(1100);
-    await page.locator('[data-journey="Incident replay"]').click();
-    await page.locator('#content [data-point]').last().click();
-    await page.waitForTimeout(1100);
-    await page.locator('[data-journey="SAKER AI"]').click();
-    await page.waitForTimeout(1100);
-    await page.locator('[data-mode="enterprise"]').first().click();
-    await page.waitForTimeout(1000);
-    await button(page,'back').click();
-    await page.locator('.l03-overview-links [data-l03-public-overview="enterprise"]').click();
-    await page.waitForTimeout(1300);
-    await button(page,'l03-windows-download').click();
-    await page.waitForTimeout(1000);
-    await button(page,'l03-download-home').click();
-    await button(page,'l03-sign-in').click();
-    await page.waitForTimeout(1100);
-  } finally { await context.close(); }
-  await page.video().saveAs(path.join(OUTPUT,'landing03-account-review.webm'));
-  await page.video().delete();
 }
 
 async function backendCases(backend) {
@@ -629,7 +576,6 @@ async function backendCases(backend) {
     await productRoundTrip(browser,backend,{width:1920,height:1080},false);
     await productRoundTrip(browser,backend,{width:390,height:844},true);
     await motionFallbackCase(browser,backend);
-    if (process.env.BBA_RECORD_L03 === '1') await record(browser,backend);
     console.log(`PASS integration verification, Chromium ${browser.version()}`);
   } finally { await browser.close(); backend.close(); }
 })().catch((error)=>{console.error(error);process.exitCode=1;});

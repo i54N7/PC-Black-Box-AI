@@ -79,41 +79,13 @@ def account_markup():
 
 
 def integrate_design(original):
-    css = re.search(r'<style>(.*?)</style>', original, re.S)
+    symbols = re.search(r'<svg\b[^>]*><defs>.*?</defs></svg>', original, re.S)
     script = re.search(r'<script>(.*?)</script>', original, re.S)
-    if not css or not script:
-        raise ValueError('The verified baseline is missing its style or script')
-    body = replace_once(original, css.group(0),
-                        '<link rel="stylesheet" href="design.css"><link rel="stylesheet" href="/account.css">'
-                        '<link rel="stylesheet" href="integration.css"><link rel="stylesheet" href="cinematic.css">'
-                        '<link rel="stylesheet" href="typography.css"><link rel="stylesheet" href="flightdeck.css">')
-    body = replace_once(body, script.group(0), account_markup() +
-                        '<script src="mvp.js" defer></script><script src="workspaces.js" defer></script>'
-                        '<script src="design.js" defer></script><script src="overview.js" defer></script>'
-                        '<script src="integration.js" defer></script><script src="chart.js" defer></script>'
-                        '<script src="flight-motion.js" defer></script><script src="product-story.js" defer></script>'
-                        '<script src="cinematic.js" defer></script>'
-                        '<script src="legacy-account.js" defer></script>')
-    body = replace_once(body, '<body>', '<body id="l03-root">')
-    body = replace_once(body, '<button class="lang" id="lang">',
-                        '<button class="lang" id="l03-sign-in" type="button" aria-haspopup="dialog">Sign in</button>'
-                        '<button class="lang" id="lang">')
-    body = replace_once(body, '<button id="import" data-t="Import log">',
-                        '<button id="bba-account-open" class="outline" type="button" aria-haspopup="dialog">Account</button>'
-                        '<button id="import" data-t="Import log">')
-    body = replace_once(body, '<div class="content"',
-                        '<p id="l03-session-notice" class="notice" role="status" hidden></p><div class="content"')
-    body = replace_once(body, '<a class="secondary" href="#intelligence" data-t="Meet SAKER">Meet SAKER</a>',
-                        '<a class="secondary" href="#intelligence" data-t="Meet SAKER">Meet SAKER</a>'
-                        '<a class="secondary" id="l03-windows-download" href="download/">Windows download</a>')
-    body = replace_once(body, '<a href="#enterprise" data-t="Enterprise">Enterprise</a>',
-                        '<a href="/landing-03/personal" data-l03-public-overview="personal">Personal</a>'
-                        '<a href="/landing-03/enterprise" data-l03-public-overview="enterprise">Enterprise</a>')
-    body = replace_once(body, '<div class="below">',
-                        '<div class="below"><nav class="l03-overview-links" aria-label="BBA product editions">'
-                        '<a class="secondary" href="/landing-03/personal" data-l03-public-overview="personal">BBA Personal</a>'
-                        '<a class="secondary" href="/landing-03/enterprise" data-l03-public-overview="enterprise">BBA Enterprise</a>'
-                        '</nav>')
+    if not symbols or not script:
+        raise ValueError('The verified baseline is missing its symbols or script')
+    body = (ASSET_ROOT / 'landing03-signalroom.html').read_text(encoding='utf-8')
+    body = replace_once(body, '<!-- BBA symbols -->', symbols.group(0))
+    body = replace_once(body, '<!-- BBA account dialog -->', account_markup())
 
     js = replace_once(script.group(1),
                       "const data=()=>imported&&mode!=='enterprise'?imported:workspace?[]:mode==='enterprise'?[]:demo;const isDemo=()=>!workspace&&!imported;",
@@ -146,9 +118,13 @@ def integrate_design(original):
     js = replace_once(js, 'else if(b.dataset.view){view=b.dataset.view;render()}',
                       'else if(b.dataset.view){view=b.dataset.view;render();if(b.dataset.journey)'
                       '$(\'.l03-mvp-nav [aria-current="step"]\')?.focus()}')
+    js = replace_once(js, '<small style="font-size:10px">', '<small class="sr-timeline-source">')
+    js = replace_once(js, '<span style="font-size:11px">BBA</span>', '<span>BBA</span>')
+    js = replace_once(js, '<div style="font-size:11px;line-height:2.4;color:#adbdcb">', '<div class="sr-health-legend">')
+    js = replace_once(js, 'text-anchor="middle" fill="#e3edf5" font-size="23"', 'text-anchor="middle" class="sr-health-count"')
     body, js, style_utilities = externalize_styles(body, js)
     js += '\ndocument.addEventListener("DOMContentLoaded",render,{once:true});'
-    return body, js, css.group(1) + '\n' + style_utilities
+    return body, js, style_utilities
 
 
 def preview_assets(archive):
@@ -159,11 +135,11 @@ def preview_assets(archive):
         read = lambda name: zipfile.read(f'BBA-Landing-03/{name}')
         html, script, css = integrate_design(read('index.html').decode('utf-8'))
         assets = {'index.html': html.encode(), 'design.js': script.encode(), 'design.css': css.encode(),
-                  'night-flight.jpg': read('night-flight.jpg'), 'saker-official.jpg': read('saker-official.jpg')}
+                  'saker-official.jpg': read('saker-official.jpg')}
     for edition in ('personal', 'enterprise'):
         page = replace_once(html, '<body id="l03-root">',
                             f'<body id="l03-root" class="l03-overview-page" data-overview="{edition}">')
-        assets[edition] = replace_once(page, '<title>BBA — Every spike has a story</title>',
+        assets[edition] = replace_once(page, '<title>BBA — PC Black Box AI</title>',
                                        f'<title>BBA {edition.title()}</title>').encode()
     account = (ASSET_ROOT / 'account.js').read_text(encoding='utf-8')
     account = replace_once(account, 'user=next;}',
@@ -177,16 +153,13 @@ def preview_assets(archive):
     assets['integration.js'] = (ASSET_ROOT / 'landing03-integration.js').read_bytes()
     assets['integration.css'] = (ASSET_ROOT / 'landing03-integration.css').read_bytes()
     assets['mvp.js'] = (ASSET_ROOT / 'landing03-mvp.js').read_bytes()
-    assets['cinematic.js'] = (ASSET_ROOT / 'landing03-cinematic.js').read_bytes()
-    assets['cinematic.css'] = (ASSET_ROOT / 'landing03-cinematic.css').read_bytes()
     assets['chart.js'] = (ASSET_ROOT / 'landing03-cinematic-chart.js').read_bytes()
     assets['flight-motion.js'] = (ASSET_ROOT / 'landing03-flight-motion.js').read_bytes()
-    assets['product-story.js'] = (ASSET_ROOT / 'landing03-product-story.js').read_bytes()
     assets['typography.css'] = (ASSET_ROOT / 'landing03-typography.css').read_bytes()
-    assets['flightdeck.css'] = (ASSET_ROOT / 'landing03-flightdeck.css').read_bytes()
+    assets['signalroom.css'] = (ASSET_ROOT / 'landing03-signalroom.css').read_bytes()
+    assets['signalroom.js'] = (ASSET_ROOT / 'landing03-signalroom.js').read_bytes()
     assets.update({f'fonts/{name}': (ASSET_ROOT / 'fonts' / name).read_bytes() for name in FONTS})
     assets['workspaces.js'] = (ASSET_ROOT / 'landing03-workspaces.js').read_bytes()
-    assets['overview.js'] = (ASSET_ROOT / 'landing03-overview.js').read_bytes()
     assets['download/'] = (ASSET_ROOT / 'landing03-download.html').read_bytes()
     assets['download.js'] = (ASSET_ROOT / 'landing03-download.js').read_bytes()
     return assets
@@ -243,7 +216,7 @@ class PreviewRequestHandler(WSGIRequestHandler):
 def check_preview(app):
     for path in (PREFIX, PREFIX + 'personal', PREFIX + 'enterprise', PREFIX + 'download/',
                  PREFIX + 'fonts/inter.woff2', PREFIX + 'chart.js', PREFIX + 'flight-motion.js',
-                 PREFIX + 'product-story.js', PREFIX + 'flightdeck.css'):
+                 PREFIX + 'signalroom.js', PREFIX + 'signalroom.css'):
         environ = {'PATH_INFO': path}
         setup_testing_defaults(environ)
         response = []
