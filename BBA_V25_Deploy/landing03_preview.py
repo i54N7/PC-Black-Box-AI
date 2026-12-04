@@ -23,8 +23,8 @@ INLINE_STYLE = re.compile(r' style="([^"]*)"')
 STYLED_TAG = re.compile(r'<[A-Za-z][^<>]* style="[^"]*"[^<>]*>')
 SERIES = ('#74c8cb', '#80a8e2', '#b2a5d3')
 MIME = {'html': 'text/html; charset=utf-8', 'js': 'application/javascript; charset=utf-8',
-        'css': 'text/css; charset=utf-8', 'jpg': 'image/jpeg', 'png': 'image/png', 'webp': 'image/webp',
-        'glb': 'model/gltf-binary', 'txt': 'text/plain; charset=utf-8', 'woff2': 'font/woff2'}
+        'css': 'text/css; charset=utf-8', 'jpg': 'image/jpeg', 'png': 'image/png',
+        'woff2': 'font/woff2'}
 PREVIEW_CSP = public_app.CSP + "; font-src 'self'"
 FONTS = ('inter.woff2', 'plex-ar-400.woff2', 'plex-ar-600.woff2', 'plex-ar-700.woff2')
 
@@ -71,12 +71,77 @@ def account_markup():
     controls = (
         '<div hidden><button id="enter-app" type="button"></button>'
         '<button id="bba-top-profile" type="button"><span id="bba-top-profile-label"></span></button>'
-        '<button id="bba-top-devices" type="button"><span id="bba-top-devices-label"></span></button>'
         '<button id="skip-startup" type="button"></button><button id="language" type="button"></button>'
         '<button id="welcome-language" type="button"></button><button id="settings-language" type="button"></button>'
         '<dialog id="settings-dialog"></dialog></div>'
     )
     return controls + dialog.group(0)
+
+
+def original_public_markup(body):
+    """Mount the original controls once, without the old welcome shell and header."""
+    original = (ASSET_ROOT / 'index.html').read_text(encoding='utf-8')
+
+    def section(name, end):
+        return original[original.index(f'<section id="{name}"'):original.index(end)].strip()
+
+    logs = section('logs', '<section id="assistant"')
+    replay_start = logs.index('<div class="replay-box"')
+    replay_end = logs.rindex('</div></section>')
+    logs, replay = logs[:replay_start] + logs[replay_end:], logs[replay_start:replay_end]
+    alerts = section('alerts', '<section id="privacy"')
+    diagnostic = section('assistant', '<section id="alerts"')
+    privacy = section('privacy', '<section id="identity"')
+    toast = original[original.index('<aside id="alert-toast"'):original.index('<dialog id="settings-dialog"')]
+    chat = original[original.index('<button id="ai-launch"'):original.index('<footer dir="ltr">')]
+    chat = replace_once(chat, '<div class="ai-head">', '<div class="sr-ai-content"><div class="ai-head">')
+    chat = replace_once(chat, '<div id="ai-form">', '</div><div id="ai-form">')
+    for marker, content in {
+        'original data': logs + alerts,
+        'original intelligence': replay + diagnostic,
+        'original privacy': privacy,
+        'original overlays': toast + chat,
+    }.items():
+        content = re.sub(r'<(/?)h1(?=[ >])', r'<\1h3', content)
+        body = replace_once(body, f'<!-- BBA {marker} -->', content)
+    return body
+
+
+def original_public_script():
+    """Retain the original simulation, replay and assistant logic in the preview shell."""
+    source = (ASSET_ROOT / 'app.js').read_text(encoding='utf-8')
+    start = source.index('function renderGreeting()')
+    end = source.index('function svgNode(')
+    render = source[start:source.index('const sections =', start)]
+    render = render[render.index('function renderLanguage()'):]
+    fields = render[render.index("const container=$('fields')"):]
+    render = ('function renderLanguage(){language=document.documentElement.lang;'
+              "document.querySelectorAll('.l03-original [data-key]').forEach(node=>{node.textContent=tr(node.dataset.key);});"
+              + fields.replace('renderGreeting();', ''))
+    source = source[:start] + render + source[end:]
+
+    start = source.index("for(const id of ['language','welcome-language','settings-language'])$(id).addEventListener('click',()=>{")
+    end = source.index('const AI_PREVIEW=', start)
+    wiring = source[start:source.index('let launchTimer;', start)]
+    wiring = wiring[wiring.index("$('sample').addEventListener"):]
+    wiring = wiring.replace("$('sample').addEventListener('click',nextSample);", '')
+    wiring = wiring.replace("for(const id of ['record','log-record'])$(id).addEventListener", "$('log-record').addEventListener")
+    source = source[:start] + wiring + source[end:]
+
+    source = replace_once(source, "['gauges','log-gauges']", "['log-gauges']")
+    start = source.index('const points=index=>history.map')
+    source = source[:start] + '}' + source[source.index('\nfunction nextSample()', start):]
+    source = replace_once(source, "['record','log-record']", "['log-record']")
+    source = replace_once(source, "['record-status','log-record-status']", "['log-record-status']")
+    source = replace_once(source, "if($('app-shell').hidden || $('app-shell').inert || settings.open)return;",
+                          "if(!publicDemo()||$('bba-account').open)return;")
+    source = replace_once(source, 'let autoStarted=false;\n', '')
+    source = replace_once(source, "for(const id of ['language','welcome-language','settings-language'])$(id).addEventListener('click',aiMode);", '')
+    source = replace_once(source, 'telemetry:{current:[...values],samples:samples.slice(-12).map(x=>x.values),recording}',
+                          'telemetry:publicDemo()?{current:[...values],samples:samples.slice(-12).map(x=>x.values),recording}:undefined')
+    source = replace_once(source, 'consent:true,current:[...values]', 'consent:true,current:publicDemo()?[...values]:[null,null,null]')
+    bridge = (ASSET_ROOT / 'landing03-public-original.js').read_text(encoding='utf-8')
+    return ('(() => {\n' + source + '\n' + bridge + '\n})();').encode()
 
 
 def integrate_design(original):
@@ -85,6 +150,7 @@ def integrate_design(original):
     if not symbols or not script:
         raise ValueError('The verified baseline is missing its symbols or script')
     body = (ASSET_ROOT / 'landing03-signalroom.html').read_text(encoding='utf-8')
+    body = original_public_markup(body)
     body = replace_once(body, '<!-- BBA symbols -->', symbols.group(0))
     body = replace_once(body, '<!-- BBA account dialog -->', account_markup())
 
@@ -136,7 +202,7 @@ def preview_assets(archive):
         read = lambda name: zipfile.read(f'BBA-Landing-03/{name}')
         html, script, css = integrate_design(read('index.html').decode('utf-8'))
         assets = {'index.html': html.encode(), 'design.js': script.encode(), 'design.css': css.encode(),
-                  'saker-official.jpg': read('saker-official.jpg')}
+                  'saker-official.jpg': read('saker-official.jpg'), 'night-flight.jpg': read('night-flight.jpg')}
     for edition in ('personal', 'enterprise'):
         page = replace_once(html, '<body id="l03-root">',
                             f'<body id="l03-root" class="l03-overview-page" data-overview="{edition}">')
@@ -150,6 +216,8 @@ def preview_assets(archive):
                            "try{setAccountUser((await api('me')).user);}catch(e){"
                            "if(!['sign_in','auth_failed'].includes(e.code))throw e;setAccountUser(null);}});\n"
                            " // The callback has already exchanged the code on the server.")
+    account = replace_once(account, "typeof selectedIncident==='function'?selectedIncident():null",
+                           'window.BbaPublicOriginal?.selectedIncident() ?? null')
     assets['legacy-account.js'] = account.encode()
     assets['integration.js'] = (ASSET_ROOT / 'landing03-integration.js').read_bytes()
     assets['integration.css'] = (ASSET_ROOT / 'landing03-integration.css').read_bytes()
@@ -159,15 +227,14 @@ def preview_assets(archive):
     assets['typography.css'] = (ASSET_ROOT / 'landing03-typography.css').read_bytes()
     assets['signalroom.css'] = (ASSET_ROOT / 'landing03-signalroom.css').read_bytes()
     assets['signalroom.js'] = (ASSET_ROOT / 'landing03-signalroom.js').read_bytes()
-    for name in ('immersive.css', 'immersive-scene.js', 'immersive-story.js'):
+    for name in ('immersive.css', 'immersive-story.js'):
         assets[name] = (ASSET_ROOT / f'landing03-{name}').read_bytes()
     for name in ('identity.css', 'identity.js'):
         assets[name] = (ASSET_ROOT / f'landing03-{name}').read_bytes()
     assets['dual.css'] = (ASSET_ROOT / 'landing03-dual.css').read_bytes()
-    vendor = ('three.module.min.js', 'three.core.min.js', 'GLTFLoader.js', 'BufferGeometryUtils.js', 'three-license.txt')
-    assets.update({f'vendor/{name}': (ASSET_ROOT / 'vendor' / name).read_bytes() for name in vendor})
-    assets.update({f'models/{file.name}': file.read_bytes() for file in (ASSET_ROOT / 'models').iterdir()
-                   if file.is_file() and file.suffix in {'.glb', '.jpg', '.png', '.webp', '.txt'}})
+    assets['public-original.js'] = original_public_script()
+    original_css = (ASSET_ROOT / 'style.css').read_text(encoding='utf-8')
+    assets['public-original.css'] = ('@scope (.l03-original) {\n' + original_css + '\n}').encode()
     assets.update({f'fonts/{name}': (ASSET_ROOT / 'fonts' / name).read_bytes() for name in FONTS})
     assets['workspaces.js'] = (ASSET_ROOT / 'landing03-workspaces.js').read_bytes()
     assets['download/'] = (ASSET_ROOT / 'landing03-download.html').read_bytes()
@@ -227,9 +294,9 @@ def check_preview(app):
     for path in (PREFIX, PREFIX + 'personal', PREFIX + 'enterprise', PREFIX + 'download/',
                  PREFIX + 'fonts/inter.woff2', PREFIX + 'chart.js', PREFIX + 'flight-motion.js',
                  PREFIX + 'signalroom.js', PREFIX + 'signalroom.css',
-                 PREFIX + 'immersive.css', PREFIX + 'immersive-scene.js', PREFIX + 'immersive-story.js',
+                 PREFIX + 'immersive.css', PREFIX + 'immersive-story.js', PREFIX + 'public-original.js',
                  PREFIX + 'identity.css', PREFIX + 'identity.js', PREFIX + 'dual.css',
-                 PREFIX + 'models/origin-jet.glb', PREFIX + 'models/intelligence-falcon.glb'):
+                 PREFIX + 'night-flight.jpg', PREFIX + 'public-original.css'):
         environ = {'PATH_INFO': path}
         setup_testing_defaults(environ)
         response = []

@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="signalroom.css">
   <link rel="stylesheet" href="immersive.css">
   <link rel="stylesheet" href="identity.css">
+  <link rel="stylesheet" href="public-original.css">
   <link rel="stylesheet" href="dual.css">
 </head>
 <body id="l03-root">
@@ -23,8 +24,6 @@
       <a class="sr-brand" href="/landing-03/" data-home><img src="/favicon.svg" width="44" height="44" alt="BBA"><span>PC BLACK<br>BOX AI</span></a>
       <div class="navlinks">
         <a href="#story"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg><span data-en="Explore" data-ar="استكشف">Explore</span></a>
-        <a href="/landing-03/personal" data-l03-public-overview="personal"><svg class="icon" aria-hidden="true"><use href="#i-device"/></svg><span data-en="Personal" data-ar="للأفراد">Personal</span></a>
-        <a href="/landing-03/enterprise" data-l03-public-overview="enterprise"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg><span data-en="Enterprise" data-ar="للشركات">Enterprise</span></a>
         <a href="#intelligence"><svg class="icon" aria-hidden="true"><use href="#i-ai"/></svg><span>SAKER AI</span></a>
         <a href="download/" id="l03-windows-download">Windows download</a>
       </div>
@@ -36,6 +35,15 @@
         </div>
       </div>
       <div class="navright">
+        <details class="sr-menu">
+          <summary data-en="BBA menu" data-ar="قائمة BBA">BBA menu</summary>
+          <div class="sr-menu-links">
+            <a href="/landing-03/personal" data-l03-public-overview="personal" data-en="Personal" data-ar="للأفراد">Personal</a>
+            <a href="/landing-03/enterprise" data-l03-public-overview="enterprise" data-en="Enterprise" data-ar="للشركات">Enterprise</a>
+            <button id="bba-top-devices" type="button" aria-haspopup="dialog"><span id="bba-top-devices-label">My devices</span></button>
+            <button type="button" data-cinema-workspace="Settings" data-en="Settings" data-ar="الإعدادات">Settings</button>
+          </div>
+        </details>
         <button id="lang" class="sr-text" type="button">العربية</button>
         <button id="l03-sign-in" class="sr-text" type="button" aria-haspopup="dialog">Sign in</button>
         <button id="openApp" class="primary" type="button" data-t="Open workspace">Open workspace</button>
@@ -43,12 +51,25 @@
       </div>
     </nav>
   </header>
+  <nav class="sr-public sr-progress" aria-label="Page chapters" data-en-label="Page chapters" data-ar-label="فصول الصفحة">
+    <div class="sr-frame sr-progress-inner">
+      <progress id="sr-progress" max="1000" value="0" aria-label="Scroll progress" data-en-label="Scroll progress" data-ar-label="تقدّم التمرير"></progress>
+      <details class="sr-menu sr-chapters">
+        <summary><span id="sr-chapter-number" dir="ltr">01</span><span id="sr-chapter-title">The Origin</span></summary>
+        <div class="sr-menu-links">
+          <a href="#origin"><span aria-hidden="true">01</span><span data-en="The Origin" data-ar="البداية">The Origin</span></a>
+          <a href="#story"><span aria-hidden="true">02</span><span data-en="The Data" data-ar="البيانات">The Data</span></a>
+          <a href="#intelligence"><span aria-hidden="true">03</span><span data-en="The Intelligence" data-ar="التحليل">The Intelligence</span></a>
+          <a href="#product-entry"><span aria-hidden="true">04</span><span data-en="The Product" data-ar="المنتج">The Product</span></a>
+        </div>
+      </details>
+    </div>
+  </nav>
   <main>
     <section id="origin" class="sr-public ig-hero dual-origin" aria-labelledby="ig-title">
       <div class="ig-hero-light" aria-hidden="true"></div>
-      <div class="ig-hero-grid" aria-hidden="true"></div>
       <div class="sr-frame ig-hero-layout">
-        <div class="intro">
+        <div class="intro" data-ig-portal>
           <p class="eyebrow"><span class="dual-index" aria-hidden="true">01</span><span data-hero-label data-en="The Origin" data-ar="البداية">The Origin</span></p>
           <h1 id="ig-title"><span data-hero="first">What happened</span><br> <span data-hero="second">inside?</span></h1>
           <p data-hero="summary">Follow a recorded signal from the first change in performance to the evidence behind it.</p>
@@ -57,22 +78,8 @@
             <a class="sr-inline ig-direct" href="#story" data-cinema-entry><span data-en="Open workspace" data-ar="افتح مساحة العمل">Open workspace</span><span aria-hidden="true">↗</span></a>
           </div>
         </div>
-        <figure class="ig-hero-art dual-model" data-ig-portal data-dual-model="jet" aria-labelledby="dual-jet-label">
-          <div class="dual-optics" aria-hidden="true"></div>
-          <img class="dual-poster" src="models/origin-jet.webp" alt="" width="1600" height="940" fetchpriority="high">
-          <canvas id="ig-object" aria-hidden="true"></canvas>
-          <figcaption class="ig-art-caption" id="dual-jet-label">
-            <span data-en="F‑15 Eagle · aviation reference" data-ar="F‑15 Eagle · مرجع من الطيران">F‑15 Eagle · aviation reference</span>
-          </figcaption>
-        </figure>
       </div>
     </section>
-    <nav class="sr-public dual-route sr-frame" aria-label="BBA product story" data-en-label="BBA product story" data-ar-label="قصة BBA">
-      <a href="#origin"><span aria-hidden="true">01</span><span data-en="The Origin" data-ar="البداية">The Origin</span></a>
-      <a href="#story"><span aria-hidden="true">02</span><span data-en="The Data" data-ar="البيانات">The Data</span></a>
-      <a href="#intelligence"><span aria-hidden="true">03</span><span data-en="The Intelligence" data-ar="التحليل">The Intelligence</span></a>
-      <a href="#product-entry"><span aria-hidden="true">04</span><span data-en="The Product" data-ar="المنتج">The Product</span></a>
-    </nav>
     <section id="story" class="sr-public ig-story dual-data" aria-labelledby="ig-story-title">
       <div class="sr-frame">
         <header class="ig-story-heading">
@@ -154,15 +161,11 @@
         </div>
       </div>
     </section>
+    <div class="sr-public l03-original sr-frame" data-original-demo hidden aria-label="Demonstration readings" data-en-label="Demonstration readings" data-ar-label="القراءات التجريبية">
+      <!-- BBA original data -->
+    </div>
     <section id="intelligence" class="sr-public dual-intelligence" aria-labelledby="dual-intelligence-title">
       <div class="sr-frame dual-intelligence-layout">
-        <figure class="ig-hero-art dual-model dual-model-bird" data-dual-model="falcon" data-ig-portal aria-labelledby="dual-falcon-label">
-          <div class="dual-optics" aria-hidden="true"></div>
-          <img class="dual-poster" src="models/intelligence-falcon.webp" alt="" width="1600" height="940" loading="lazy">
-          <figcaption class="ig-art-caption" id="dual-falcon-label">
-            <span data-en="Peregrine falcon · visual symbol" data-ar="صقر الشاهين · رمز بصري">Peregrine falcon · visual symbol</span>
-          </figcaption>
-        </figure>
         <div class="dual-intelligence-copy">
           <p class="dual-overline"><span class="dual-index" aria-hidden="true">03</span><span data-en="The Intelligence" data-ar="التحليل">The Intelligence</span></p>
           <img class="dual-saker-logo" src="saker-official.jpg" width="52" height="52" alt="SAKER AI — الحُرّ" loading="lazy">
@@ -172,6 +175,12 @@
         </div>
       </div>
     </section>
+    <div class="sr-public l03-original sr-frame" data-original-demo hidden aria-label="Demonstration incident and diagnostic" data-en-label="Demonstration incident and diagnostic" data-ar-label="الحوادث والتشخيص التجريبي">
+      <!-- BBA original intelligence -->
+    </div>
+    <div class="sr-public l03-original sr-frame">
+      <!-- BBA original privacy -->
+    </div>
     <section id="product-entry" class="sr-public dual-product-entry" aria-labelledby="dual-product-title">
       <div class="sr-frame dual-product-inner" data-ig-portal>
         <div class="dual-product-lines" aria-hidden="true"></div>
@@ -200,30 +209,12 @@
         </div>
       </div>
     </section>
-    <section class="sr-public ig-editions" aria-labelledby="sr-editions-title">
-      <div class="sr-frame">
-        <h2 id="sr-editions-title" data-en="Choose your point of view." data-ar="اختر مساحة عملك.">Choose your point of view.</h2>
-        <div class="ig-edition-links">
-          <a href="/landing-03/personal" data-l03-public-overview="personal">
-            <span>Personal</span>
-            <p data-en="Recorded performance and incidents for your device." data-ar="أداء جهازك المسجّل والحوادث المرتبطة فيه.">Recorded performance and incidents for your device.</p>
-            <span class="ig-edition-arrow" aria-hidden="true">↗</span>
-          </a>
-          <a href="/landing-03/enterprise" data-l03-public-overview="enterprise">
-            <span>Enterprise</span>
-            <p data-en="An operations preview for device inventory and security events." data-ar="معاينة لإدارة جرد الأجهزة وأحداث الأمان.">An operations preview for device inventory and security events.</p>
-            <span class="ig-edition-arrow" aria-hidden="true">↗</span>
-          </a>
-        </div>
-      </div>
-    </section>
   </main>
   <footer class="sr-public sr-footer sr-frame">
     <div><strong>BBA</strong><p data-en="We monitor your device, not your life." data-ar="نراقب جهازك، مو حياتك.">We monitor your device, not your life.</p></div>
     <nav aria-label="Product information" data-en-label="Product information" data-ar-label="معلومات المنتج">
       <a href="/privacy" data-en="Privacy" data-ar="الخصوصية">Privacy</a>
       <a href="/terms" data-en="Terms" data-ar="الشروط">Terms</a>
-      <a href="models/attribution.txt" data-en="Model credits" data-ar="مصادر المجسّمات">Model credits</a>
     </nav>
   </footer>
   <div class="detail" id="detail" hidden>
@@ -234,6 +225,9 @@
     </section>
   </div>
   <input type="file" id="logfile" accept=".json,application/json" hidden>
+  <div class="sr-public l03-original sr-original-overlays">
+    <!-- BBA original overlays -->
+  </div>
   <!-- BBA account dialog -->
   <script src="mvp.js" defer></script>
   <script src="workspaces.js" defer></script>
@@ -241,10 +235,10 @@
   <script src="integration.js" defer></script>
   <script src="chart.js" defer></script>
   <script src="flight-motion.js" defer></script>
-  <script src="immersive-scene.js" defer></script>
   <script src="immersive-story.js" defer></script>
   <script src="identity.js" defer></script>
   <script src="signalroom.js" defer></script>
+  <script src="public-original.js" defer></script>
   <script src="legacy-account.js" defer></script>
 </body>
 </html>

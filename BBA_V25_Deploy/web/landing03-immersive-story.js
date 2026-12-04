@@ -77,16 +77,62 @@
   if (location.hash === '#ig-evidence') show(2);
   if (location.hash === '#ig-replay') show(1);
 
-  const chapterLinks = [...document.querySelectorAll('.dual-route a')];
-  const chapterObserver = new IntersectionObserver(entries => {
-    const current = entries.find(entry => entry.isIntersecting);
-    if (!current) return;
-    for (const link of chapterLinks) {
-      if (link.hash === '#' + current.target.id) link.setAttribute('aria-current','location');
+  const rail = document.querySelector('.sr-progress');
+  const progress = document.getElementById('sr-progress');
+  const number = document.getElementById('sr-chapter-number');
+  const title = document.getElementById('sr-chapter-title');
+  const chapters = [...rail.querySelectorAll('a')].map(link => ({link, section:document.querySelector(link.hash)}));
+  let pendingFrame = 0;
+
+  function paintProgress() {
+    pendingFrame = 0;
+    if (document.body.classList.contains('workspace-open')) return;
+    const threshold = rail.getBoundingClientRect().bottom + 24;
+    const scrollRange = document.documentElement.scrollHeight - innerHeight;
+    progress.value = scrollRange > 0 ? scrollY / scrollRange * progress.max : 0;
+    let active = chapters[0];
+    for (const item of chapters) {
+      if (item.section.getBoundingClientRect().top <= threshold) active = item;
+    }
+    if (scrollRange > 0 && scrollY >= scrollRange - 2) active = chapters.at(-1);
+    for (const {link} of chapters) {
+      if (link === active.link) link.setAttribute('aria-current','location');
       else link.removeAttribute('aria-current');
     }
-  }, {rootMargin:'-18% 0px -67% 0px'});
-  for (const link of chapterLinks) chapterObserver.observe(document.querySelector(link.hash));
+    number.textContent = active.link.firstElementChild.textContent;
+    title.textContent = active.link.lastElementChild.textContent;
+  }
+
+  function scheduleProgress() {
+    if (!pendingFrame) pendingFrame = requestAnimationFrame(paintProgress);
+  }
+  window.addEventListener('scroll', scheduleProgress, {passive:true});
+  const observer = new ResizeObserver(scheduleProgress);
+  observer.observe(document.querySelector('main'));
+  observer.observe(rail);
+  document.addEventListener('bba:cockpit-render', scheduleProgress);
+  new MutationObserver(scheduleProgress).observe(document.documentElement, {attributes:true, attributeFilter:['lang']});
+  scheduleProgress();
+
+  const menus = [...document.querySelectorAll('details.sr-menu')];
+  document.addEventListener('click', event => {
+    for (const menu of menus) {
+      if (menu.open && (!menu.contains(event.target) || event.target.closest('.sr-menu-links :is(a,button)'))) menu.open = false;
+    }
+  });
+  document.addEventListener('keydown', event => {
+    const menu = event.target.closest('details.sr-menu[open]');
+    if (event.key !== 'Escape' || !menu) return;
+    menu.open = false;
+    menu.querySelector('summary').focus();
+  });
+  for (const {link, section} of chapters) {
+    link.addEventListener('click', () => {
+      const heading = section.querySelector('h1,h2');
+      heading.tabIndex = -1;
+      heading.focus({preventScroll:true});
+    });
+  }
 
   function localize() {
     const arabic = document.documentElement.lang === 'ar';

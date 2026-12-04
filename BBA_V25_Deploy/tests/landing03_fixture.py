@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, os.environ.get('BBA_FIXTURE_APP_ROOT') or str(Path(__file__).resolve().parents[1]))
+os.environ.pop('GROQ_API_KEY', None)
 
 import account_api
 import landing03_preview
@@ -25,6 +26,9 @@ def client_session(name):
 
 
 class Peer:
+    def __init__(self):
+        self.archives = {name: {} for name in USERS}
+
     def __call__(self, path, body=None, token=None, method='POST'):
         body = body or {}
         if path == '/auth/v1/token?grant_type=password':
@@ -50,10 +54,31 @@ class Peer:
             return {}
         if path == '/rest/v1/rpc/bba_memory':
             action = body['p_action']
+            archived = self.archives[owner]
+            data = body['p_data']
             if action == 'list':
-                return {'profile': {}, 'preferences': {}, 'devices': [], 'incidents': []}
-            if action == 'read' and body['p_data']['id'] == f'fixture-report-{owner}':
-                return {'id': f'fixture-report-{owner}'}
+                return {'profile': {}, 'preferences': {}, 'devices': [],
+                        'incidents': [row['incident'] for row in archived.values()]}
+            if action == 'save':
+                ident = data['id']
+                report = {'incident': {'id': ident, 'scenario': data['scenario'],
+                                       'created_at': data['samples'][0]['recorded_at']},
+                          'samples': [dict(row, sample_index=index)
+                                      for index, row in enumerate(data['samples'])],
+                          'report': {'status': 'demo'}}
+                archived[ident] = report
+                previous_id = f'00000000-0000-4000-8000-00000000000{1 if owner == "alice" else 2}'
+                archived.setdefault(previous_id, {
+                    'incident': dict(report['incident'], id=previous_id, scenario='normal'),
+                    'samples': [dict(row, cpu=24) for row in report['samples']],
+                    'report': {'status': 'demo'},
+                })
+                return {'id': ident}
+            if action == 'read':
+                if data['id'] == f'fixture-report-{owner}':
+                    return {'id': f'fixture-report-{owner}'}
+                if data['id'] in archived:
+                    return archived[data['id']]
             raise account_api.ApiError(403, 'denied')
         raise AssertionError(f'Unconfigured fixture route: {path}')
 

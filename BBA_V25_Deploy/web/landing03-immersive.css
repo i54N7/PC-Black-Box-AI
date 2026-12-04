@@ -94,43 +94,6 @@ body:has(.ig-hero).workspace-open.light .sr-header { --paper-ink: #1b1d2c; --pap
 .ig-forward:hover > span:last-child:not(:first-child) { transform: translateY(3px); }
 .ig-direct { color: var(--ig-ink); gap: .45rem; padding-inline: .15rem; }
 
-.ig-hero-art {
-  position: relative;
-  display: grid;
-  place-items: center;
-  min-inline-size: 0;
-  min-block-size: 24rem;
-  block-size: clamp(27rem,66vh,42.5rem);
-  isolation: isolate;
-  background: radial-gradient(circle,#96d3a823, #7765bf14 39%,transparent 61%);
-}
-.ig-hero-art canvas { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; z-index: 2; }
-.ig-halo {
-  position: absolute; inline-size: 88%; max-inline-size: 38rem; aspect-ratio: 1;
-  inset-block-start: 50%; inset-inline-start: 50%;
-  translate: -50% -52%;
-  background: radial-gradient(circle,#cbdce610 42%,transparent 42.3%,transparent 54%,#b2caff35 54.2%,transparent 54.5%,transparent 62%,#b2caff45 62.2%,transparent 62.5%);
-  border-radius: 50%;
-}
-:root[dir="rtl"] .ig-halo { translate: 50% -52%; }
-.ig-halo::before, .ig-halo::after { content: ''; position: absolute; inset: 5%; border-radius: 50%; border: 1px dashed #b3c4e640; }
-.ig-halo::after { inset: 15%; border-style: solid; border-color: #bbcfff20; transform: scaleY(.69) rotate(28deg); }
-.ig-fallback-shape {
-  inline-size: 52%; aspect-ratio: 1; position: relative; border-radius: 50%;
-  border: 1px solid #c6d8e491;
-  background:
-    radial-gradient(circle,#323855 20%,#151c35 43%,#e0f898 44%,#344e3d 45%,#3e4d66 46%,transparent 47%),
-    repeating-conic-gradient(from 12deg,#69829c 0deg 4deg,#4c657a 4deg 8deg);
-  box-shadow: -.8rem .85rem 0 #324263,-1.7rem 1.45rem 0 #1e2a43,-2.2rem 2.4rem 3rem #060a1b;
-  transform: rotateX(27deg) rotateY(-19deg) rotate(-22deg);
-}
-.ig-scene-ready .ig-fallback-shape { display: none; }
-.ig-art-caption {
-  position: absolute; z-index: 3; inset-inline-end: 0; inset-block-end: .55rem;
-  display: flex; align-items: center; gap: .7rem;
-  color: #cdd8ed; font-size: var(--label-size); line-height: 1.4;
-}
-
 .ig-story {
   padding-block: clamp(3.75rem,8vw,9rem);
   background:
@@ -305,7 +268,6 @@ body:has(.ig-hero).workspace-open .sr-product .sr-personal-chart { border-radius
 @media (max-width: 54rem) {
   .ig-hero { min-block-size: 0; }
   .ig-hero-layout { grid-template-columns: minmax(0,1fr); gap: .1rem; padding-block: 2.7rem 1rem; }
-  .ig-hero-art { block-size: clamp(19rem,69vw,31rem); min-block-size: 0; }
   .ig-hero .intro { max-inline-size: 40rem; }
   .ig-chapter { min-block-size: auto; }
   .ig-chapter h3 { max-inline-size: none; }
@@ -322,7 +284,6 @@ body:has(.ig-hero).workspace-open .sr-product .sr-personal-chart { border-radius
 @media (max-width: 36rem) {
   .ig-hero .intro h1 { font-size: clamp(2.85rem,11vw,4.2rem); }
   .ig-hero .ctas { gap: .4rem 1rem; }
-  .ig-hero-art { margin-inline: -1rem; }
   .ig-art-caption { inset-inline-end: .85rem; }
   .ig-chapter { padding: 1rem; }
   .ig-record .sr-instrument { padding: .85rem; }

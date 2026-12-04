@@ -308,13 +308,15 @@
     if (trigger && !(trigger.matches('a') && (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey))) {
       event.preventDefault();
       event.stopImmediatePropagation();
+      const menu = trigger.closest('details.sr-menu');
+      if (menu) menu.open = false;
       const workspaceView = trigger.dataset.cinemaWorkspace;
       const mode = workspaceView ? (edition === 'enterprise' ? 'enterprise' : 'personal') : current.mode;
       const timestamp = trigger.dataset.evidenceTime ||
         (workspaceView === 'Incident replay' && mode !== 'enterprise' ? publicSample?.[reading]?.timestamp : null);
       const view = trigger.id === 'sakerExplore' ? 'SAKER AI' :
         trigger.dataset.evidenceTime ? 'Incident replay' :
-        workspaceView && mode === 'enterprise' ? 'Devices' : workspaceView;
+        workspaceView === 'Incident replay' && mode === 'enterprise' ? 'Devices' : workspaceView;
       const navigate = () => {
         if (mode !== current.mode) document.querySelector(`.switch [data-mode="${mode}"]`).click();
         openView(view, timestamp);

@@ -95,19 +95,6 @@ body:has(.ig-hero) :is(.ig-forward,.navright button,.navlinks a,.ig-steps button
   background-image: linear-gradient(#a4c5cf18 1px,transparent 1px),linear-gradient(90deg,#a4c5cf18 1px,transparent 1px);
 }
 .ig-hero .sr-live-mark { box-shadow: 0 0 .7rem #7ac9c25a; }
-.ig-hero-art { background: radial-gradient(ellipse at 52% 45%,#83aeb526,transparent 62%); }
-.ig-halo {
-  background: radial-gradient(circle,transparent 50%,#bedad73d 50.15%,transparent 50.5%,transparent 60%,#bedad72d 60.3%,transparent 60.6%);
-  max-inline-size: 37rem;
-}
-.ig-halo::before, .ig-halo::after { border-color: #9ab9be38; }
-.ig-hero-art .ig-fallback-shape {
-  inline-size: min(69%,27rem); aspect-ratio: 1.02; border: 0; border-radius: 0; box-shadow: none;
-  background: linear-gradient(142deg,#b3c5c7,#546f7a 56%,#25404d);
-  clip-path: polygon(19% 19%,30% 7%,48% 2%,65% 6%,72% 15%,76% 24%,89% 32%,97% 41%,96% 51%,91% 55%,91% 48%,86% 43%,72% 39%,68% 53%,64% 68%,66% 83%,57% 97%,39% 95%,9% 91%,20% 77%,7% 80%,17% 64%,6% 67%,15% 52%,10% 53%,17% 43%,16% 30%);
-  transform: rotate(-7deg);
-}
-.ig-art-caption { color: var(--bba-muted); }
 .ig-story {
   background: radial-gradient(ellipse at 8% 5%,#2e4c543e,transparent 55%),var(--bba-canvas);
 }

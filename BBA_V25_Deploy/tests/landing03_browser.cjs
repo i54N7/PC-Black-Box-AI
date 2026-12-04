@@ -284,11 +284,10 @@ async function motionCase(browser, backend, viewport, label) {
     const page = await context.newPage();
     await open(page);
     await page.waitForFunction(()=>document.body.classList.contains('sr-motion'));
-    await page.locator('[data-dual-model="jet"].ig-scene-ready').waitFor();
     assert(!await page.locator('#product').isVisible());
-    const initial=await page.locator('#ig-object').getAttribute('data-pose');
-    await page.mouse.wheel(0,165);
-    await page.waitForFunction(before=>scrollY>0 && document.getElementById('ig-object').dataset.pose!==before,initial);
+    const initial=await page.locator('#sr-progress').evaluate(node=>node.value);
+    await page.mouse.wheel(0,185);
+    await page.waitForFunction(before=>scrollY>0 && document.getElementById('sr-progress').value>Number(before),initial);
     await page.evaluate(()=>window.scrollTo(0,0));
     const sample = await page.evaluate(async () => {
       const start = scrollY;
@@ -307,10 +306,11 @@ async function motionCase(browser, backend, viewport, label) {
         p95Ms:Number(intervals[Math.ceil(intervals.length*0.95)-1].toFixed(1))};
     });
     const originalProduct = await page.locator('#product').elementHandle();
-    await page.locator('[data-dual-model="falcon"]').scrollIntoViewIfNeeded();
-    await page.locator('[data-dual-model="falcon"].ig-scene-ready').waitFor();
-    assert.equal(await page.locator('.ig-scene-ready').count(),1);
-    assert.equal(await page.locator('[data-dual-model="falcon"] #ig-object').count(),1);
+    await page.evaluate(()=>document.getElementById('intelligence').scrollIntoView());
+    await waitText(button(page,'sr-chapter-number'),'03');
+    await page.evaluate(()=>window.scrollTo(0,0));
+    await waitText(button(page,'sr-chapter-number'),'01');
+    assert(!audit.requests.some(url=>/models\/|\/vendor\/|immersive-scene/.test(url)));
     await page.locator('#product-entry [data-cinema-entry]').click();
     assert(await originalProduct.evaluate(node=>node===document.getElementById('product')));
     await page.waitForFunction(()=>document.documentElement.dataset.flightTransition==='enter');
@@ -318,7 +318,7 @@ async function motionCase(browser, backend, viewport, label) {
       await page.waitForFunction(()=>document.getAnimations().some(animation=>animation.animationName==='ig-portal-wipe'));
     }
     await page.waitForFunction(()=>document.body.classList.contains('workspace-open')&&!document.documentElement.dataset.flightTransition);
-    assert.equal(await page.locator('.ig-scene-ready').count(),0);
+    assert(!await page.locator('.sr-progress').isVisible());
     const performance = page.locator('#sidebar [data-view="Performance"]');
     await performance.click();
     await page.waitForFunction(()=>document.querySelector('.sr-indicator').getAnimations().length>0);
@@ -347,7 +347,7 @@ async function motionCase(browser, backend, viewport, label) {
     await page.waitForFunction(()=>!document.body.classList.contains('sr-motion'));
     assert.deepEqual(audit.errors,[]);
     assert.deepEqual(audit.unexpected,[]);
-    console.log(`PASS immersive ${label}: projected object responds to scroll, shared layout, tabs, keyboard chart, reduced-motion, benchmark pause, CSP; rAF ${JSON.stringify(sample)}`);
+    console.log(`PASS immersive ${label}: scroll progress, reverse chapter navigation, no 3D requests, shared layout, tabs, keyboard chart, reduced-motion, benchmark pause, CSP; rAF ${JSON.stringify(sample)}`);
   } finally { await context.close(); }
 }
 
@@ -400,15 +400,11 @@ async function motionFallbackCase(browser,backend) {
   try {
     await context.addInitScript(()=>{
       Object.defineProperty(document,'startViewTransition',{value:undefined});
-      const contextFor = HTMLCanvasElement.prototype.getContext;
-      HTMLCanvasElement.prototype.getContext = function (...args) {
-        return this.id === 'ig-object' ? null : contextFor.apply(this,args);
-      };
     });
     const audit=await attach(context,backend);
     const page=await context.newPage();
     await open(page);
-    assert(await page.locator('.dual-poster').first().isVisible());
+    assert(audit.requests.includes('/landing-03/night-flight.jpg'));
     const shared=await page.locator('#product').elementHandle();
     await page.locator('.intro [data-cinema-entry]').click();
     await page.waitForFunction(()=>document.body.classList.contains('workspace-open')
@@ -417,8 +413,100 @@ async function motionFallbackCase(browser,backend) {
     await page.waitForFunction(()=>!document.body.classList.contains('workspace-open')&&!document.documentElement.dataset.flightTransition);
     assert(await shared.evaluate(node=>node===document.getElementById('product')));
     assert.deepEqual(audit.errors,[]);
-    console.log('PASS Product fallback: static artwork, measured FLIP and mid-transition return');
+    console.log('PASS Product fallback: approved original background, measured FLIP and mid-transition return');
   } finally {await context.close();}
+}
+
+async function originalPublicCase(browser,backend) {
+  const context=await browser.newContext({viewport:{width:1920,height:1080},reducedMotion:'reduce',acceptDownloads:true});
+  try {
+    const audit=await attach(context,backend);
+    const page=await context.newPage();
+    page.on('dialog',modal=>modal.accept());
+    await open(page);
+    await button(page,'ai-launch').click();
+    await waitText(button(page,'ai-messages'),'I’m SAKER');
+    await button(page,'agent-toggle').click();
+    assert.equal(await button(page,'agent-toggle').getAttribute('aria-pressed'),'true');
+    await button(page,'agent-toggle').click();
+    await page.locator('[data-ai-question="health"]').click();
+    await page.waitForFunction(()=>!document.querySelector('#ai-send').disabled);
+    assert.equal(await page.locator('#ai-messages .ai-message').count()>=2,true);
+    await page.keyboard.press('Escape');
+    await button(page,'ai-panel').waitFor({state:'hidden'});
+
+    await page.locator('#logs').scrollIntoViewIfNeeded();
+    await page.waitForFunction(()=>document.querySelector('#log-record').getAttribute('aria-pressed')==='true');
+    assert.equal(await page.locator('#log-gauges .gauge').count(),3);
+    await button(page,'log-record').click();
+    const count=await page.locator('#log-body tr').count();
+    await button(page,'log-sample').click();
+    assert.equal(await page.locator('#log-body tr').count(),count);
+    await button(page,'log-record').click();
+    assert(await page.locator('#log-body tr').count()>count);
+    await button(page,'log-record').click();
+
+    await button(page,'test-alert').click();
+    await button(page,'alert-toast').waitFor();
+    await button(page,'reset-alert').click();
+    await button(page,'scenario').selectOption('unknown');
+    await button(page,'diagnose').click();
+    assert((await button(page,'diagnostic').textContent()).length>30);
+
+    await button(page,'replay-capture').click();
+    await button(page,'replay-detail').waitFor();
+    await button(page,'replay-run').click();
+    const end=await button(page,'replay-time').textContent();
+    await button(page,'replay-slider').press('Home');
+    assert.notEqual(await button(page,'replay-time').textContent(),end);
+    const localExport=page.waitForEvent('download');
+    await button(page,'replay-report').click();
+    assert.match((await localExport).suggestedFilename(),/\.txt$/i);
+    await button(page,'clear-logs').click();
+    assert.equal(await page.locator('#log-body tr').count(),0);
+    assert.equal(await page.locator('#fields code').count(),6);
+
+    await login(page);
+    await button(page,'back').click();
+    assert(!await button(page,'logs').isVisible());
+    await button(page,'ai-launch').click();
+    assert(await button(page,'ai-panel').isVisible());
+    const chatRequest=page.waitForRequest(request=>new URL(request.url()).pathname==='/api/chat');
+    await button(page,'ai-input').fill('What is BBA?');
+    await button(page,'ai-send').click();
+    const chat=await chatRequest;
+    assert(!('telemetry' in chat.postDataJSON()));
+    assert(!(await chat.allHeaders()).cookie);
+    assert(!chat.postData().includes('@bba.test'));
+    await page.keyboard.press('Escape');
+    await page.locator('.navright details.sr-menu summary').press('Enter');
+    await button(page,'bba-top-devices').click();
+    await dialog(page).waitFor();
+    assert.equal(await button(page,'cloud-tab-devices').getAttribute('aria-selected'),'true');
+    await button(page,'cloud-tab-archive').click();
+    await button(page,'cloud-save').click();
+    await waitText(button(page,'cloud-status'),'Incident, samples and report saved.');
+    await button(page,'cloud-read').click();
+    await page.waitForFunction(()=>/^[0-9a-f]{64}$/.test(document.querySelector('#smart-hash').textContent));
+    assert.match(await button(page,'smart-meta').textContent(),/Samples/);
+    await button(page,'intel-compare').selectOption({index:1});
+    await button(page,'intel-compare-run').click();
+    await button(page,'intel-delta').waitFor();
+    assert.match(await button(page,'intel-delta').textContent(),/CPU/);
+    const txt=page.waitForEvent('download');
+    await button(page,'cloud-download').click();
+    assert.match((await txt).suggestedFilename(),/\.txt$/i);
+    const pdf=page.waitForEvent('download');
+    await button(page,'smart-pdf').click();
+    assert.match((await pdf).suggestedFilename(),/\.pdf$/i);
+    await button(page,'bba-account-close').click();
+    await page.locator('.navright details.sr-menu summary').press('Enter');
+    await page.locator('.sr-menu-links [data-cinema-workspace="Settings"]').click();
+    assert.equal(await page.locator('#sidebar [aria-current="page"]').getAttribute('data-view'),'Settings');
+    assert.deepEqual(audit.errors,[]);
+    assert.deepEqual(audit.unexpected,[]);
+    console.log('PASS original public controls: Log, Alerts, Diagnostic, Replay, SAKER, data fields, account handoff, archive, fingerprint and PDF/TXT');
+  } finally { await context.close(); }
 }
 
 async function overviewsCase(browser, backend, viewport, label) {
@@ -427,15 +515,19 @@ async function overviewsCase(browser, backend, viewport, label) {
     const audit = await attach(context,backend);
     const page = await context.newPage();
     await open(page);
-    const edition = name => page.locator(`.navlinks [data-l03-public-overview="${name}"]`);
-    await edition('personal').click();
+    const edition = async name => {
+      const menu=page.locator('.navright details.sr-menu');
+      await menu.locator('summary').press('Enter');
+      await menu.locator(`[data-l03-public-overview="${name}"]`).click();
+    };
+    await edition('personal');
     assert.equal(new URL(page.url()).pathname,'/landing-03/personal');
     assert.equal(await page.title(),'BBA Personal');
     const range=page.locator('#sr-range');
     await range.waitFor();
     assert(await page.locator('.sr-trace').isVisible());
     assert(!await page.locator('.sr-hosts').isVisible());
-    assert(!await page.locator('#origin [data-dual-model]').isVisible());
+    assert(!await page.locator('#origin canvas').isVisible());
     assert(await range.isEnabled());
     const end=await range.getAttribute('aria-valuetext');
     await range.press('Home');
@@ -453,14 +545,14 @@ async function overviewsCase(browser, backend, viewport, label) {
     assert.equal(await page.locator('.cinema-reading').textContent(), selectedTime);
     await button(page,'back').click();
     await button(page,'lang').click();
-    await edition('enterprise').click();
+    await edition('enterprise');
     assert.equal(new URL(page.url()).pathname,'/landing-03/enterprise');
     await page.waitForFunction(()=>document.documentElement.dir==='rtl');
     assert.equal(await page.title(),'BBA Enterprise');
     const endpoint=page.locator('.sr-hosts button').nth(1);
     await endpoint.click();
     assert(!await page.locator('.sr-trace').isVisible());
-    assert(!await page.locator('#origin [data-dual-model]').isVisible());
+    assert(!await page.locator('#origin canvas').isVisible());
     assert.equal(await endpoint.locator('[data-endpoint-status]').getAttribute('data-endpoint-status'),'Needs review');
     assert.equal(await endpoint.getAttribute('aria-pressed'),'true');
     assert((await page.locator('#sr-value').textContent()).includes('IT-SRV-01'));
@@ -607,10 +699,7 @@ async function backendCases(backend) {
 
 (async()=>{
   const backend=fixture();
-  const gpuFlags=process.env.BBA_BROWSER_GPU==='d3d11'
-    ? ['--use-angle=d3d11'] : ['--use-angle=swiftshader','--enable-unsafe-swiftshader'];
-  const browser=await chromium.launch({headless:true,executablePath:process.env.BBA_CHROMIUM,
-    args:gpuFlags});
+  const browser=await chromium.launch({headless:true,executablePath:process.env.BBA_CHROMIUM});
   try {
     await fs.mkdir(OUTPUT,{recursive:true});
     await backendCases(backend);
@@ -626,6 +715,7 @@ async function backendCases(backend) {
     await productRoundTrip(browser,backend,{width:1920,height:1080},false);
     await productRoundTrip(browser,backend,{width:390,height:844},true);
     await motionFallbackCase(browser,backend);
+    await originalPublicCase(browser,backend);
     console.log(`PASS integration verification, Chromium ${browser.version()}`);
   } finally { await browser.close(); backend.close(); }
 })().catch((error)=>{console.error(error);process.exitCode=1;});
