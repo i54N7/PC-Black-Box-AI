@@ -846,13 +846,42 @@ async function strictCorrections(browser,backend,mobile) {
       assert(!cleared.from);
       console.log(`PASS B ${label} ${from} ? ${to}: overlapping fields, different velocities, paused and reversible at matched scroll offsets`);
     }
-    for (const selector of ['.sr-trace-wrap','.sr-readout','#logs .log-live','#logs .table-wrap',
-      '#alert-list','#diagnostic','#fields','#incident-replay']) {
-      assert.equal(await page.locator(selector).evaluate(node=>getComputedStyle(node).animationName),'sr-content-arrive',selector);
+    const motionRoles=[
+      ['.ig-story-heading h2','sr-title-arrive'],['#logs .story-intro p','sr-content-arrive'],
+      ['.sr-trace [data-trace="cpu"]','sr-trace-arrive'],['#log-gauges .gauge svg','sr-instrument-arrive'],
+      ['.sr-readout output','sr-value-arrive'],['#incident-replay h2','sr-title-arrive'],
+      ['#fields > div','sr-content-arrive'],['#dual-intelligence-title','sr-title-arrive'],['#dual-product-title','sr-title-arrive'],
+    ];
+    for (const [selector,animation] of motionRoles) {
+      assert.equal(await page.locator(selector).first().evaluate(node=>getComputedStyle(node).animationName),animation,selector);
     }
+    assert.equal(await page.locator('#logs .table-wrap').evaluate(node=>getComputedStyle(node).animationName),'none');
+    assert.equal(await page.locator('#logs .table-wrap').getAttribute('tabindex'),'0');
+    assert.equal(await page.locator('#logs .table-wrap').evaluate(node=>getComputedStyle(node).overscrollBehaviorY),'auto');
+
+    const report=await page.evaluate(async ()=>{
+      const chart=document.querySelector('.sr-trace-wrap');
+      const traces=[...chart.querySelectorAll('[data-trace]')];
+      const target=scrollY+chart.getBoundingClientRect().top;
+      const capture=async fraction=>{
+        scrollTo({top:Math.round(target-innerHeight*fraction),behavior:'instant'});
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+        return traces.map(el=>{const css=getComputedStyle(el);return [css.maskPosition,Number(css.opacity)];});
+      };
+      const first=await capture(.83);
+      const middle=await capture(.58);
+      const last=await capture(.3);
+      const reverse=await capture(.58);
+      return {first,middle,last,reverse};
+    });
+    assert.notDeepEqual(report.first,report.middle);
+    assert.notDeepEqual(report.middle,report.last);
+    assert.deepEqual(report.middle,report.reverse);
+    assert(report.middle.some(([position,alpha])=>alpha>.76 && position!=='100% 50%'),JSON.stringify(report));
+
     await page.emulateMedia({reducedMotion:'reduce'});
     await page.waitForFunction(()=>!document.body.classList.contains('sr-motion'));
-    assert.equal(await page.locator('#logs .log-live').evaluate(node=>getComputedStyle(node).animationName),'none');
+    assert.equal(await page.locator('#log-gauges .gauge svg').first().evaluate(node=>getComputedStyle(node).animationName),'none');
     await page.evaluate(async ()=>{
       const target=document.getElementById('story');
       scrollTo({top:scrollY+target.getBoundingClientRect().top-innerHeight*.59,behavior:'instant'});
@@ -1032,11 +1061,12 @@ async function workspaceRefinement(browser,backend,mobile) {
     const review=await scrollY();
     const getPanel=selector=>page.locator(selector).evaluate(node=>{
       const css=getComputedStyle(node);
-      return {radius:parseFloat(css.borderRadius),border:parseFloat(css.borderTopWidth),fill:css.backgroundColor};
+      return {radius:parseFloat(css.borderRadius),border:parseFloat(css.borderTopWidth),fill:css.backgroundColor,light:css.backgroundImage,depth:css.boxShadow};
     });
     for(const selector of ['#content .metrics','#content .panel:has(.chart)','#l03-mvp']){
       const style=await getPanel(selector);
-      assert(style.radius>=12&&style.border===1&&/\/ 0\.[78]/.test(style.fill),selector+' '+JSON.stringify(style));
+      assert(style.radius>=18&&style.radius<=22&&style.border===1&&/\/ 0\.[5-7]/.test(style.fill)
+        &&style.light.includes('radial-gradient')&&style.light.includes('linear-gradient')&&style.depth.includes('inset'),selector+' '+JSON.stringify(style));
     }
     await nativeScroll(120);
     await page.waitForFunction(y=>scrollY>y+52,review);

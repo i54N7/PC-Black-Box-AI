@@ -77,6 +77,18 @@
   if (location.hash === '#ig-evidence') show(2);
   if (location.hash === '#ig-replay') show(1);
 
+  // The live recorder keeps its bounded table and native scroll chaining.
+  const logTable = document.querySelector('#logs .table-wrap');
+  if (logTable) {
+    logTable.tabIndex = 0;
+    logTable.setAttribute('role', 'region');
+    const label = logTable.closest('.story-section').querySelector('.story-intro h3');
+    if (label) {
+      label.id ||= 'sr-log-title';
+      logTable.setAttribute('aria-labelledby', label.id);
+    }
+  }
+
   const rail = document.querySelector('.sr-progress');
   const progress = document.getElementById('sr-progress');
   const number = document.getElementById('sr-chapter-number');
@@ -131,11 +143,11 @@
     }
 
     // The lead and trailing fields have different scroll velocities through the overlap.
-    const lift = Math.min(102, distance * .18, innerWidth * .14);
+    const lift = Math.min(118, distance * .205, innerWidth * .14);
     incoming.style.setProperty('--sr-overlap', overlap);
     incoming.style.setProperty('--sr-band', distance + 'px');
-    incoming.style.setProperty('--sr-front-y', distance * (.53 - progress * 1.05) + 'px');
-    incoming.style.setProperty('--sr-back-y', distance * (.56 * progress - .2) + 'px');
+    incoming.style.setProperty('--sr-front-y', distance * (.60 - progress * 1.22) + 'px');
+    incoming.style.setProperty('--sr-back-y', distance * (.69 * progress - .25) + 'px');
     incoming.style.setProperty('--sr-heading-y', -lift * overlap + 'px');
     incoming.style.setProperty('--sr-visual-y', -lift * Math.sin(Math.PI * progress ** 1.4) * .53 + 'px');
     outgoing.style.setProperty('--sr-recede', overlap);
