@@ -61,7 +61,7 @@ def build(approved, output):
     for name in APP_FILES:
         shutil.copyfile(APP_ROOT / name, app / name)
     for file in sorted((APP_ROOT / 'web').rglob('*')):
-        if file.is_file() and file.suffix in ('.html', '.css', '.js', '.svg', '.jpg', '.png', '.woff2', '.txt'):
+        if file.is_file() and file.suffix in ('.html', '.css', '.js', '.svg', '.jpg', '.png', '.webp', '.glb', '.woff2', '.txt'):
             target = app / file.relative_to(APP_ROOT)
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(file, target)

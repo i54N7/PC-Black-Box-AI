@@ -284,11 +284,11 @@ async function motionCase(browser, backend, viewport, label) {
     const page = await context.newPage();
     await open(page);
     await page.waitForFunction(()=>document.body.classList.contains('sr-motion'));
-    await page.locator('.ig-hero-art.ig-scene-ready').waitFor();
+    await page.locator('[data-dual-model="jet"].ig-scene-ready').waitFor();
     assert(!await page.locator('#product').isVisible());
-    const initial=await page.locator('#ig-object').evaluate(node=>node.toDataURL());
+    const initial=await page.locator('#ig-object').getAttribute('data-pose');
     await page.mouse.wheel(0,165);
-    await page.waitForFunction(before=>scrollY>0 && document.getElementById('ig-object').toDataURL()!==before,initial);
+    await page.waitForFunction(before=>scrollY>0 && document.getElementById('ig-object').dataset.pose!==before,initial);
     await page.evaluate(()=>window.scrollTo(0,0));
     const sample = await page.evaluate(async () => {
       const start = scrollY;
@@ -307,14 +307,18 @@ async function motionCase(browser, backend, viewport, label) {
         p95Ms:Number(intervals[Math.ceil(intervals.length*0.95)-1].toFixed(1))};
     });
     const originalProduct = await page.locator('#product').elementHandle();
-    await page.locator('#ig-tab-replay').click();
-    await page.locator('#ig-replay button[data-cinema-workspace]').click();
+    await page.locator('[data-dual-model="falcon"]').scrollIntoViewIfNeeded();
+    await page.locator('[data-dual-model="falcon"].ig-scene-ready').waitFor();
+    assert.equal(await page.locator('.ig-scene-ready').count(),1);
+    assert.equal(await page.locator('[data-dual-model="falcon"] #ig-object').count(),1);
+    await page.locator('#product-entry [data-cinema-entry]').click();
     assert(await originalProduct.evaluate(node=>node===document.getElementById('product')));
     await page.waitForFunction(()=>document.documentElement.dataset.flightTransition==='enter');
     if (await page.evaluate(()=>typeof document.startViewTransition === 'function')) {
       await page.waitForFunction(()=>document.getAnimations().some(animation=>animation.animationName==='ig-portal-wipe'));
     }
     await page.waitForFunction(()=>document.body.classList.contains('workspace-open')&&!document.documentElement.dataset.flightTransition);
+    assert.equal(await page.locator('.ig-scene-ready').count(),0);
     const performance = page.locator('#sidebar [data-view="Performance"]');
     await performance.click();
     await page.waitForFunction(()=>document.querySelector('.sr-indicator').getAnimations().length>0);
@@ -404,7 +408,7 @@ async function motionFallbackCase(browser,backend) {
     const audit=await attach(context,backend);
     const page=await context.newPage();
     await open(page);
-    assert(await page.locator('.ig-fallback-shape').isVisible());
+    assert(await page.locator('.dual-poster').first().isVisible());
     const shared=await page.locator('#product').elementHandle();
     await page.locator('.intro [data-cinema-entry]').click();
     await page.waitForFunction(()=>document.body.classList.contains('workspace-open')
@@ -597,7 +601,8 @@ async function backendCases(backend) {
 
 (async()=>{
   const backend=fixture();
-  const browser=await chromium.launch({headless:true,executablePath:process.env.BBA_CHROMIUM});
+  const browser=await chromium.launch({headless:true,executablePath:process.env.BBA_CHROMIUM,
+    args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
   try {
     await fs.mkdir(OUTPUT,{recursive:true});
     await backendCases(backend);

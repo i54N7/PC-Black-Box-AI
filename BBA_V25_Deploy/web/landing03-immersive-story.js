@@ -74,12 +74,19 @@
     });
   }
   story.querySelector('[data-ig-next]').addEventListener('click', () => show(1, true));
-  document.querySelector('[data-ig-jump]').addEventListener('click', event => {
-    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    show(2);
-  });
   if (location.hash === '#ig-evidence') show(2);
   if (location.hash === '#ig-replay') show(1);
+
+  const chapterLinks = [...document.querySelectorAll('.dual-route a')];
+  const chapterObserver = new IntersectionObserver(entries => {
+    const current = entries.find(entry => entry.isIntersecting);
+    if (!current) return;
+    for (const link of chapterLinks) {
+      if (link.hash === '#' + current.target.id) link.setAttribute('aria-current','location');
+      else link.removeAttribute('aria-current');
+    }
+  }, {rootMargin:'-18% 0px -67% 0px'});
+  for (const link of chapterLinks) chapterObserver.observe(document.querySelector(link.hash));
 
   function localize() {
     const arabic = document.documentElement.lang === 'ar';

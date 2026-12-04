@@ -14,8 +14,8 @@
   const edition = body.dataset.overview ?? 'home';
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const labels = {
-    home: ['What happened', 'inside?', 'Follow a recorded signal from the first change in performance to the evidence behind it.',
-      'وش صار', 'داخل جهازك؟', 'تتبّع الإشارة المسجّلة من أول تغيّر في الأداء إلى الأدلة اللي تشرح سياقه.'],
+    home: ['Every incident', 'leaves a trace.', 'Aviation taught us the value of recording what happened. BBA brings that idea to device performance and incident review.',
+      'كل حادث', 'يترك أثر.', 'من الطيران أخذنا فكرة تسجيل اللي صار. BBA يطبّقها على أداء الجهاز ومراجعة الحوادث.'],
     personal: ['When did it', 'change?', 'Inspect recorded CPU, GPU, and memory readings. Replay the instant that needs a closer look.',
       'متى تغيّر', 'أداء جهازك؟', 'تفحّص قراءات المعالج والرسوم والذاكرة، وأعد عرض اللحظة اللي تحتاج مراجعة.'],
     enterprise: ['See the fleet.', 'Find the exception.', 'Review endpoint health and the devices that need attention in a labeled sample fleet.',
@@ -298,7 +298,7 @@
       const workspaceView = trigger.dataset.cinemaWorkspace;
       const mode = workspaceView ? (edition === 'enterprise' ? 'enterprise' : 'personal') : current.mode;
       const timestamp = trigger.dataset.evidenceTime ||
-        (workspaceView && mode !== 'enterprise' ? publicSample?.[reading]?.timestamp : null);
+        (workspaceView === 'Incident replay' && mode !== 'enterprise' ? publicSample?.[reading]?.timestamp : null);
       const view = trigger.id === 'sakerExplore' ? 'SAKER AI' :
         trigger.dataset.evidenceTime ? 'Incident replay' :
         workspaceView && mode === 'enterprise' ? 'Devices' : workspaceView;

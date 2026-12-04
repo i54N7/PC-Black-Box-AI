@@ -1,0 +1,23 @@
+BBA · 3D model credits / مصادر المجسّمات
+
+F-15 Model by AConnorB
+Source: https://sketchfab.com/3d-models/f-15-model-f945dc1fc12e4fd9a3c88a9676ff60a0
+License: Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+Adaptations: isolated the airframe and canopy, excluded external stores and landing gear,
+centered and scaled the mesh, resized textures, and rendered new lighting, perspective and a still.
+Depicts a generic F-15 Eagle. The scene presents aviation as an inspiration for BBA.
+
+Peregrine Falcon In Flight by restore50
+Source: https://sketchfab.com/3d-models/peregrine-falcon-in-flight-9edec05e5117454eb74373a6dfdc30e9
+License: Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+The author labels the model as generated with AI.
+Adaptations: centered and scaled the mesh, reduced triangle count, resized textures,
+and rendered a metallic finish, new lighting, perspective and a still.
+Depicts a peregrine falcon, used as a visual symbol. The official SAKER mark is separate.
+
+Three.js r180
+Source: https://github.com/mrdoob/three.js/tree/r180
+License: MIT, included at ../vendor/three-license.txt
+The GLTFLoader and BufferGeometryUtils imports use local files.

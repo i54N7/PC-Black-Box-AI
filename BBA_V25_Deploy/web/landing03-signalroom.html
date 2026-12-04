@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="signalroom.css">
   <link rel="stylesheet" href="immersive.css">
   <link rel="stylesheet" href="identity.css">
+  <link rel="stylesheet" href="dual.css">
 </head>
 <body id="l03-root">
   <!-- BBA symbols -->
@@ -24,7 +25,7 @@
         <a href="#story"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg><span data-en="Explore" data-ar="استكشف">Explore</span></a>
         <a href="/landing-03/personal" data-l03-public-overview="personal"><svg class="icon" aria-hidden="true"><use href="#i-device"/></svg><span data-en="Personal" data-ar="للأفراد">Personal</span></a>
         <a href="/landing-03/enterprise" data-l03-public-overview="enterprise"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg><span data-en="Enterprise" data-ar="للشركات">Enterprise</span></a>
-        <a href="#ig-evidence" data-ig-jump="2"><svg class="icon" aria-hidden="true"><use href="#i-ai"/></svg><span>SAKER AI</span></a>
+        <a href="#intelligence"><svg class="icon" aria-hidden="true"><use href="#i-ai"/></svg><span>SAKER AI</span></a>
         <a href="download/" id="l03-windows-download">Windows download</a>
       </div>
       <div class="br-editions">
@@ -43,12 +44,12 @@
     </nav>
   </header>
   <main>
-    <section class="sr-public ig-hero" aria-labelledby="ig-title">
+    <section id="origin" class="sr-public ig-hero dual-origin" aria-labelledby="ig-title">
       <div class="ig-hero-light" aria-hidden="true"></div>
       <div class="ig-hero-grid" aria-hidden="true"></div>
       <div class="sr-frame ig-hero-layout">
         <div class="intro">
-          <p class="eyebrow"><span class="sr-live-mark" aria-hidden="true"></span><span data-en="PC Black Box AI" data-ar="الصندوق الأسود لجهازك">PC Black Box AI</span></p>
+          <p class="eyebrow"><span class="dual-index" aria-hidden="true">01</span><span data-en="The Origin" data-ar="البداية">The Origin</span></p>
           <h1 id="ig-title"><span data-hero="first">What happened</span><br><span data-hero="second">inside?</span></h1>
           <p data-hero="summary">Follow a recorded signal from the first change in performance to the evidence behind it.</p>
           <div class="ctas">
@@ -56,20 +57,29 @@
             <a class="sr-inline ig-direct" href="#story" data-cinema-entry><span data-en="Open workspace" data-ar="افتح مساحة العمل">Open workspace</span><span aria-hidden="true">↗</span></a>
           </div>
         </div>
-        <figure class="ig-hero-art" data-ig-portal>
-          <div class="ig-halo" aria-hidden="true"></div>
-          <div class="ig-fallback-shape" aria-hidden="true"></div>
+        <figure class="ig-hero-art dual-model" data-ig-portal data-dual-model="jet" aria-labelledby="dual-jet-label">
+          <div class="dual-optics" aria-hidden="true"></div>
+          <img class="dual-poster" src="models/origin-jet.webp" alt="" width="1180" height="700" fetchpriority="high">
           <canvas id="ig-object" aria-hidden="true"></canvas>
-          <figcaption class="ig-art-caption">
-            <span data-en="SAKER falcon · original 3D sculpture" data-ar="صقر الحُرّ · مجسّم ثلاثي الأبعاد أصلي">SAKER falcon · original 3D sculpture</span>
+          <figcaption class="ig-art-caption" id="dual-jet-label">
+            <span data-en="F‑15 Eagle · aviation reference" data-ar="F‑15 Eagle · مرجع من الطيران">F‑15 Eagle · aviation reference</span>
           </figcaption>
         </figure>
       </div>
     </section>
-    <section id="story" class="sr-public ig-story" aria-labelledby="ig-story-title">
+    <nav class="sr-public dual-route sr-frame" aria-label="BBA product story" data-en-label="BBA product story" data-ar-label="قصة BBA">
+      <a href="#origin"><span aria-hidden="true">01</span><span data-en="The Origin" data-ar="البداية">The Origin</span></a>
+      <a href="#story"><span aria-hidden="true">02</span><span data-en="The Data" data-ar="البيانات">The Data</span></a>
+      <a href="#intelligence"><span aria-hidden="true">03</span><span data-en="The Intelligence" data-ar="التحليل">The Intelligence</span></a>
+      <a href="#product-entry"><span aria-hidden="true">04</span><span data-en="The Product" data-ar="المنتج">The Product</span></a>
+    </nav>
+    <section id="story" class="sr-public ig-story dual-data" aria-labelledby="ig-story-title">
       <div class="sr-frame">
         <header class="ig-story-heading">
-          <h2 id="ig-story-title" data-en="Follow a moment through BBA." data-ar="تتبّع لحظة داخل BBA.">Follow a moment through BBA.</h2>
+          <div>
+            <p class="dual-overline"><span class="dual-index" aria-hidden="true">02</span><span data-en="The Data" data-ar="البيانات">The Data</span></p>
+            <h2 id="ig-story-title" data-en="Find the moment." data-ar="حدّد لحظة التغيّر.">Find the moment.</h2>
+          </div>
           <p data-en="Explore the sample on the page, then carry the selected reading into the workspace." data-ar="جرّب العيّنة هنا، ثم افتح القراءة اللي اخترتها داخل مساحة العمل.">Explore the sample on the page, then carry the selected reading into the workspace.</p>
         </header>
         <div class="ig-console">
@@ -144,6 +154,33 @@
         </div>
       </div>
     </section>
+    <section id="intelligence" class="sr-public dual-intelligence" aria-labelledby="dual-intelligence-title">
+      <div class="sr-frame dual-intelligence-layout">
+        <figure class="ig-hero-art dual-model dual-model-bird" data-dual-model="falcon" data-ig-portal aria-labelledby="dual-falcon-label">
+          <div class="dual-optics" aria-hidden="true"></div>
+          <img class="dual-poster" src="models/intelligence-falcon.webp" alt="" width="1180" height="700" loading="lazy">
+          <figcaption class="ig-art-caption" id="dual-falcon-label">
+            <span data-en="Peregrine falcon · visual symbol" data-ar="صقر الشاهين · رمز بصري">Peregrine falcon · visual symbol</span>
+          </figcaption>
+        </figure>
+        <div class="dual-intelligence-copy">
+          <p class="dual-overline"><span class="dual-index" aria-hidden="true">03</span><span data-en="The Intelligence" data-ar="التحليل">The Intelligence</span></p>
+          <img class="dual-saker-logo" src="saker-official.jpg" width="52" height="52" alt="SAKER AI — الحُرّ" loading="lazy">
+          <h2 id="dual-intelligence-title" data-en="Read the evidence." data-ar="اقرأ الأدلة.">Read the evidence.</h2>
+          <p data-en="SAKER connects a finding to the recorded reading behind it. Open that instant in Replay and check what happened around it." data-ar="يربط الحُرّ النتيجة بالقراءة اللي تستند عليها. افتح نفس اللحظة في إعادة العرض وراجع وش صار قبلها وبعدها.">SAKER connects a finding to the recorded reading behind it. Open that instant in Replay and check what happened around it.</p>
+          <button type="button" class="outline" data-cinema-workspace="SAKER AI" data-en="Open SAKER" data-ar="افتح الحُرّ">Open SAKER</button>
+        </div>
+      </div>
+    </section>
+    <section id="product-entry" class="sr-public dual-product-entry" aria-labelledby="dual-product-title">
+      <div class="sr-frame dual-product-inner" data-ig-portal>
+        <div class="dual-product-lines" aria-hidden="true"></div>
+        <p class="dual-overline"><span class="dual-index" aria-hidden="true">04</span><span data-en="The Product" data-ar="المنتج">The Product</span></p>
+        <h2 id="dual-product-title" data-en="Step into BBA." data-ar="ادخل مساحة BBA.">Step into BBA.</h2>
+        <p data-en="Explore recorded performance, the incident timeline, and SAKER in the workspace." data-ar="استعرض الأداء المسجّل، وسجل الحوادث، والحُرّ من مساحة العمل.">Explore recorded performance, the incident timeline, and SAKER in the workspace.</p>
+        <button type="button" class="primary ig-forward" data-cinema-entry data-en="Open workspace" data-ar="افتح مساحة العمل">Open workspace</button>
+      </div>
+    </section>
     <section id="product" class="showcase sr-product" tabindex="-1" aria-label="BBA product workspace" data-en-label="BBA product workspace" data-ar-label="مساحة عمل BBA">
       <div id="shell" class="shell" data-mode="personal">
         <aside class="side" id="sidebar" aria-label="Workspace navigation" data-en-label="Workspace navigation" data-ar-label="التنقل في مساحة العمل"></aside>
@@ -186,6 +223,7 @@
     <nav aria-label="Product information" data-en-label="Product information" data-ar-label="معلومات المنتج">
       <a href="/privacy" data-en="Privacy" data-ar="الخصوصية">Privacy</a>
       <a href="/terms" data-en="Terms" data-ar="الشروط">Terms</a>
+      <a href="models/attribution.txt" data-en="Model credits" data-ar="مصادر المجسّمات">Model credits</a>
     </nav>
   </footer>
   <div class="detail" id="detail" hidden>

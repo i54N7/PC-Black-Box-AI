@@ -23,7 +23,8 @@ INLINE_STYLE = re.compile(r' style="([^"]*)"')
 STYLED_TAG = re.compile(r'<[A-Za-z][^<>]* style="[^"]*"[^<>]*>')
 SERIES = ('#74c8cb', '#80a8e2', '#b2a5d3')
 MIME = {'html': 'text/html; charset=utf-8', 'js': 'application/javascript; charset=utf-8',
-        'css': 'text/css; charset=utf-8', 'jpg': 'image/jpeg', 'woff2': 'font/woff2'}
+        'css': 'text/css; charset=utf-8', 'jpg': 'image/jpeg', 'png': 'image/png', 'webp': 'image/webp',
+        'glb': 'model/gltf-binary', 'txt': 'text/plain; charset=utf-8', 'woff2': 'font/woff2'}
 PREVIEW_CSP = public_app.CSP + "; font-src 'self'"
 FONTS = ('inter.woff2', 'plex-ar-400.woff2', 'plex-ar-600.woff2', 'plex-ar-700.woff2')
 
@@ -162,6 +163,11 @@ def preview_assets(archive):
         assets[name] = (ASSET_ROOT / f'landing03-{name}').read_bytes()
     for name in ('identity.css', 'identity.js'):
         assets[name] = (ASSET_ROOT / f'landing03-{name}').read_bytes()
+    assets['dual.css'] = (ASSET_ROOT / 'landing03-dual.css').read_bytes()
+    vendor = ('three.module.min.js', 'three.core.min.js', 'GLTFLoader.js', 'BufferGeometryUtils.js', 'three-license.txt')
+    assets.update({f'vendor/{name}': (ASSET_ROOT / 'vendor' / name).read_bytes() for name in vendor})
+    assets.update({f'models/{file.name}': file.read_bytes() for file in (ASSET_ROOT / 'models').iterdir()
+                   if file.is_file() and file.suffix in {'.glb', '.jpg', '.png', '.webp', '.txt'}})
     assets.update({f'fonts/{name}': (ASSET_ROOT / 'fonts' / name).read_bytes() for name in FONTS})
     assets['workspaces.js'] = (ASSET_ROOT / 'landing03-workspaces.js').read_bytes()
     assets['download/'] = (ASSET_ROOT / 'landing03-download.html').read_bytes()
@@ -222,7 +228,8 @@ def check_preview(app):
                  PREFIX + 'fonts/inter.woff2', PREFIX + 'chart.js', PREFIX + 'flight-motion.js',
                  PREFIX + 'signalroom.js', PREFIX + 'signalroom.css',
                  PREFIX + 'immersive.css', PREFIX + 'immersive-scene.js', PREFIX + 'immersive-story.js',
-                 PREFIX + 'identity.css', PREFIX + 'identity.js'):
+                 PREFIX + 'identity.css', PREFIX + 'identity.js', PREFIX + 'dual.css',
+                 PREFIX + 'models/origin-jet.glb', PREFIX + 'models/intelligence-falcon.glb'):
         environ = {'PATH_INFO': path}
         setup_testing_defaults(environ)
         response = []
