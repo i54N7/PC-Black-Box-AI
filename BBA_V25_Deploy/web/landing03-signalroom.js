@@ -18,8 +18,8 @@
       'كل حادث', 'يترك أثر.', 'من الطيران أخذنا فكرة تسجيل اللي صار. BBA يطبّقها على أداء الجهاز ومراجعة الحوادث.'],
     personal: ['When did it', 'change?', 'Inspect recorded CPU, GPU, and memory readings. Replay the instant that needs a closer look.',
       'متى تغيّر', 'أداء جهازك؟', 'تفحّص قراءات المعالج والرسوم والذاكرة، وأعد عرض اللحظة اللي تحتاج مراجعة.'],
-    enterprise: ['See the fleet.', 'Find the exception.', 'Review endpoint health and the devices that need attention in a labeled sample fleet.',
-      'شوف حالة أجهزتك.', 'واعرف وش يحتاج متابعة.', 'استعرض حالة الأجهزة وحدد اللي تحتاج متابعة. هالبيانات عيّنة توضيحية.'],
+    enterprise: ['See the fleet.', 'Find the exception.', 'Review endpoint health and identify the devices that need attention in the sample below.',
+      'أجهزة المؤسسة', 'وحالة كل جهاز.', 'استعرض حالة الأجهزة وحدد اللي تحتاج متابعة ضمن العيّنة التوضيحية أدناه.'],
   };
 
   let current = {};
@@ -71,6 +71,16 @@
     for (const [index, part] of ['first', 'second', 'summary'].entries()) {
       document.querySelector(`[data-hero="${part}"]`).textContent = copy[offset + index];
     }
+    if (edition === 'personal') {
+      document.querySelector('[data-hero-label]').textContent = 'BBA Personal';
+      document.querySelector('[data-hero-jump]').textContent = locale('Open the recording', 'افتح التسجيل');
+      byId('ig-story-title').textContent = locale('Review recorded performance', 'راجع الأداء المسجّل');
+    } else if (edition === 'enterprise') {
+      document.querySelector('[data-hero-label]').textContent = 'BBA Enterprise';
+      document.querySelector('[data-hero-jump]').textContent = locale('View sample devices', 'اعرض عيّنة الأجهزة');
+      byId('ig-story-title').textContent = locale('Inspect the sample fleet', 'استعرض عيّنة الأجهزة');
+      byId('sr-range-label').textContent = locale('Sample endpoint', 'جهاز من العيّنة');
+    }
     for (const link of document.querySelectorAll('[data-l03-public-overview]')) {
       const target = link.dataset.l03PublicOverview;
       link.href = '/landing-03/' + target + (ar ? '?lang=ar' : '');
@@ -113,7 +123,9 @@
     if (publicSample === rows && instrumentLanguage === root.lang) return;
     instrumentLanguage = root.lang;
     const available = rows.length > 0;
-    const source = available ? locale('Illustrative recording', 'تسجيل توضيحي') : locale('No recording', 'ما فيه تسجيل');
+    const source = enterprise
+      ? (available ? locale('Illustrative inventory', 'جرد توضيحي') : locale('No sample inventory', 'ما فيه عيّنة جرد'))
+      : (available ? locale('Illustrative recording', 'تسجيل توضيحي') : locale('No recording', 'ما فيه تسجيل'));
     document.querySelector('[data-instrument="source"]').textContent = source;
     document.querySelector('[data-instrument="title"]').textContent = enterprise ?
       locale('Endpoint status', 'حالة الأجهزة') : locale('Performance trace', 'مسار الأداء');
@@ -121,7 +133,7 @@
     status.hidden = !enterprise;
     status.textContent = locale('Inventory', 'الجرد');
     document.querySelector('.sr-signal-legend').hidden = enterprise;
-    trace.hidden = enterprise || !available;
+    trace.toggleAttribute('hidden', enterprise || !available);
     hosts.hidden = !enterprise || !available;
     document.querySelector('.sr-trace-empty').hidden = available;
     if (rows !== publicSample) {
@@ -142,6 +154,7 @@
         identifier.textContent = name;
         identifier.dir = 'ltr';
         const state = document.createElement('span');
+        state.dataset.endpointStatus = status;
         state.textContent = locale(status, arabic[status] ?? status);
         button.append(identifier, state);
         return button;

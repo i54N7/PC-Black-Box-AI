@@ -49,11 +49,11 @@
       <div class="ig-hero-grid" aria-hidden="true"></div>
       <div class="sr-frame ig-hero-layout">
         <div class="intro">
-          <p class="eyebrow"><span class="dual-index" aria-hidden="true">01</span><span data-en="The Origin" data-ar="البداية">The Origin</span></p>
-          <h1 id="ig-title"><span data-hero="first">What happened</span><br><span data-hero="second">inside?</span></h1>
+          <p class="eyebrow"><span class="dual-index" aria-hidden="true">01</span><span data-hero-label data-en="The Origin" data-ar="البداية">The Origin</span></p>
+          <h1 id="ig-title"><span data-hero="first">What happened</span><br> <span data-hero="second">inside?</span></h1>
           <p data-hero="summary">Follow a recorded signal from the first change in performance to the evidence behind it.</p>
           <div class="ctas">
-            <a class="primary ig-forward" href="#story"><span data-en="Follow the signal" data-ar="تتبّع الإشارة">Follow the signal</span><span aria-hidden="true">↓</span></a>
+            <a class="primary ig-forward" href="#story"><span data-hero-jump data-en="Follow the signal" data-ar="تتبّع الإشارة">Follow the signal</span><span aria-hidden="true">↓</span></a>
             <a class="sr-inline ig-direct" href="#story" data-cinema-entry><span data-en="Open workspace" data-ar="افتح مساحة العمل">Open workspace</span><span aria-hidden="true">↗</span></a>
           </div>
         </div>
@@ -112,7 +112,7 @@
         </div>
         <div class="sr-readout">
           <div>
-            <label for="sr-range" data-en="Recorded instant" data-ar="اللحظة المسجلة">Recorded instant</label>
+            <label id="sr-range-label" for="sr-range" data-en="Recorded instant" data-ar="اللحظة المسجلة">Recorded instant</label>
             <output id="sr-reading" for="sr-range" dir="ltr">—</output>
           </div>
           <input id="sr-range" type="range" dir="ltr" min="0" max="0" value="0" disabled>

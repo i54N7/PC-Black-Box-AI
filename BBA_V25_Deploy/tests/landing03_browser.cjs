@@ -433,6 +433,9 @@ async function overviewsCase(browser, backend, viewport, label) {
     assert.equal(await page.title(),'BBA Personal');
     const range=page.locator('#sr-range');
     await range.waitFor();
+    assert(await page.locator('.sr-trace').isVisible());
+    assert(!await page.locator('.sr-hosts').isVisible());
+    assert(!await page.locator('#origin [data-dual-model]').isVisible());
     assert(await range.isEnabled());
     const end=await range.getAttribute('aria-valuetext');
     await range.press('Home');
@@ -456,6 +459,9 @@ async function overviewsCase(browser, backend, viewport, label) {
     assert.equal(await page.title(),'BBA Enterprise');
     const endpoint=page.locator('.sr-hosts button').nth(1);
     await endpoint.click();
+    assert(!await page.locator('.sr-trace').isVisible());
+    assert(!await page.locator('#origin [data-dual-model]').isVisible());
+    assert.equal(await endpoint.locator('[data-endpoint-status]').getAttribute('data-endpoint-status'),'Needs review');
     assert.equal(await endpoint.getAttribute('aria-pressed'),'true');
     assert((await page.locator('#sr-value').textContent()).includes('IT-SRV-01'));
     assert(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth));
@@ -601,8 +607,10 @@ async function backendCases(backend) {
 
 (async()=>{
   const backend=fixture();
+  const gpuFlags=process.env.BBA_BROWSER_GPU==='d3d11'
+    ? ['--use-angle=d3d11'] : ['--use-angle=swiftshader','--enable-unsafe-swiftshader'];
   const browser=await chromium.launch({headless:true,executablePath:process.env.BBA_CHROMIUM,
-    args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+    args:gpuFlags});
   try {
     await fs.mkdir(OUTPUT,{recursive:true});
     await backendCases(backend);

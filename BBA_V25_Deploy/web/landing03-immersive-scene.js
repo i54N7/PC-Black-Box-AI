@@ -5,8 +5,8 @@
   const stages = [...document.querySelectorAll('[data-dual-model]')];
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const poses = {
-    jet:{asset:'origin-jet', start:[6.6,3.3,5.15], mid:[5.55,3.5,5.65], end:[3.15,5.5,6.05]},
-    falcon:{asset:'intelligence-falcon', start:[4.6,1.7,6.2], mid:[1.8,1.0,7.2], end:[-2.9,1.55,7.2]},
+    jet:{asset:'origin-jet', start:[6.1,3.45,5.4], mid:[5.4,4.4,5.5], end:[2.15,6.4,6.1]},
+    falcon:{asset:'intelligence-falcon', start:[3.6,1.55,6.75], mid:[.8,.44,7], end:[-2.7,1.65,6.8]},
   };
   const clamp = value => Math.max(0,Math.min(value,1));
   const mix = (a,b,t) => a+(b-a)*t;
@@ -25,11 +25,11 @@
 
   function studioEnvironment() {
     const studio=new three.Scene();
-    studio.background=new three.Color('#252d39');
+    studio.background=new three.Color('#1c2631');
     const softboxes=[
-      {color:'#e4f1ff', intensity:4, position:[-4,5,3], scale:[8,3.2]},
-      {color:'#9ac9e2', intensity:2.1, position:[3,1.7,-5], scale:[4.2,3.8]},
-      {color:'#fff1d4', intensity:1.7, position:[5,2,3], scale:[1.6,5]},
+      {color:'#e4f1ff', intensity:4.3, position:[-4,5,3], scale:[6.5,2.25]},
+      {color:'#9ac9e2', intensity:2.5, position:[3,1.7,-5], scale:[3.6,3.2]},
+      {color:'#fff1d4', intensity:1.25, position:[5,2,3], scale:[1.45,5]},
       {color:'#97b9c8', intensity:.45, position:[0,-4,0], scale:[12,12]},
     ];
     for (const {color,intensity,position,scale} of softboxes) {
@@ -61,18 +61,18 @@
     renderer.setClearColor(0x000000,0);
     renderer.outputColorSpace=three.SRGBColorSpace;
     renderer.toneMapping=three.ACESFilmicToneMapping;
-    renderer.toneMappingExposure=1.18;
+    renderer.toneMappingExposure=1.09;
     scene=new three.Scene();
     scene.environment=studioEnvironment();
-    scene.environmentIntensity=1.15;
+    scene.environmentIntensity=1.08;
     camera=new three.PerspectiveCamera(35,1,.1,60);
     loader=new GLTFLoader();
 
-    scene.add(new three.HemisphereLight('#c1d1de','#57606a',.72));
+    scene.add(new three.HemisphereLight('#c1d1de','#4a5260',.55));
     const lights=[
-      ['#f4f8ff',2.8,[-3,4,5]],
-      ['#b3d7f2',3.25,[2,3,-4]],
-      ['#ffe9c9',1.1,[5,1,3]],
+      ['#f4f8ff',2.3,[-3,4,5]],
+      ['#b3d7f2',3.65,[2,3,-4]],
+      ['#ffe9c9',.68,[5,1,3]],
     ];
     for (const [color,power,position] of lights) {
       const area=new three.DirectionalLight(color,power);
@@ -92,24 +92,25 @@
       for (const material of materials) {
         for (const map of [material.map,material.normalMap]) if (map) map.anisotropy=anisotropy;
         if (name==='falcon') {
-          material.color.set('#c9d5dc');
+          material.color.set('#dae1e6');
           material.emissiveIntensity=0;
           material.metalness=.55;
           material.metalnessMap=null;
-          material.roughness=.37;
+          material.roughness=.42;
           material.roughnessMap=null;
           material.normalScale.setScalar(.68);
         } else if (material.transparent) {
-          material.metalness=.62;
+          material.metalness=.43;
           material.metalnessMap=null;
-          material.roughness=.24;
+          material.roughness=.19;
           material.roughnessMap=null;
           material.envMapIntensity=1.55;
         } else {
-          material.color.set('#d7e1e9');
-          material.metalness=.48;
-          material.roughness=.73;
-          material.aoMapIntensity=1.12;
+          material.color.set('#99a8b3');
+          material.metalness=.57;
+          material.roughness=.62;
+          material.aoMapIntensity=1.36;
+          material.normalScale.setScalar(.92);
         }
       }
       if (name==='jet') {
@@ -135,7 +136,7 @@
     const pixelBudget=stillQuality?(mobile?285000:1120000):(mobile?155000:340000);
     const ratio=Math.min(devicePixelRatio||1,1.65,Math.sqrt(pixelBudget/(bounds.width*bounds.height)));
     const nextDensity=ratio*(stillQuality?1:resolutionScale);
-    const fov=mobile?37:selected.dataset.dualModel==='jet'?28:25;
+    const fov=selected.dataset.dualModel==='jet'?(mobile?32:28):(mobile?28:22);
     if (width===bounds.width && height===bounds.height && density===nextDensity && camera.fov===fov) return;
     width=bounds.width;
     height=bounds.height;
@@ -191,8 +192,8 @@
       distance*arc(1)+tiltY*.16,
       distance*arc(2),
     );
-    camera.lookAt(0,name==='jet'?-.26:.04,0);
-    camera.rotateZ(name==='jet'?mix(-.12,.04,progress):mix(-.21,.07,progress));
+    camera.lookAt(0,name==='jet'?-.22:.065,0);
+    camera.rotateZ(name==='jet'?mix(-.19,.035,progress):mix(-.18,.075,progress));
     for (const line of model.outlines) {
       line.material.opacity=.55*clamp((progress-.22)*2.2);
       line.visible=line.material.opacity>.015;

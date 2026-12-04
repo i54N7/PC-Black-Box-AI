@@ -6,7 +6,7 @@ License: Creative Commons Attribution 4.0 International
 https://creativecommons.org/licenses/by/4.0/
 Adaptations: isolated the airframe and canopy, excluded external stores and landing gear,
 centered and scaled the mesh, preserved the original color detail up to 4K, and rendered new
-studio lighting, reflections, camera framing and a still. The original normal and occlusion maps
+studio lighting, reflections, camera framing and a still, with revised slate toning. The original normal and occlusion maps
 are retained at up to 2K.
 Depicts a generic F-15 Eagle. The scene presents aviation as an inspiration for BBA.
 
@@ -17,7 +17,7 @@ https://creativecommons.org/licenses/by/4.0/
 The author labels the model as generated with AI.
 Adaptations: centered and scaled the original mesh without decimation, consolidated identical UV
 channels, resized textures to at most 2K, baked soft vertex occlusion, and rendered a metallic
-finish, studio lighting, reflections, camera framing and a still.
+finish, studio lighting, reflections, wider camera framing and a still.
 Depicts a peregrine falcon, used as a visual symbol. The official SAKER mark is separate.
 
 Three.js r180
