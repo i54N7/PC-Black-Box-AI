@@ -2,7 +2,7 @@
 const BbaFlightMotion = (() => {
   'use strict';
 
-  function create({ product, allowMotion, repaint, focus }) {
+  function create({ product, publicSource, allowMotion, repaint, focus }) {
     const root = document.documentElement;
     let current = null;
     let pending = null;
@@ -64,16 +64,18 @@ const BbaFlightMotion = (() => {
         return;
       }
 
-      const first = product.getBoundingClientRect();
+      const source = publicSource?.() ?? product;
+      const first = (open ? source : product).getBoundingClientRect();
       update();
-      const last = product.getBoundingClientRect();
-      const transform = getComputedStyle(product).transform;
+      const destination = open ? product : source;
+      const last = destination.getBoundingClientRect();
+      const transform = getComputedStyle(destination).transform;
       if (!first.width || !last.width || !first.height || !last.height) {
         finish(transaction);
         return;
       }
       const from = `translate(${first.left-last.left}px,${first.top-last.top}px) scale(${first.width/last.width},${first.height/last.height})`;
-      const animation = product.animate([
+      const animation = destination.animate([
         { transformOrigin:'top left', transform:from },
         { transformOrigin:'top left', transform },
       ], { duration:500, easing:'cubic-bezier(.22,.75,.2,1)' });

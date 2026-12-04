@@ -270,12 +270,12 @@ async function motionCase(browser, backend, viewport, label) {
     const page = await context.newPage();
     await open(page);
     await page.waitForFunction(()=>document.body.classList.contains('sr-motion'));
-    await page.locator('#product').evaluate(node=>window.scrollTo(0,node.offsetTop-innerHeight+36));
-    await page.waitForFunction(()=>getComputedStyle(document.querySelector('#product')).transform!=='none');
-    const initial=await page.locator('#product').evaluate(node=>getComputedStyle(node).transform);
-    await page.mouse.wheel(0,200);
-    await page.waitForFunction(before=>getComputedStyle(document.querySelector('#product')).transform!==before,initial);
-    await page.locator('#product').evaluate(node=>window.scrollTo(0,node.offsetTop-innerHeight+36));
+    await page.locator('.ig-hero-art.ig-scene-ready').waitFor();
+    assert(!await page.locator('#product').isVisible());
+    const initial=await page.locator('#ig-object').evaluate(node=>node.toDataURL());
+    await page.mouse.wheel(0,165);
+    await page.waitForFunction(before=>scrollY>0 && document.getElementById('ig-object').toDataURL()!==before,initial);
+    await page.evaluate(()=>window.scrollTo(0,0));
     const sample = await page.evaluate(async () => {
       const start = scrollY;
       const marks = [];
@@ -293,9 +293,13 @@ async function motionCase(browser, backend, viewport, label) {
         p95Ms:Number(intervals[Math.ceil(intervals.length*0.95)-1].toFixed(1))};
     });
     const originalProduct = await page.locator('#product').elementHandle();
-    await page.locator('.sr-bridge button').click();
+    await page.locator('#ig-tab-replay').click();
+    await page.locator('#ig-replay button[data-cinema-workspace]').click();
     assert(await originalProduct.evaluate(node=>node===document.getElementById('product')));
     await page.waitForFunction(()=>document.documentElement.dataset.flightTransition==='enter');
+    if (await page.evaluate(()=>typeof document.startViewTransition === 'function')) {
+      await page.waitForFunction(()=>document.getAnimations().some(animation=>animation.animationName==='ig-portal-wipe'));
+    }
     await page.waitForFunction(()=>document.body.classList.contains('workspace-open')&&!document.documentElement.dataset.flightTransition);
     const performance = page.locator('#sidebar [data-view="Performance"]');
     await performance.click();
@@ -325,7 +329,7 @@ async function motionCase(browser, backend, viewport, label) {
     await page.waitForFunction(()=>!document.body.classList.contains('sr-motion'));
     assert.deepEqual(audit.errors,[]);
     assert.deepEqual(audit.unexpected,[]);
-    console.log(`PASS cinematic ${label}: coordinated scroll, shared layout, tabs, keyboard chart, reduced-motion, benchmark pause, CSP; rAF ${JSON.stringify(sample)}`);
+    console.log(`PASS immersive ${label}: projected object responds to scroll, shared layout, tabs, keyboard chart, reduced-motion, benchmark pause, CSP; rAF ${JSON.stringify(sample)}`);
   } finally { await context.close(); }
 }
 
@@ -351,7 +355,7 @@ async function productRoundTrip(browser,backend,viewport,ar) {
     await settle(false);
     assert(await origin.evaluate(node=>node===document.activeElement));
     assert(await product.evaluate(node=>node===document.getElementById('product')));
-    const preview=page.locator('#workspace-preview');
+    const preview=page.locator('#ig-story-title');
     await preview.scrollIntoViewIfNeeded();
     const position=await page.evaluate(()=>scrollY);
     await button(page,'openApp').evaluate(node=>node.click());
@@ -376,10 +380,17 @@ async function productRoundTrip(browser,backend,viewport,ar) {
 async function motionFallbackCase(browser,backend) {
   const context=await browser.newContext({viewport:{width:1280,height:800},reducedMotion:'no-preference'});
   try {
-    await context.addInitScript(()=>{Object.defineProperty(document,'startViewTransition',{value:undefined});});
+    await context.addInitScript(()=>{
+      Object.defineProperty(document,'startViewTransition',{value:undefined});
+      const contextFor = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (...args) {
+        return this.id === 'ig-object' ? null : contextFor.apply(this,args);
+      };
+    });
     const audit=await attach(context,backend);
     const page=await context.newPage();
     await open(page);
+    assert(await page.locator('.ig-fallback-shape').isVisible());
     const shared=await page.locator('#product').elementHandle();
     await page.locator('.intro [data-cinema-entry]').click();
     await page.waitForFunction(()=>document.body.classList.contains('workspace-open')
@@ -388,7 +399,7 @@ async function motionFallbackCase(browser,backend) {
     await page.waitForFunction(()=>!document.body.classList.contains('workspace-open')&&!document.documentElement.dataset.flightTransition);
     assert(await shared.evaluate(node=>node===document.getElementById('product')));
     assert.deepEqual(audit.errors,[]);
-    console.log('PASS Product fallback: measured FLIP and mid-transition return');
+    console.log('PASS Product fallback: static artwork, measured FLIP and mid-transition return');
   } finally {await context.close();}
 }
 
@@ -408,8 +419,14 @@ async function overviewsCase(browser, backend, viewport, label) {
     const end=await range.getAttribute('aria-valuetext');
     await range.press('Home');
     assert.notEqual(await range.getAttribute('aria-valuetext'),end);
-    const selectedTime = await page.locator('#sr-reading').textContent();
-    await page.locator('.sr-bridge button').click();
+    let selectedTime = await page.locator('#sr-reading').textContent();
+    await page.locator('#ig-tab-record').press('ArrowRight');
+    assert.equal(await page.locator('#ig-tab-replay').getAttribute('aria-selected'),'true');
+    assert.equal(await page.locator('#ig-replay-time').textContent(),selectedTime);
+    await page.locator('#ig-replay-range').press('ArrowRight');
+    selectedTime=await page.locator('#ig-replay-time').textContent();
+    assert.equal(await page.locator('#sr-reading').textContent(),selectedTime);
+    await page.locator('#ig-replay button[data-cinema-workspace]').click();
     await waitText(button(page,'l03-mvp'),'Fixed demo sample');
     assert.equal(await page.locator('#sidebar [aria-current="page"]').getAttribute('data-view'),'Incident replay');
     assert.equal(await page.locator('.cinema-reading').textContent(), selectedTime);
@@ -424,7 +441,10 @@ async function overviewsCase(browser, backend, viewport, label) {
     assert.equal(await endpoint.getAttribute('aria-pressed'),'true');
     assert((await page.locator('#sr-value').textContent()).includes('IT-SRV-01'));
     assert(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth));
-    await page.locator('.sr-bridge button').click();
+    await page.locator('#ig-tab-record').press('ArrowLeft');
+    assert.equal(await page.locator('#ig-tab-replay').getAttribute('aria-selected'),'true');
+    assert((await page.locator('#ig-replay-value').textContent()).includes('IT-SRV-01'));
+    await page.locator('#ig-replay button[data-cinema-workspace]').click();
     await waitText(button(page,'l03-workspace-access'),'بيانات اصطناعية');
     assert.equal(await page.locator('#sidebar [aria-current="page"]').getAttribute('data-view'),'Devices');
     assert.equal(audit.requests.filter((request)=>request.startsWith(AUTH)).length,0);
@@ -462,6 +482,9 @@ async function readabilityCase(browser, backend, ar) {
     assert(headline>=64 && headline<=96,`Headline ${headline}px`);
     assert(await size('.intro > p:not(.eyebrow)')>=16);
     assert(await size('.navlinks a')>=15);
+    await page.evaluate(()=>{document.documentElement.style.fontSize='200%';});
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth));
+    await page.evaluate(()=>document.documentElement.style.removeProperty('font-size'));
     await button(page,'openApp').click();
     assert(await size('#sidebar button[data-view]')>=15);
     const heading=await size('.dashheader h2');
@@ -481,7 +504,7 @@ async function readabilityCase(browser, backend, ar) {
     assert(labels.length>0&&labels.every(pixels=>Math.round(pixels*100)/100>=14),JSON.stringify(labels));
 
     const ratings=()=>page.evaluate(()=>{
-      const selectors=['.dashheader p','.metric strong','#sidebar button.selected','.l03-mvp-source','#chart svg text','.cinema-range-label'];
+      const selectors=['.sr-header #back','.dashheader p','.metric strong','#sidebar button.selected','.l03-mvp-source','#chart svg text','.cinema-range-label'];
       const rgb=(value)=>value.match(/[\d.]+/g)?.map(Number);
       const luminance=(color)=>color.slice(0,3).reduce((sum,channel,i)=>{
         const unit=channel/255;

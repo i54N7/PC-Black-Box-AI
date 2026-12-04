@@ -14,12 +14,12 @@
   const edition = body.dataset.overview ?? 'home';
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const labels = {
-    home: ['Every spike', 'leaves a trace.', 'See when performance changed, replay the recorded moment, and review the evidence with SAKER AI.',
-      'كل ارتفاع', 'يترك أثر.', 'اعرف متى تغيّر أداء جهازك، وأعد عرض اللحظة المسجلة، وراجع الأدلة مع الحُرّ.'],
-    personal: ['Know what changed.', 'Read the record.', 'Inspect recorded CPU, GPU, and memory readings. Replay the moment that needs a closer look.',
-      'اعرف وش تغيّر.', 'واقرأ السجل.', 'تفحّص قراءات المعالج والرسوم والذاكرة المسجلة، وأعد عرض اللحظة اللي تحتاج تراجعها.'],
-    enterprise: ['See the fleet.', 'Follow the signal.', 'Review endpoint health and the events that need attention. This preview uses a labeled sample fleet.',
-      'شوف حالة أجهزتك.', 'وتتبّع الإشارة.', 'راجع حالة الأجهزة والأحداث اللي تحتاج متابعة. هالمعاينة تستخدم عينة أجهزة موضّحة.'],
+    home: ['What happened', 'inside?', 'Follow a recorded signal from the first change in performance to the evidence behind it.',
+      'وش صار', 'داخل جهازك؟', 'تتبّع الإشارة المسجّلة من أول تغيّر في الأداء إلى الأدلة اللي تشرح سياقه.'],
+    personal: ['When did it', 'change?', 'Inspect recorded CPU, GPU, and memory readings. Replay the instant that needs a closer look.',
+      'متى تغيّر', 'أداء جهازك؟', 'تفحّص قراءات المعالج والرسوم والذاكرة، وأعد عرض اللحظة اللي تحتاج مراجعة.'],
+    enterprise: ['See the fleet.', 'Find the exception.', 'Review endpoint health and the devices that need attention in a labeled sample fleet.',
+      'شوف حالة أجهزتك.', 'واعرف وش يحتاج متابعة.', 'استعرض حالة الأجهزة وحدد اللي تحتاج متابعة. هالبيانات عيّنة توضيحية.'],
   };
 
   let current = {};
@@ -41,6 +41,7 @@
 
   const flight = BbaFlightMotion.create({
     product,
+    publicSource: () => document.querySelector('[data-ig-source]'),
     allowMotion: enabled,
     repaint: updateMotion,
     focus(open, origin) {
@@ -86,7 +87,11 @@
     const value = row ? enterprise ? row[0] : row.cpu + '% CPU' : '—';
     byId('sr-reading').textContent = stamp;
     byId('sr-value').textContent = value;
-    range.setAttribute('aria-valuetext', row ? `${stamp} · ${value}` : locale('No data', 'لا توجد بيانات'));
+    const description = row ? `${stamp} · ${value}` : locale('No data', 'لا توجد بيانات');
+    range.setAttribute('aria-valuetext', description);
+    document.dispatchEvent(new CustomEvent('bba:public-reading', {detail:{
+      time:stamp,value,index:reading,max:range.max,disabled:range.disabled,description,
+    }}));
     if (enterprise) {
       for (const [index, host] of [...hosts.children].entries()) {
         host.setAttribute('aria-pressed', String(index === reading));
@@ -275,11 +280,6 @@
       }[detail.mode];
     }
     compose(detail);
-    if (edition === 'home' && !detail.workspace) {
-      const label = detail.mode === 'enterprise' ? 'Open endpoint inventory' : 'Open replay';
-      document.querySelector('.sr-bridge button').textContent = detail.mode === 'enterprise' ?
-        locale(label, 'افتح جرد الأجهزة') : locale(label, 'افتح إعادة العرض');
-    }
     for (const button of content.querySelectorAll('button[data-view]')) {
       if (button.textContent.trim() === '↗') {
         button.setAttribute('aria-label', button.closest('.panel').querySelector('h3').textContent);
@@ -325,7 +325,7 @@
       event.preventDefault();
       event.stopImmediatePropagation();
       const workspaceView = trigger.dataset.cinemaWorkspace;
-      const mode = workspaceView && edition !== 'home' ? edition : current.mode;
+      const mode = workspaceView ? (edition === 'enterprise' ? 'enterprise' : 'personal') : current.mode;
       const timestamp = trigger.dataset.evidenceTime ||
         (workspaceView && mode !== 'enterprise' ? publicSample?.[reading]?.timestamp : null);
       const view = trigger.id === 'sakerExplore' ? 'SAKER AI' :
@@ -357,6 +357,15 @@
     event.preventDefault();
     const request = entry;
     entry = null;
+    if (event.detail.open && !body.classList.contains('workspace-open')) {
+      document.querySelector('[data-ig-source]')?.removeAttribute('data-ig-source');
+      const candidates = [...document.querySelectorAll('[data-ig-portal]')].filter(node => {
+        const bounds = node.getBoundingClientRect();
+        return bounds.height && bounds.bottom > 0 && bounds.top < innerHeight;
+      });
+      const source = request?.origin?.closest('[data-ig-portal]') ?? candidates.at(-1);
+      source?.setAttribute('data-ig-source','');
+    }
     flight.request({...event.detail, ...request});
   });
 
@@ -370,15 +379,5 @@
     benchmarkRunning = detail === true;
     interrupt();
   });
-  if (edition === 'enterprise') {
-    const replay = document.querySelector('[data-cinema-workspace]');
-    replay.dataset.en = 'Open endpoint inventory';
-    replay.dataset.ar = 'افتح جرد الأجهزة';
-    const copy = replay.closest('.sr-bridge').querySelectorAll('[data-en]');
-    copy[0].dataset.en = 'From fleet to endpoint.';
-    copy[0].dataset.ar = 'من المؤسسة إلى الجهاز.';
-    copy[1].dataset.en = 'Open the workspace and inspect individual endpoint records.';
-    copy[1].dataset.ar = 'افتح مساحة العمل وراجع سجلات الأجهزة بالتفصيل.';
-  }
   localize();
 })();

@@ -1,0 +1,125 @@
+/* The three public chapters share one selection and the real workspace entry points. */
+(() => {
+  'use strict';
+  const story = document.getElementById('story');
+  const tabs = [...story.querySelectorAll('[data-ig-step]')];
+  const panels = [...story.querySelectorAll('[data-ig-panel]')];
+  const primaryRange = document.getElementById('sr-range');
+  const replay = document.getElementById('ig-replay-range');
+  const en = {
+    read:'Read', replay:'Replay', investigate:'Investigate',
+    recordTitle:'Read the record.',
+    recordText:'Move through the sample and see how CPU, GPU, and memory use changed during the recording.',
+    next:'Continue to replay',
+    replayTitle:'Return to the instant.',
+    replayText:'Carry the selected moment into the workspace. Step backwards or forwards to see the readings around it.',
+    openReplay:'Open selected moment', replayLabel:'Recorded instant',
+  };
+  const ar = {
+    read:'القراءة', replay:'إعادة العرض', investigate:'الاستقصاء',
+    recordTitle:'اقرأ السجل.',
+    recordText:'تصفّح العيّنة وشوف كيف تغيّر استخدام المعالج والرسوم والذاكرة أثناء التسجيل.',
+    next:'تابع لإعادة العرض',
+    replayTitle:'ارجع للحظة المسجّلة.',
+    replayText:'افتح اللحظة المختارة في مساحة العمل. تقدر ترجع أو تتقدم لمراجعة القراءات اللي حولها.',
+    openReplay:'افتح اللحظة المختارة', replayLabel:'اللحظة المسجّلة',
+  };
+  const fleetEn = {
+    read:'Survey', replay:'Inspect', recordTitle:'Survey the endpoints.',
+    recordText:'Explore the labeled sample and see which endpoints are online, need review, or are offline.',
+    next:'Continue to inventory', replayTitle:'Inspect the fleet.',
+    replayText:'Open the actual inventory view. Organization data requires verified access and an approved integration.',
+    openReplay:'Open endpoint inventory', replayLabel:'Sample endpoint',
+  };
+  const fleetAr = {
+    read:'نظرة عامة', replay:'الجرد', recordTitle:'استعرض الأجهزة.',
+    recordText:'تصفّح العيّنة المعلّمة وشوف الأجهزة المتصلة واللي تحتاج مراجعة واللي ما هي متصلة.',
+    next:'تابع إلى الجرد', replayTitle:'راجع جرد الأجهزة.',
+    replayText:'افتح واجهة الجرد الفعلية. بيانات المؤسسة تحتاج صلاحية موثقة وربط معتمد.',
+    openReplay:'افتح جرد الأجهزة', replayLabel:'جهاز من العيّنة',
+  };
+  let selected = 0;
+  let renderState = {};
+  let chapterAnimation;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+
+  function show(index, focus = false) {
+    const changed = selected !== index;
+    selected = index;
+    for (const [position, tab] of tabs.entries()) {
+      const active = index === position;
+      tab.setAttribute('aria-selected', String(active));
+      tab.tabIndex = active ? 0 : -1;
+      panels[position].hidden = !active;
+    }
+    story.dataset.chapter = String(index);
+    if (focus) tabs[index].focus({preventScroll:true});
+    if (changed && document.body.classList.contains('sr-motion')) {
+      chapterAnimation?.cancel();
+      chapterAnimation = panels[index].animate([
+        { transform:'translateY(12px)', clipPath:'inset(0 0 13% 0)' },
+        { transform:'none', clipPath:'inset(0)' },
+      ], {duration:390, easing:'cubic-bezier(.2,.8,.2,1)'});
+    }
+  }
+
+  for (const [index, tab] of tabs.entries()) {
+    tab.addEventListener('click', () => show(index, true));
+    tab.addEventListener('keydown', event => {
+      const direction = document.documentElement.dir === 'rtl' ? -1 : 1;
+      const targets = {Home:0, End:tabs.length-1, ArrowLeft:index-direction, ArrowRight:index+direction};
+      if (!(event.key in targets)) return;
+      event.preventDefault();
+      show((targets[event.key] + tabs.length) % tabs.length, true);
+    });
+  }
+  story.querySelector('[data-ig-next]').addEventListener('click', () => show(1, true));
+  document.querySelector('[data-ig-jump]').addEventListener('click', event => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    show(2);
+  });
+  if (location.hash === '#ig-evidence') show(2);
+  if (location.hash === '#ig-replay') show(1);
+
+  function localize() {
+    const arabic = document.documentElement.lang === 'ar';
+    const edition = document.body.dataset.overview;
+    const fleet = edition === 'enterprise';
+    const copy = {
+      ...(arabic ? ar : en),
+      ...(fleet ? (arabic ? fleetAr : fleetEn) : {}),
+    };
+    for (const element of story.querySelectorAll('[data-ig-copy]')) {
+      element.textContent = copy[element.dataset.igCopy];
+    }
+    ['read','replay','investigate'].forEach((key,index) => {
+      tabs[index].querySelector('[data-step-label]').textContent = copy[key];
+    });
+  }
+
+  replay.addEventListener('input', () => {
+    primaryRange.value = replay.value;
+    primaryRange.dispatchEvent(new Event('input', {bubbles:true}));
+  });
+  document.addEventListener('bba:public-reading', ({detail}) => {
+    replay.max = detail.max;
+    replay.value = detail.index;
+    replay.disabled = detail.disabled;
+    replay.setAttribute('aria-valuetext', detail.description);
+    document.getElementById('ig-replay-value').textContent = detail.value;
+    document.getElementById('ig-replay-time').textContent = detail.time;
+    const angle = detail.max > 0 ? 300 * detail.index / Number(detail.max) - 150 : 0;
+    const pointer = document.getElementById('ig-dial-pointer');
+    pointer.setAttribute('transform', `rotate(${angle} 120 120)`);
+    pointer.setAttribute('visibility', detail.disabled ? 'hidden' : 'visible');
+    story.classList.toggle('ig-no-reading',detail.disabled);
+  });
+  document.addEventListener('bba:cockpit-render', ({detail}) => {
+    if (renderState.lang === detail.lang && renderState.mode === detail.mode) return;
+    renderState = detail;
+    localize();
+  });
+  reduced.addEventListener('change', () => { if (reduced.matches) chapterAnimation?.cancel(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) chapterAnimation?.cancel(); });
+  localize();
+})();

@@ -11,18 +11,19 @@
   <link rel="stylesheet" href="integration.css">
   <link rel="stylesheet" href="typography.css">
   <link rel="stylesheet" href="signalroom.css">
+  <link rel="stylesheet" href="immersive.css">
 </head>
 <body id="l03-root">
   <!-- BBA symbols -->
-  <a class="sr-skip" href="#product" data-en="Skip to product" data-ar="انتقل للمنتج">Skip to product</a>
+  <a class="sr-skip" href="#story" data-en="Skip to the experience" data-ar="انتقل للتجربة">Skip to the experience</a>
   <header class="sr-header" id="top">
     <nav class="nav sr-frame" aria-label="Main navigation" data-en-label="Main navigation" data-ar-label="التنقل الرئيسي">
       <a class="sr-brand" href="/landing-03/" data-home><img src="/favicon.svg" width="44" height="44" alt="BBA"><span>PC BLACK<br>BOX AI</span></a>
       <div class="navlinks">
-        <a href="#product" data-en="Product" data-ar="المنتج">Product</a>
+        <a href="#story" data-en="Explore" data-ar="استكشف">Explore</a>
         <a href="/landing-03/personal" data-l03-public-overview="personal" data-en="Personal" data-ar="للأفراد">Personal</a>
         <a href="/landing-03/enterprise" data-l03-public-overview="enterprise" data-en="Enterprise" data-ar="للشركات">Enterprise</a>
-        <a href="#intelligence">SAKER AI</a>
+        <a href="#ig-evidence" data-ig-jump="2">SAKER AI</a>
       </div>
       <div class="navright">
         <button id="lang" class="sr-text" type="button">العربية</button>
@@ -33,16 +34,48 @@
     </nav>
   </header>
   <main>
-    <section class="sr-public sr-hero sr-frame">
-      <div class="intro">
-        <p class="eyebrow"><span class="sr-live-mark" aria-hidden="true"></span><span data-en="Device performance, recorded" data-ar="أداء جهازك، موثّق">Device performance, recorded</span></p>
-        <h1><span data-hero="first">Every spike</span><br><span data-hero="second">leaves a trace.</span></h1>
-        <p data-hero="summary">See when performance changed, replay the recorded moment, and review the evidence with SAKER AI.</p>
-        <div class="ctas">
-          <a class="primary sr-arrow" href="#product" data-cinema-entry><span data-en="Explore workspace" data-ar="استعرض مساحة العمل">Explore workspace</span></a>
-          <a href="#intelligence" class="sr-inline" data-en="Meet SAKER" data-ar="تعرّف على الحُرّ">Meet SAKER</a>
+    <section class="sr-public ig-hero" aria-labelledby="ig-title">
+      <div class="ig-hero-light" aria-hidden="true"></div>
+      <div class="ig-hero-grid" aria-hidden="true"></div>
+      <div class="sr-frame ig-hero-layout">
+        <div class="intro">
+          <p class="eyebrow"><span class="sr-live-mark" aria-hidden="true"></span><span data-en="PC Black Box AI" data-ar="الصندوق الأسود لجهازك">PC Black Box AI</span></p>
+          <h1 id="ig-title"><span data-hero="first">What happened</span><br><span data-hero="second">inside?</span></h1>
+          <p data-hero="summary">Follow a recorded signal from the first change in performance to the evidence behind it.</p>
+          <div class="ctas">
+            <a class="primary ig-forward" href="#story"><span data-en="Follow the signal" data-ar="تتبّع الإشارة">Follow the signal</span><span aria-hidden="true">↓</span></a>
+            <a class="sr-inline ig-direct" href="#story" data-cinema-entry><span data-en="Open workspace" data-ar="افتح مساحة العمل">Open workspace</span><span aria-hidden="true">↗</span></a>
+          </div>
         </div>
+        <figure class="ig-hero-art" data-ig-portal>
+          <div class="ig-halo" aria-hidden="true"></div>
+          <div class="ig-fallback-shape" aria-hidden="true"></div>
+          <canvas id="ig-object" aria-hidden="true"></canvas>
+          <figcaption class="ig-art-caption">
+            <span data-en="A visual model of the black box" data-ar="تمثيل بصري للصندوق الأسود">A visual model of the black box</span>
+            <span class="ig-coordinates" aria-hidden="true"><i></i><i></i><i></i></span>
+          </figcaption>
+        </figure>
       </div>
+    </section>
+    <section id="story" class="sr-public ig-story" aria-labelledby="ig-story-title">
+      <div class="sr-frame">
+        <header class="ig-story-heading">
+          <h2 id="ig-story-title" data-en="Follow a moment through BBA." data-ar="تتبّع لحظة داخل BBA.">Follow a moment through BBA.</h2>
+          <p data-en="Explore the sample on the page, then carry the selected reading into the workspace." data-ar="جرّب العيّنة هنا، ثم افتح القراءة اللي اخترتها داخل مساحة العمل.">Explore the sample on the page, then carry the selected reading into the workspace.</p>
+        </header>
+        <div class="ig-console">
+          <div class="ig-steps" role="tablist" aria-label="Explore BBA" data-en-label="Explore BBA" data-ar-label="استكشف BBA">
+            <button type="button" role="tab" id="ig-tab-record" aria-controls="ig-record" aria-selected="true" data-ig-step="0"><span aria-hidden="true">01</span><span data-step-label>Read</span></button>
+            <button type="button" role="tab" id="ig-tab-replay" aria-controls="ig-replay" aria-selected="false" tabindex="-1" data-ig-step="1"><span aria-hidden="true">02</span><span data-step-label>Replay</span></button>
+            <button type="button" role="tab" id="ig-tab-evidence" aria-controls="ig-evidence" aria-selected="false" tabindex="-1" data-ig-step="2"><span aria-hidden="true">03</span><span data-step-label>Investigate</span></button>
+          </div>
+          <section id="ig-record" class="ig-chapter ig-record" role="tabpanel" aria-labelledby="ig-tab-record" data-ig-panel="0" tabindex="0" data-ig-portal>
+            <div class="ig-chapter-copy">
+              <h3 data-ig-copy="recordTitle">Read the record.</h3>
+              <p data-ig-copy="recordText">Move through the sample and see how CPU, GPU and memory use changed during the recording.</p>
+              <button type="button" class="outline ig-next" data-ig-next="1"><span data-ig-copy="next">Continue to replay</span><span aria-hidden="true">↗</span></button>
+            </div>
       <div class="sr-instrument">
         <header>
           <div>
@@ -73,13 +106,35 @@
           <output id="sr-value" for="sr-range" dir="ltr">—</output>
         </div>
       </div>
-    </section>
-    <section class="sr-public sr-bridge sr-frame" id="workspace-preview">
-      <div>
-        <h2 data-en="From reading to replay." data-ar="من القراءة إلى إعادة العرض.">From reading to replay.</h2>
-        <p data-en="Open the same workspace and trace an event back to the readings behind it." data-ar="افتح نفس مساحة العمل وتتبع الحدث للقراءات اللي توضّح سياقه.">Open the same workspace and trace an event back to the readings behind it.</p>
+          </section>
+          <section id="ig-replay" class="ig-chapter ig-replay" role="tabpanel" aria-labelledby="ig-tab-replay" data-ig-panel="1" tabindex="0" data-ig-portal hidden>
+            <div class="ig-chapter-copy">
+              <h3 data-ig-copy="replayTitle">Return to the instant.</h3>
+              <p data-ig-copy="replayText">Pick a reading from the record. Open it in the actual workspace and step through the readings around it.</p>
+              <button type="button" class="primary ig-forward" data-cinema-workspace="Incident replay"><span data-ig-copy="openReplay">Open selected moment</span><span aria-hidden="true">↗</span></button>
+            </div>
+            <div class="ig-replay-dial">
+              <div class="ig-dial-scale" aria-hidden="true"></div>
+              <svg class="ig-dial-orbit" viewBox="0 0 240 240" aria-hidden="true">
+                <circle cx="120" cy="120" r="112"/>
+                <path id="ig-dial-pointer" d="M120 5v19"/>
+              </svg>
+              <output id="ig-replay-value" dir="ltr">—</output>
+              <output id="ig-replay-time" dir="ltr">—</output>
+              <label for="ig-replay-range" data-ig-copy="replayLabel">Recorded instant</label>
+              <input id="ig-replay-range" type="range" min="0" max="0" value="0" dir="ltr" disabled>
+            </div>
+          </section>
+          <section id="ig-evidence" class="ig-chapter ig-evidence" role="tabpanel" aria-labelledby="ig-tab-evidence" data-ig-panel="2" tabindex="0" data-ig-portal hidden>
+            <div class="ig-chapter-copy">
+              <h3 data-en="Follow the evidence." data-ar="تتبّع الدليل.">Follow the evidence.</h3>
+              <p data-en="SAKER shows which recorded readings triggered a review and where evidence is missing. This preview uses a local summary." data-ar="الحُرّ يوضح أي قراءة مسجلة تستحق المراجعة، ووش الأدلة الناقصة. هالمعاينة تستخدم ملخص محلي.">SAKER shows which recorded readings triggered a review and where evidence is missing. This preview uses a local summary.</p>
+              <button id="sakerExplore" type="button" class="primary ig-forward" data-en="Open SAKER workspace" data-ar="افتح مساحة الحُرّ">Open SAKER workspace</button>
+            </div>
+            <div class="ig-saker-mark"><img src="saker-official.jpg" width="256" height="256" alt="SAKER AI — الحُرّ" loading="lazy"></div>
+          </section>
+        </div>
       </div>
-      <button type="button" class="primary sr-arrow" data-cinema-workspace="Incident replay" data-en="Open replay" data-ar="افتح إعادة العرض">Open replay</button>
     </section>
     <section id="product" class="showcase sr-product" tabindex="-1" aria-label="BBA product workspace" data-en-label="BBA product workspace" data-ar-label="مساحة عمل BBA">
       <div class="showhead">
@@ -108,33 +163,23 @@
         </div>
       </div>
     </section>
-    <div class="sr-public">
-      <section class="sr-editions sr-frame" aria-labelledby="sr-editions-title">
-        <h2 id="sr-editions-title" data-en="Two workspaces, separate by design." data-ar="مساحتان منفصلتان، لكل وحدة دورها.">Two workspaces, separate by design.</h2>
-        <div class="sr-edition-grid">
-          <article>
-            <h3>Personal</h3>
-            <p data-en="Read device performance over time. Jump from recorded readings to playback, sensors, and evidence." data-ar="استعرض أداء جهازك مع الوقت وانتقل من القراءات المسجلة لإعادة العرض والمستشعرات والأدلة.">Read device performance over time. Jump from recorded readings to playback, sensors, and evidence.</p>
-            <a class="sr-inline sr-arrow" href="/landing-03/personal" data-l03-public-overview="personal" data-en="Explore Personal" data-ar="استعرض مساحة الأفراد">Explore Personal</a>
-          </article>
-          <article>
-            <h3>Enterprise</h3>
-            <p data-en="Review endpoint inventory and security events. This preview describes the operations workflow using labeled sample data." data-ar="راجع جرد الأجهزة وأحداث الأمان. هالمعاينة توضّح سير العمل ببيانات عيّنة مميزة بوضوح.">Review endpoint inventory and security events. This preview describes the operations workflow using labeled sample data.</p>
-            <a class="sr-inline sr-arrow" href="/landing-03/enterprise" data-l03-public-overview="enterprise" data-en="Explore Enterprise" data-ar="استعرض مساحة الشركات">Explore Enterprise</a>
-          </article>
+    <section class="sr-public ig-editions" aria-labelledby="sr-editions-title">
+      <div class="sr-frame">
+        <h2 id="sr-editions-title" data-en="Choose your point of view." data-ar="اختر مساحة عملك.">Choose your point of view.</h2>
+        <div class="ig-edition-links">
+          <a href="/landing-03/personal" data-l03-public-overview="personal">
+            <span>Personal</span>
+            <p data-en="Recorded performance and incidents for your device." data-ar="أداء جهازك المسجّل والحوادث المرتبطة فيه.">Recorded performance and incidents for your device.</p>
+            <span class="ig-edition-arrow" aria-hidden="true">↗</span>
+          </a>
+          <a href="/landing-03/enterprise" data-l03-public-overview="enterprise">
+            <span>Enterprise</span>
+            <p data-en="An operations preview for device inventory and security events." data-ar="معاينة لإدارة جرد الأجهزة وأحداث الأمان.">An operations preview for device inventory and security events.</p>
+            <span class="ig-edition-arrow" aria-hidden="true">↗</span>
+          </a>
         </div>
-      </section>
-      <section class="sr-saker" id="intelligence">
-        <div class="sr-frame sr-saker-body">
-          <img src="saker-official.jpg" width="256" height="256" alt="SAKER AI — الحُرّ" loading="lazy">
-          <div>
-            <h2 data-en="Start with evidence." data-ar="ابدأ بالدليل.">Start with evidence.</h2>
-            <p data-en="SAKER presents a local summary of recorded signals, identifies missing context, and lets you open the exact reading in Incident Replay. Live AI is unavailable in this preview." data-ar="الحُرّ يعرض ملخص محلي للقراءات المسجلة، ويوضح وش السياق الناقص، ويفتح نفس القراءة في إعادة عرض الحادث. الذكاء الاصطناعي المباشر غير متاح في هالمعاينة.">SAKER presents a local summary of recorded signals, identifies missing context, and lets you open the exact reading in Incident Replay. Live AI is unavailable in this preview.</p>
-            <button id="sakerExplore" type="button" class="primary sr-arrow" data-en="Open SAKER workspace" data-ar="افتح مساحة الحُرّ">Open SAKER workspace</button>
-          </div>
-        </div>
-      </section>
-    </div>
+      </div>
+    </section>
   </main>
   <footer class="sr-public sr-footer sr-frame">
     <div><strong>BBA</strong><p data-en="We monitor your device, not your life." data-ar="نراقب جهازك، مو حياتك.">We monitor your device, not your life.</p></div>
@@ -159,6 +204,8 @@
   <script src="integration.js" defer></script>
   <script src="chart.js" defer></script>
   <script src="flight-motion.js" defer></script>
+  <script src="immersive-scene.js" defer></script>
+  <script src="immersive-story.js" defer></script>
   <script src="signalroom.js" defer></script>
   <script src="legacy-account.js" defer></script>
 </body>
