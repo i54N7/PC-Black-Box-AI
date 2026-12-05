@@ -64,6 +64,7 @@ def write_pdf(stream, rows, session, integrity):
     def peak(k):
         values = [row[k] for row in rows if type(row.get(k)) in (int, float)]
         return metric(max(values)) if values else "-"
+    peak_line = f"Peak CPU {peak('cpu')}% | RAM {peak('ram')}% | GPU {peak('gpu')}% | Disk {peak('storage')}% | CPU {peak('cpuTempC')} C"
     for number, start in enumerate(range(0, len(rows), page_size), 1):
         page_id = len(objects) + 1
         pages.append(f"{page_id} 0 R")
@@ -76,7 +77,7 @@ def write_pdf(stream, rows, session, integrity):
             line(34, 485, 10, f"Source: local Windows telemetry | Source integrity: {integrity}"),
             line(34, 470, 9, "Ordinary exported copy; not independently authenticated evidence."),
             line(34, 455, 9, f"Gap-marked samples: {gaps} | Samples missing a metric: {missing} | '-' = unavailable"),
-            line(34, 440, 9, f"Peak CPU {peak('cpu')}% | RAM {peak('ram')}% | GPU {peak('gpu')}% | Disk {peak('storage')}% | CPU {peak('cpuTempC')} C"),
+            line(34, 440, 9, peak_line),
             "0.88 0.93 0.96 rg 30 409 782 21 re f\n0.08 0.15 0.21 rg\n",
             line(34, 416, 9, f"{'Sequence':>10}  {'Timestamp (UTC)':<31} {'CPU %':>8} {'RAM %':>8} {'GPU %':>8} {'Disk %':>8} {'CPU C':>8} {'Gap ms':>10}"),
         ]
