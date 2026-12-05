@@ -255,3 +255,7 @@ html[data-bba-accent="amethyst"] #l03-root.bba-desktop:not(.light) {--desktop-gl
 @media(forced-colors:active) {
   #l03-root.bba-desktop:not(.light) :is(.sr-header,.desktop-analysis-toast,.br-saker-dock #ai-panel,.sr-product .panel,.sr-product .metric,.sr-product .br-evidence,.sr-product .br-evidence-context) {background:Canvas;color:CanvasText;border-color:CanvasText;box-shadow:none;}
 }
+
+.bba-desktop .desktop-export-box {display:flex;flex-wrap:wrap;align-items:center;gap:.55rem;inline-size:100%;min-inline-size:0;padding:.85rem;border:1px solid var(--line);border-radius:var(--aero-radius);background:var(--aero-pane);}
+.bba-desktop .desktop-export-box :is(p,code) {flex-basis:100%;margin:0;overflow-wrap:anywhere;}
+.bba-desktop .desktop-export-box code {font-size:.83rem;color:var(--muted);user-select:all;}
