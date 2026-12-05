@@ -567,3 +567,7 @@ html[dir="rtl"] #l03-root.bba-desktop #ai-panel:not([hidden]):not([data-saker-do
 html[dir="rtl"] #l03-root.bba-desktop :is(#sidebar,#content,.appbar,.sr-header .navright button:not(.bba-window-controls button)) {direction:rtl;}
 #l03-root.bba-desktop.bba-custom-chrome .sr-header {background:var(--system-bg);backdrop-filter:none;}
 #l03-root.bba-desktop .sr-product .shell {min-inline-size:0;}
+
+#l03-root.bba-desktop .desktop-advanced-sensors {display:grid;gap:.65rem;}
+#l03-root.bba-desktop .desktop-advanced-sensors p {margin:.35rem 0;color:var(--system-muted);font-size:.85rem;line-height:1.5;}
+#l03-root.bba-desktop .desktop-advanced-sensors [role="status"] {color:var(--system-ink);}
