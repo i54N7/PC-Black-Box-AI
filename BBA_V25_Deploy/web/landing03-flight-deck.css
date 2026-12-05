@@ -2,14 +2,12 @@
    Real sections are the narrative, not inserted interstitial pages. */
 .fd-persistent {display:none;}
 #l03-root.fd-enabled:not(.workspace-open) {
-  --fd-rail:37%;
-  --fd-gutter:clamp(1.5rem,4.5vw,5rem);
-  --fd-content-width:calc(100% - var(--fd-rail) - var(--fd-gutter) - 1.3rem);
+  --fd-gutter:clamp(1.1rem,5vw,6rem);
 }
 #l03-root.fd-enabled:not(.workspace-open) .fd-persistent:not([hidden]) {
   display:grid;place-items:center;box-sizing:border-box;pointer-events:none;
   position:fixed;inset-block-start:var(--fd-header,0px);inset-block-end:0;
-  inset-inline-end:0;inline-size:var(--fd-rail);z-index:4;overflow:clip;
+  inset-inline-end:0;inline-size:100%;z-index:4;overflow:clip;
   opacity:var(--fd-opacity,1);
   background:radial-gradient(ellipse at 50% 48%,color-mix(in srgb,var(--fd-color,#1b789e) 36%,transparent),transparent 65%);
 }
@@ -53,108 +51,144 @@
 .fd-hud {position:absolute;inset:auto 10% 3rem;display:flex;justify-content:space-between;direction:ltr;color:#b2dfe6;font-size:.72rem;font-weight:700;letter-spacing:.13em;}
 .fd-progress {position:absolute;inset:auto 10% 2rem;height:2px;background:#b6e7ed2b;}
 .fd-progress i {display:block;height:100%;background:linear-gradient(90deg,#72eafa,#a4f8cc);transform-origin:left;transform:scaleX(var(--fd-progress,0));}
-/* The model never covers the real controls. Each chapter reserves its rail. */
-@media(min-width:1100px) and (min-height:560px) {
-  #l03-root.fd-enabled:not(.workspace-open) .fd-model {--fd-w:clamp(158px,17.25vw,308px);}
-  #l03-root.fd-enabled:not(.workspace-open) main > :is(#origin,#story,#intelligence,#product-entry,#download-entry) {
-    min-block-size:max(32rem,calc(100svh - 4rem));
-    padding-block:clamp(2rem,5vh,5.5rem);
-  }
-  #l03-root.fd-enabled:not(.workspace-open) main > :is(#origin,#story,#intelligence,#product-entry,#download-entry) > .sr-frame {
-    inline-size:var(--fd-content-width);max-inline-size:none;
-    margin-inline-start:var(--fd-gutter);margin-inline-end:auto;
-    box-sizing:border-box;min-inline-size:0;
-  }
-  #l03-root.fd-enabled:not(.workspace-open) main .dual-origin .ig-hero-layout {
-    grid-template-columns:minmax(0,1fr);min-block-size:0;padding-block:0;
-  }
-  #l03-root.fd-enabled:not(.workspace-open) main .dual-origin .intro {
-    justify-self:start;align-self:center;inline-size:100%;max-inline-size:42rem;margin-block:0;
-  }
-  #l03-root.fd-enabled:not(.workspace-open) main .dual-origin .intro h1 {
-    font-size:clamp(3rem,5.1vw,6.1rem);line-height:1.06;
-  }
-  #l03-root.fd-enabled:not(.workspace-open) main .dual-origin .ig-hero-light {
-    background:linear-gradient(90deg,#041625db,#05283b75 65%,#05273b85),url('night-flight.jpg') center 54% / cover no-repeat;
-  }
-  html[dir=rtl] #l03-root.fd-enabled:not(.workspace-open) main .dual-origin .ig-hero-light {
-    background:linear-gradient(270deg,#041625db,#05283b75 65%,#05273b85),url('night-flight.jpg') center 54% / cover no-repeat;
-  }
-  #l03-root.fd-enabled:not(.workspace-open) main .dual-data .ig-story-heading {
-    display:grid;grid-template-columns:minmax(0,1fr);gap:.8rem;
-  }
-  #l03-root.fd-enabled:not(.workspace-open) main .dual-data .ig-record .ig-chapter-copy {
-    grid-template-columns:minmax(0,1fr);justify-items:start;gap:.8rem;
-  }
-  #l03-root.fd-enabled:not(.workspace-open) main .ig-chapter.ig-replay,
-  #l03-root.fd-enabled:not(.workspace-open) main .ig-chapter.ig-evidence {
-    grid-template-columns:minmax(0,1fr) minmax(0,.7fr);
-  }
-  #l03-root.fd-enabled:not(.workspace-open) main .ig-record .sr-trace {
-    block-size:clamp(11rem,27vh,20rem);
-  }
-  #l03-root.fd-enabled:not(.workspace-open) main > .l03-original.sr-public {
-    padding-inline-start:var(--fd-gutter);padding-inline-end:calc(var(--fd-rail) + 1.3rem);
-    padding-block:clamp(1.5rem,4vh,4rem);
-  }
-  #l03-root.fd-enabled:not(.workspace-open) main > .l03-original.sr-public > :is(.story-section,.replay-box) {
-    inline-size:100%;max-inline-size:100%;min-inline-size:0;margin-inline:0;
-  }
-  #l03-root.fd-enabled:not(.workspace-open) main .l03-original .story-section {
-    display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(1rem,2.5vh,2rem);
-  }
-  #l03-root.fd-enabled:not(.workspace-open) main .l03-original .story-section[hidden] {display:none!important;}
-  #l03-root.fd-enabled:not(.workspace-open) main .l03-original .table-wrap {max-inline-size:100%;overflow:auto;}
-  #l03-root.fd-enabled:not(.workspace-open) main .dual-intelligence-layout {
-    justify-items:start;
-  }
-  #l03-root.fd-enabled:not(.workspace-open) main .dual-intelligence-copy {
-    text-align:start;max-inline-size:100%;
-  }
-  #l03-root.fd-enabled:not(.workspace-open) main .dual-intelligence-copy .dual-overline {justify-content:start;}
-  #l03-root.fd-enabled:not(.workspace-open) main .dual-intelligence-copy > p:not(.dual-overline) {margin-inline:0;}
-  #l03-root.fd-enabled:not(.workspace-open) main .dual-saker-logo {margin-inline:0;}
-  #l03-root.fd-enabled:not(.workspace-open) main .dual-product-inner {
-    justify-items:start;place-content:center start;text-align:start;
-    padding:clamp(1.4rem,3vw,3rem);
-  }
-  #l03-root.fd-enabled:not(.workspace-open) main .dual-product-inner > p:not(.dual-overline) {margin-inline:0;}
-  #l03-root.fd-enabled:not(.workspace-open) .sr-progress {z-index:6;}
+/* Flight Deck 3: a shared full-width camera, not a two-column layout.
+   Original controls occupy the foreground; the recorder floats behind them. */
+#l03-root.fd-enabled:not(.workspace-open) {
+  --fd-gutter:clamp(1.1rem,5vw,6rem);
 }
-/* A narrow screen has no safe permanent side rail. The same recorder lives
-   inside the actual hero at that breakpoint, never over a control. */
-@media(max-width:1099px),(max-height:559px) {
-  #l03-root.fd-enabled:not(.workspace-open) main #origin {display:grid;grid-template-columns:minmax(0,1fr);}
-  #l03-root.fd-enabled:not(.workspace-open) #origin > .fd-persistent:not([hidden]) {
-    position:relative;inset:auto;inline-size:100%;block-size:clamp(230px,43svh,420px);
-    overflow:clip;z-index:1;
-  }
-  #l03-root.fd-enabled:not(.workspace-open) .fd-socket {block-size:100%;perspective:900px;}
-  #l03-root.fd-enabled:not(.workspace-open) .fd-model {--fd-w:clamp(108px,27vw,208px);}
-  #l03-root.fd-enabled:not(.workspace-open) .fd-hud,#l03-root.fd-enabled:not(.workspace-open) .fd-progress {display:none;}
-  #l03-root.fd-enabled:not(.workspace-open) .dual-origin .ig-hero-layout {min-block-size:0;padding-block:clamp(1.5rem,5vh,3rem);}
+#l03-root.fd-enabled:not(.workspace-open) main > :is(#origin,#story,#intelligence,#product-entry,#download-entry) > .sr-frame {
+  box-sizing:border-box;inline-size:min(100% - 2 * var(--fd-gutter),76rem);
+  max-inline-size:none;margin-inline:auto;min-inline-size:0;
+}
+#l03-root.fd-enabled:not(.workspace-open) main > .l03-original.sr-public {
+  box-sizing:border-box;inline-size:100%;max-inline-size:none;margin-inline:0;
+  padding-inline:max(var(--fd-gutter),calc((100% - 76rem)/2));
+  padding-block:clamp(1.5rem,4vh,4rem);
+}
+#l03-root.fd-enabled:not(.workspace-open) main > .l03-original.sr-public > :is(.story-section,.replay-box) {
+  inline-size:100%;max-inline-size:100%;min-inline-size:0;margin-inline:0;
+}
+#l03-root.fd-enabled:not(.workspace-open) main .l03-original .story-section[hidden] {display:none!important;}
+#l03-root.fd-enabled:not(.workspace-open) main .l03-original .table-wrap {max-inline-size:100%;overflow:auto;}
+#l03-root.fd-enabled:not(.workspace-open) main .dual-origin .ig-hero-layout {
+  grid-template-columns:minmax(0,1fr);min-block-size:0;padding-block:0;
+}
+#l03-root.fd-enabled:not(.workspace-open) main .dual-origin .intro {
+  justify-self:center;align-self:center;inline-size:100%;max-inline-size:64rem;
+  margin:0;padding-inline:0;text-align:center;
+}
+#l03-root.fd-enabled:not(.workspace-open) main .dual-origin .intro::before {content:none;}
+#l03-root.fd-enabled:not(.workspace-open) main .dual-origin .intro h1 {
+  font-size:clamp(2.8rem,5.2vw,6.5rem);line-height:1.08;text-wrap:balance;
+}
+#l03-root.fd-enabled:not(.workspace-open) main .dual-origin .intro > :is(.eyebrow,.ctas) {justify-content:center;}
+#l03-root.fd-enabled:not(.workspace-open) main .dual-origin .intro > p:not(.eyebrow) {margin-inline:auto;text-align:center;}
+#l03-root.fd-enabled:not(.workspace-open) .fd-hud,
+#l03-root.fd-enabled:not(.workspace-open) .fd-progress {display:none;}
+/* Single continuous scene. Keep the fixed model below the interactive
+   panels, so no floating graphic can intercept an input or cover a label. */
+#l03-root.fd-enabled.fd-spatial:not(.workspace-open) main {
+  position:relative;isolation:isolate;overflow:clip visible;
+}
+#l03-root.fd-enabled.fd-spatial:not(.workspace-open) main > .fd-persistent:not([hidden]) {
+  position:fixed;inset:var(--fd-header,0px) 0 0;inline-size:100%;z-index:0;
+  overflow:clip;display:grid;place-items:center;
+  background:
+    radial-gradient(ellipse at 50% 26%,color-mix(in srgb,var(--fd-color,#1b789e) 55%,transparent),transparent 53%),
+    radial-gradient(ellipse at 50% 100%,#17696138,transparent 65%),
+    linear-gradient(155deg,#071827,#102e43 55%,#081d30);
+}
+#l03-root.fd-enabled.fd-spatial:not(.workspace-open) .fd-persistent::before {
+  content:"";position:absolute;inset:52% -45% -65%;pointer-events:none;
+  background:linear-gradient(#a5e9ff21 1px,transparent 1px),linear-gradient(90deg,#a5e9ff21 1px,transparent 1px);
+  background-size:64px 64px;transform:perspective(420px) rotateX(56deg);
+  transform-origin:50% 10%;mask-image:linear-gradient(#0000,#000 24%,#000 70%,transparent);
+}
+#l03-root.fd-enabled.fd-spatial:not(.workspace-open) .fd-socket {
+  inline-size:100%;block-size:100%;perspective:1400px;perspective-origin:50% 35%;
+}
+#l03-root.fd-enabled.fd-spatial:not(.workspace-open) .fd-model {
+  --fd-w:clamp(145px,15vw,270px);
+}
+#l03-root.fd-enabled.fd-spatial:not(.workspace-open) .fd-orbit {
+  inline-size:min(58vw,700px);transform:translateY(-23vh) rotateX(24deg);
+  border-color:#9cecf12e;
+}
+#l03-root.fd-enabled.fd-spatial:not(.workspace-open) .fd-orbit-b {inline-size:min(44vw,535px);}
+#l03-root.fd-enabled.fd-spatial:not(.workspace-open) .fd-shadow {
+  inline-size:min(26vw,380px);top:40%;block-size:8%;
+}
+#l03-root.fd-enabled.fd-spatial:not(.workspace-open) main > :is(#origin,#story,#intelligence,#product-entry,#download-entry,.l03-original.sr-public) {
+  position:relative;z-index:1;background:transparent;border:0;
+  overflow:clip visible;isolation:isolate;
+}
+#l03-root.fd-enabled.fd-spatial:not(.workspace-open) main > :is(#origin,#story,#intelligence,#product-entry,#download-entry) {
+  min-block-size:100svh;
+  padding-block-start:clamp(170px,35vh,350px);
+  padding-block-end:clamp(2.5rem,7vh,7rem);
+  align-items:start;
+}
+#l03-root.fd-enabled.fd-spatial:not(.workspace-open) main > #origin {
+  padding-block-start:clamp(245px,43vh,430px);
+  align-items:start;
+}
+#l03-root.fd-enabled.fd-spatial:not(.workspace-open) main .dual-origin .ig-hero-light {
+  opacity:.15;mask-image:linear-gradient(#000,transparent 92%);
+}
+#l03-root.fd-enabled.fd-spatial:not(.workspace-open) main .dual-origin .ig-hero-grid {opacity:.38;}
+#l03-root.fd-enabled.fd-spatial:not(.workspace-open) main .fd-plane {
+  transform:perspective(1350px) translate3d(0,var(--fd-plane-y,0px),var(--fd-plane-z,0px))
+    rotateX(var(--fd-plane-rx,0deg)) rotateY(var(--fd-plane-ry,0deg));
+  transform-origin:50% 42%;
+  backface-visibility:hidden;
+}
+#l03-root.fd-enabled.fd-spatial:not(.workspace-open) main .fd-plane:focus-within,
+#l03-root.fd-enabled.fd-spatial:not(.workspace-open) main .fd-plane:has(:is(button,input,a,select,textarea):hover) {
+  transform:none;
+}
+/* Lit glass surfaces, real chart and actual controls on the front face. */
+#l03-root.fd-enabled.fd-spatial:not(.workspace-open) main :is(.ig-console,.story-content,.replay-box,.fd-download-card,.dual-product-inner) {
+  border:1px solid #a8eaff62;border-radius:clamp(1rem,2vw,1.7rem);
+  background:linear-gradient(152deg,#33566ded 0%,#122d43f7 39%,#0b2336fa 100%);
+  box-shadow:inset 0 1px #e6faff66,inset 0 -2px #071724bb,
+    0 6px 0 -1px #102c40,0 10px 0 -3px #569ca54d,
+    0 35px 80px #020d1c8c,0 0 55px color-mix(in srgb,var(--fd-scene-light,#1b789e) 23%,transparent);
+}
+#l03-root.fd-enabled.fd-spatial:not(.workspace-open) main .ig-console {
+  padding:clamp(1rem,2vw,2rem);
+}
+#l03-root.fd-enabled.fd-spatial:not(.workspace-open) main .ig-story-heading {
+  margin-block-end:1.5rem;
+}
+#l03-root.fd-enabled.fd-spatial:not(.workspace-open) main .ig-record .sr-trace-wrap {
+  background:linear-gradient(180deg,#061b2c,#0e3043);
+  box-shadow:inset 0 5px 22px #020f1eac;
+}
+#l03-root.fd-enabled.fd-spatial:not(.workspace-open) main .dual-intelligence-copy {
+  padding:clamp(1.2rem,3vw,3rem);border-radius:1.6rem;
+  background:linear-gradient(145deg,#24475de8,#0c293ce8);
+  border:1px solid #99ddec40;box-shadow:0 25px 70px #030f1d60;
+}
+#l03-root.fd-enabled.fd-spatial:not(.workspace-open) main .dual-product-inner {
+  min-block-size:clamp(18rem,33vh,25rem);
+}
+#l03-root.fd-enabled.fd-spatial:not(.workspace-open) .sr-progress {z-index:6;}
+/* Smaller screens and reduced-motion mode keep the real document flat,
+   with the same small model in the actual Hero, never a separate page. */
+#l03-root.fd-enabled:not(.fd-spatial):not(.workspace-open) main #origin {
+  display:grid;grid-template-columns:minmax(0,1fr);
+}
+#l03-root.fd-enabled:not(.fd-spatial):not(.workspace-open) #origin > .fd-persistent:not([hidden]) {
+  position:relative;inset:auto;inline-size:100%;block-size:clamp(220px,38svh,370px);
+  overflow:clip;z-index:1;background:transparent;
+  grid-row:1;
+}
+#l03-root.fd-enabled:not(.fd-spatial):not(.workspace-open) .fd-socket {block-size:100%;perspective:900px;}
+#l03-root.fd-enabled:not(.fd-spatial):not(.workspace-open) .fd-model {--fd-w:clamp(108px,25vw,208px);}
+#l03-root.fd-enabled:not(.fd-spatial):not(.workspace-open) .dual-origin .ig-hero-layout {
+  padding-block:clamp(1.5rem,5vh,3rem);
 }
 @media(prefers-reduced-motion:reduce) {.fd-model {will-change:auto;}}
-
-/* The real content has its own restrained vertical entrance, while the
-   recorder remains in the same camera space. No horizontal page previews. */
-@media(prefers-reduced-motion:no-preference) {
-  @supports(animation-timeline:view()) {
-    #l03-root.fd-enabled:not(.workspace-open) main > :is(#story,#intelligence,#product-entry,#download-entry) > .sr-frame,
-    #l03-root.fd-enabled:not(.workspace-open) main > .l03-original > :is(.story-section,.replay-box) {
-      animation:fd-content-arrive linear both;
-      animation-timeline:view(block);
-      animation-range:entry 0% entry 36%;
-    }
-    #l03-root.fd-enabled:not(.workspace-open) main > :is(#story,#intelligence,#product-entry,#download-entry) > .sr-frame:focus-within,
-    #l03-root.fd-enabled:not(.workspace-open) main > .l03-original > :is(.story-section,.replay-box):focus-within {animation:none;}
-    @keyframes fd-content-arrive {
-      from {translate:0 34px;opacity:.58;}
-      to {translate:0 0;opacity:1;}
-    }
-  }
-}
-
 /* Final release chapter uses the same visual system and reserved model rail. */
 #l03-root:not(.workspace-open) #download-entry {
   min-block-size:max(28rem,calc(100svh - 4.5rem));display:grid;align-items:center;
