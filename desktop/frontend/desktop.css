@@ -462,3 +462,28 @@ html[data-bba-accent="amethyst"] #l03-root.bba-desktop .l03-launch-halo {border-
 #l03-root.bba-desktop .desktop-process-table th {position:sticky;top:0;background:var(--system-head);z-index:1;}
 #l03-root.bba-desktop .desktop-process-table tr:nth-child(even) {background:var(--system-inset);}
 #l03-root.bba-desktop :is(.desktop-process-note,.desktop-process-status) {color:var(--muted);font-size:.85rem;margin-block:.65rem;}
+
+/* Notification Center is a Settings subpage, not a sidebar entry. */
+#l03-root.bba-desktop .desktop-settings-link {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.65rem;margin-block:1rem;padding:1rem;border:1px solid var(--system-line);border-radius:.8rem;background:var(--system-inset);}
+#l03-root.bba-desktop .desktop-notification-settings {display:grid;gap:.7rem;max-inline-size:54rem;}
+#l03-root.bba-desktop .desktop-notification-settings > button {justify-self:start;}
+#l03-root.bba-desktop .desktop-notification-settings > :is(h3,p) {margin:0;}
+#l03-root.bba-desktop .desktop-notification-row {display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1rem;border:1px solid var(--system-line);border-radius:.8rem;background:var(--system-inset);cursor:pointer;}
+#l03-root.bba-desktop .desktop-notification-row > span {display:grid;gap:.3rem;min-inline-size:0;}
+#l03-root.bba-desktop .desktop-notification-row small,#l03-root.bba-desktop .desktop-notification-note {color:var(--system-muted);font-size:.85rem;}
+#l03-root.bba-desktop .desktop-notification-row input {appearance:none;flex:none;inline-size:2.8rem;block-size:1.55rem;border:1px solid var(--system-line);border-radius:1rem;background:var(--system-raised);position:relative;cursor:pointer;}
+#l03-root.bba-desktop .desktop-notification-row input::after {content:'';position:absolute;inset-block-start:.15rem;inset-inline-start:.16rem;inline-size:1.1rem;block-size:1.1rem;border-radius:50%;background:var(--system-muted);}
+#l03-root.bba-desktop .desktop-notification-row input:checked {background:var(--system-accent);}
+#l03-root.bba-desktop .desktop-notification-row input:checked::after {inset-inline-start:1.36rem;background:var(--system-action-ink);}
+#l03-root.bba-desktop .desktop-notification-row input:disabled {opacity:.4;cursor:not-allowed;}
+#l03-root.bba-desktop .desktop-notification-row input:focus-visible {outline:2px solid var(--system-accent);outline-offset:3px;}
+#l03-root.bba-desktop .desktop-health-toast {position:fixed;inset-block-end:1rem;inset-inline-end:1rem;z-index:20;inline-size:min(25rem,calc(100% - 2rem));max-block-size:calc(100% - 2rem);overflow:auto;box-sizing:border-box;display:grid;gap:.65rem;padding:1rem;border:1px solid var(--system-line);border-inline-start:3px solid #e2a54f;border-radius:1rem;color:var(--system-ink);background:var(--system-head);box-shadow:var(--system-shadow);}
+#l03-root.bba-desktop .desktop-health-head {display:flex;justify-content:space-between;align-items:center;gap:.5rem;}
+#l03-root.bba-desktop .desktop-health-toast :is(p,ul) {margin:0;}
+#l03-root.bba-desktop .desktop-health-toast ul {display:grid;gap:.45rem;list-style:none;padding:0;}
+#l03-root.bba-desktop .desktop-health-toast li {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.3rem;padding:.6rem;background:var(--system-inset);border:1px solid var(--system-line);border-radius:.55rem;}
+#l03-root.bba-desktop .desktop-health-toast li small {grid-column:1/-1;color:var(--system-muted);}
+#l03-root.bba-desktop .desktop-health-toast p {font-size:.85rem;color:var(--system-muted);}
+#l03-root.bba-desktop .desktop-health-toast button {color:var(--system-ink);border-color:var(--system-line);background:var(--system-inset);}
+@media(prefers-reduced-motion:no-preference){#l03-root.bba-desktop .desktop-health-toast {animation:desktop-analysis-enter .2s ease-out;}}
+@media(forced-colors:active){#l03-root.bba-desktop .desktop-notification-row input {appearance:auto;}}
