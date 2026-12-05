@@ -20,6 +20,7 @@ from telemetry import Collector, HardwareBridge, utc_now
 MAX_REQUEST = 1024
 FIELDS = {
     "snapshot": {}, "start": {}, "stop": {}, "sessions": {}, "shutdown": {},
+    "export_json": {"session": (1, 2**53 - 1)}, "export_csv": {"session": (1, 2**53 - 1)},
     "configure": {"interval_ms": (1000, 10000), "retention_hours": (1, 168)},
     "history": {"session": (1, 2**53 - 1), "before": (1, 2**53 - 1), "limit": (1, 120)},
 }
@@ -130,6 +131,8 @@ def serve(store, engine):
                 result = store.sessions()
             elif op == "history":
                 result = store.history(**args)
+            elif op in ("export_json", "export_csv"):
+                result = store.export(args["session"], op.split("_")[1])
             elif op == "start":
                 store.start(now)
                 failure = None
@@ -143,8 +146,12 @@ def serve(store, engine):
             reply(request_id, result=result)
             if op == "shutdown":
                 return 0
-        except (sqlite3.DatabaseError, ValueError):
-            reply(request_id, error="recording_active" if op == "configure" and store.active else "storage_error")
+        except (OSError, sqlite3.DatabaseError, ValueError) as error:
+            if op in ("export_json", "export_csv"):
+                code = str(error)
+                reply(request_id, error=code if code in ("recording_active", "export_unverified") else "export_failed")
+            else:
+                reply(request_id, error="recording_active" if op == "configure" and store.active else "storage_error")
     store.stop(utc_now(), "interrupted")
     return 0
 
