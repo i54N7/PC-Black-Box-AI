@@ -122,7 +122,7 @@
   let stackNeedsLayout = true;
   const canStack = CSS.supports('position','sticky') && CSS.supports('overflow','clip');
   function updateStack() {
-    const enabled = canStack && !reduced.matches && !document.body.classList.contains('workspace-open');
+    const enabled = canStack && !reduced.matches && !document.body.classList.contains('workspace-open') && !document.body.classList.contains('fd-enabled');
     if (enabled !== stackEnabled) {
       stackEnabled = enabled;
       main.toggleAttribute('data-flight-stack',enabled);
@@ -417,10 +417,11 @@
     progress.value = fraction * progress.max;
     rail.style.setProperty('--sr-progress-position', `${fraction * 100}%`);
     const moving = !reduced.matches && document.body.classList.contains('sr-motion');
-    if (moving && !stacked && !document.body.hasAttribute('data-overview')) paintHandoff(bounds, scrollRange, y);
+    if (moving && !stacked && !document.body.classList.contains('fd-enabled') && !document.body.hasAttribute('data-overview')) paintHandoff(bounds, scrollRange, y);
     else clearHandoff();
-    main.toggleAttribute('data-sr-focus-live', moving && !stacked);
-    if (moving && !stacked) paintFocus(y, scrollRange, canvas);
+    const useLegacyFocus = moving && !stacked && !document.body.classList.contains('fd-enabled');
+    main.toggleAttribute('data-sr-focus-live', useLegacyFocus);
+    if (useLegacyFocus) paintFocus(y, scrollRange, canvas);
     // The active label follows the on-screen title after the handoff transform.
     // It stays with that chapter while its subsections pass through the viewport.
     let active = chapters[0];
