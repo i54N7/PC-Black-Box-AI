@@ -119,11 +119,6 @@ body:has(.ig-hero) :is(.ig-forward,.navright button,.navlinks a,.ig-steps button
 #l03-root .ig-record :is(#sr-value,#sr-range) { color: var(--bba-accent); accent-color: var(--bba-accent); }
 .ig-record .sr-trace-point { fill: var(--bba-accent); }
 :is(.ig-record,.ig-replay) .ig-next { --line: var(--bba-line); --hover: var(--bba-raised); }
-.ig-dial-scale {
-  background: radial-gradient(circle,#254047 46%,transparent 46.3%,transparent 66%,#9fcac369 66.5%,transparent 67%),
-    repeating-conic-gradient(from -8deg,#a0c8c365 0deg 1deg,transparent 1deg 10deg);
-}
-.ig-dial-orbit circle { stroke: #a0ceca4f; }
 .ig-saker-mark { background: radial-gradient(circle,#3c6d7842 40%,transparent 41%,#9fcac667 42%,transparent 43%,transparent 64%,#9fcac63b 64.5%,transparent 65%); }
 .ig-editions { color: var(--bba-ink); background: var(--bba-surface); }
 .ig-edition-links, .ig-edition-links a { border-color: var(--bba-line); }

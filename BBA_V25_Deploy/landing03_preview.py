@@ -128,9 +128,12 @@ def original_public_script():
     wiring = wiring.replace("for(const id of ['record','log-record'])$(id).addEventListener", "$('log-record').addEventListener")
     source = source[:start] + wiring + source[end:]
 
-    source = replace_once(source, "['gauges','log-gauges']", "['log-gauges']")
-    start = source.index('const points=index=>history.map')
-    source = source[:start] + '}' + source[source.index('\nfunction nextSample()', start):]
+    start = source.index('function dialPoint(')
+    end = source.index('function nextSample()', start)
+    source = (source[:start] + 'const publicGauges = mountOriginalGauges();\n'
+              'function renderTelemetry(){ publicGauges.log(values); }\n' + source[end:])
+    source = replace_once(source, "['cpu','ram','gpu'].forEach((v,i)=>$('replay-'+v).textContent=pct(row.values[i]));",
+                          'publicGauges.replay(row.values);')
     source = replace_once(source, "['record','log-record']", "['log-record']")
     source = replace_once(source, "['record-status','log-record-status']", "['log-record-status']")
     source = replace_once(source, "if($('app-shell').hidden || $('app-shell').inert || settings.open)return;",
@@ -232,6 +235,7 @@ def preview_assets(archive):
     for name in ('identity.css', 'identity.js'):
         assets[name] = (ASSET_ROOT / f'landing03-{name}').read_bytes()
     assets['dual.css'] = (ASSET_ROOT / 'landing03-dual.css').read_bytes()
+    assets['gauges.js'] = (ASSET_ROOT / 'landing03-gauges.js').read_bytes()
     assets['public-original.js'] = original_public_script()
     original_css = (ASSET_ROOT / 'style.css').read_text(encoding='utf-8')
     assets['public-original.css'] = ('@scope (.l03-original) {\n' + original_css + '\n}').encode()
@@ -295,7 +299,7 @@ def check_preview(app):
                  PREFIX + 'fonts/inter.woff2', PREFIX + 'chart.js', PREFIX + 'flight-motion.js',
                  PREFIX + 'signalroom.js', PREFIX + 'signalroom.css',
                  PREFIX + 'immersive.css', PREFIX + 'immersive-story.js', PREFIX + 'public-original.js',
-                 PREFIX + 'identity.css', PREFIX + 'identity.js', PREFIX + 'dual.css',
+                 PREFIX + 'identity.css', PREFIX + 'identity.js', PREFIX + 'dual.css', PREFIX + 'gauges.js',
                  PREFIX + 'night-flight.jpg', PREFIX + 'public-original.css'):
         environ = {'PATH_INFO': path}
         setup_testing_defaults(environ)

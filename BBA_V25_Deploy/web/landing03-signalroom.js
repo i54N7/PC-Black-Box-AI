@@ -102,7 +102,8 @@
     const description = row ? `${stamp} · ${value}` : locale('No data', 'لا توجد بيانات');
     range.setAttribute('aria-valuetext', description);
     document.dispatchEvent(new CustomEvent('bba:public-reading', {detail:{
-      time:stamp,value,index:reading,max:range.max,disabled:range.disabled,description,
+      time:stamp,value,metric:enterprise ? null : row?.cpu ?? null,
+      index:reading,max:range.max,disabled:range.disabled,description,
     }}));
     if (enterprise) {
       for (const [index, host] of [...hosts.children].entries()) {

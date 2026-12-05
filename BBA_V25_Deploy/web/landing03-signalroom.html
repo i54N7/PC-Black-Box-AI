@@ -137,13 +137,10 @@
             </div>
             <div class="ig-replay-dial">
               <div class="ig-dial-face">
-                <div class="ig-dial-scale" aria-hidden="true"></div>
-                <svg class="ig-dial-orbit" viewBox="0 0 240 240" aria-hidden="true">
-                  <circle cx="120" cy="120" r="112"/>
-                  <path id="ig-dial-pointer" d="M120 5v19"/>
-                </svg>
-                <output id="ig-replay-value" dir="ltr">—</output>
-                <output id="ig-replay-time" dir="ltr">—</output>
+                <span class="bba-gauge-readout" dir="ltr">
+                  <output id="ig-replay-value" for="ig-replay-range"><span id="ig-replay-number">—</span><small id="ig-replay-unit" hidden> CPU</small></output>
+                  <output id="ig-replay-time" for="ig-replay-range">—</output>
+                </span>
               </div>
               <label for="ig-replay-range" data-ig-copy="replayLabel">Recorded instant</label>
               <input id="ig-replay-range" type="range" min="0" max="0" value="0" dir="ltr" disabled>
@@ -234,6 +231,7 @@
   <script src="integration.js" defer></script>
   <script src="chart.js" defer></script>
   <script src="flight-motion.js" defer></script>
+  <script src="gauges.js" defer></script>
   <script src="immersive-story.js" defer></script>
   <script src="identity.js" defer></script>
   <script src="signalroom.js" defer></script>

@@ -78,15 +78,83 @@
 #l03-root .dual-data .ig-chapter.ig-replay::before { content: none; }
 .dual-data .ig-replay .ig-replay-dial { min-block-size: 0; overflow: visible; padding: .2rem 0; }
 .ig-dial-face {
-  position: relative; isolation: isolate;
-  display: grid; place-content: center; justify-items: center; gap: .35rem;
-  inline-size: clamp(11rem,20vw,15.5rem); max-inline-size: 100%; aspect-ratio: 1;
+  inline-size: clamp(11rem,20vw,15.5rem); max-inline-size: 100%;
 }
-.ig-dial-face :is(.ig-dial-scale,.ig-dial-orbit) {
-  inset: 0; inline-size: 100%; block-size: 100%; transform: none;
-}
-.ig-dial-face #ig-replay-value { font-size: clamp(1.65rem,3.4vw,3.1rem); white-space: nowrap; }
 .ig-replay-dial #ig-replay-range { inline-size: min(100%,14rem); }
+
+/* Public instruments share one bezel, sweep and readout hierarchy. */
+.bba-gauge {
+  --gauge-accent: #80efd8;
+  --gauge-face:
+    radial-gradient(ellipse at 48% 24%,#2e677052,transparent 64%),
+    radial-gradient(circle,#121f2a 49%,#253e46 51%,#0b171e 52%,#14252e 67%,#314e56 68.5%,#0d1a23 70%,transparent 72%);
+  position: relative; isolation: isolate;
+  container-type: inline-size;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--gauge-face);
+}
+.bba-gauge[data-gauge-metric="ram"] { --gauge-accent: #92e2ff; }
+.bba-gauge[data-gauge-metric="gpu"] { --gauge-accent: #b3ceff; }
+.bba-gauge > .bba-gauge-dial {
+  position: absolute; inset: 0;
+  display: block; inline-size: 100%; block-size: 100%; max-inline-size: none;
+  pointer-events: none;
+}
+.bba-gauge .bba-gauge-bezel { fill: none; stroke: #8dbcba66; stroke-width: 1; }
+.bba-gauge-track { fill: none; stroke: #8fbcbd45; stroke-width: 2; }
+.bba-gauge-ticks { fill: none; stroke: #a7d4d473; stroke-width: 1.8; stroke-linecap: round; }
+.bba-gauge-ticks-major { stroke: #b6e2dcbd; stroke-width: 2.2; }
+.bba-gauge-ticks-rest { stroke: #90b3bb45; }
+.bba-gauge-fill {
+  fill: none; stroke: var(--gauge-accent); stroke-width: 3;
+  stroke-dasharray: 0 100;
+  filter: drop-shadow(0 0 2px color-mix(in srgb,var(--gauge-accent) 65%,transparent));
+}
+.bba-gauge-pointer {
+  fill: var(--gauge-accent); stroke: #e5fffa; stroke-width: 1;
+  transform-origin: center; transform-box: view-box; transform: rotate(-150deg);
+  filter: drop-shadow(0 0 4px color-mix(in srgb,var(--gauge-accent) 58%,transparent));
+}
+.bba-gauge:not([data-has-reading]) :is(.bba-gauge-fill,.bba-gauge-pointer) { visibility: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  .bba-gauge-fill { transition: stroke-dasharray 220ms cubic-bezier(.2,.75,.24,1); }
+  .bba-gauge-pointer { transition: transform 220ms cubic-bezier(.2,.75,.24,1); }
+}
+.bba-gauge .bba-gauge-readout {
+  position: absolute; inset: 16%;
+  display: grid; place-content: center; justify-items: center;
+  gap: .15rem; text-align: center; min-inline-size: 0;
+}
+.bba-gauge .bba-gauge-readout :is(b,strong,#ig-replay-value) {
+  position: static; margin: 0; transform: none;
+  color: #ebf9fa; font-weight: 650; font-variant-numeric: tabular-nums;
+  font-size: clamp(1rem,26cqi,2.65rem); letter-spacing: -.045em; line-height: 1.13;
+}
+.bba-gauge .bba-gauge-readout small {
+  display: block; color: #b9d8db; margin: 0;
+  font-size: clamp(.6875rem,10.5cqi,.875rem); font-weight: 650;
+  letter-spacing: .07em; line-height: 1.2;
+}
+.bba-gauge .bba-gauge-readout small[hidden] { display: none; }
+.bba-gauge .bba-gauge-readout #ig-replay-value { font-size: clamp(1.85rem,23cqi,3.35rem); }
+.bba-gauge:not([data-has-reading]) .bba-gauge-readout #ig-replay-value {
+  font-size: clamp(1.0625rem,13cqi,1.95rem);
+  overflow-wrap: anywhere;
+}
+.bba-gauge .bba-gauge-readout #ig-replay-time {
+  color: #c2d9e0; font-size: clamp(.875rem,7.1cqi,1rem); font-weight: 550;
+  line-height: 1.2; white-space: nowrap; margin-block-start: .25rem;
+}
+#log-gauges {
+  grid-template-columns: repeat(3,minmax(0,1fr)); gap: clamp(.3rem,1.65vw,1.4rem);
+  max-inline-size: 31rem; margin-inline: 0;
+}
+.replay-metrics { max-inline-size: 24rem; }
+.replay-metrics > .bba-gauge {
+  padding: 0; border: 0; border-radius: 50%;
+  background: var(--gauge-face);
+}
 
 .dual-intelligence {
   position: relative; isolation: isolate; overflow: clip;

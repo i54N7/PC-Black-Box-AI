@@ -417,6 +417,23 @@ async function motionFallbackCase(browser,backend) {
   } finally {await context.close();}
 }
 
+async function assertGaugeValues(page, selector, readings) {
+  const gauges=await page.locator(selector).evaluateAll(nodes=>nodes.map(node=>{
+    const fill=node.querySelector('.bba-gauge-fill');
+    const pointer=node.querySelector('.bba-gauge-pointer');
+    const available=node.hasAttribute('data-has-reading');
+    return {
+      value:available ? parseFloat(fill.style.strokeDasharray) : null,
+      angle:available ? parseFloat(pointer.style.transform.slice(7)) : null,
+      visible:getComputedStyle(pointer).visibility==='visible',
+      scale:fill.getAttribute('pathLength'),
+    };
+  }));
+  assert.deepEqual(gauges,readings.map(value=>({
+    value,angle:value===null ? null : value*3-150,visible:value!==null,scale:'100',
+  })));
+}
+
 async function originalPublicCase(browser,backend) {
   const context=await browser.newContext({viewport:{width:1920,height:1080},reducedMotion:'reduce',acceptDownloads:true});
   try {
@@ -449,6 +466,7 @@ async function originalPublicCase(browser,backend) {
     await button(page,'test-alert').click();
     await button(page,'alert-toast').waitFor();
     await button(page,'reset-alert').click();
+    await assertGaugeValues(page,'#log-gauges .bba-gauge',[42,68,38]);
     await button(page,'scenario').selectOption('unknown');
     await button(page,'diagnose').click();
     assert((await button(page,'diagnostic').textContent()).length>30);
@@ -459,6 +477,15 @@ async function originalPublicCase(browser,backend) {
     const end=await button(page,'replay-time').textContent();
     await button(page,'replay-slider').press('Home');
     assert.notEqual(await button(page,'replay-time').textContent(),end);
+    const readings=await page.locator('#replay-svg circle').evaluateAll(dots=>dots.map(dot=>118-Number(dot.getAttribute('cy'))));
+    assert.equal(readings.length,3);
+    await assertGaugeValues(page,'.replay-metrics > .bba-gauge',readings);
+    const recordedIncident=await button(page,'replay-select').inputValue();
+    await button(page,'replay-scenario').selectOption('missing');
+    await button(page,'replay-run').click();
+    await assertGaugeValues(page,'.replay-metrics > .bba-gauge',[null,null,null]);
+    assert.deepEqual(await page.locator('.replay-metrics strong').allTextContents(),['—','—','—']);
+    await button(page,'replay-select').selectOption(recordedIncident);
     const localExport=page.waitForEvent('download');
     await button(page,'replay-report').click();
     assert.match((await localExport).suggestedFilename(),/\.txt$/i);
@@ -559,7 +586,8 @@ async function overviewsCase(browser, backend, viewport, label) {
     assert(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth));
     await page.locator('#ig-tab-record').press('ArrowLeft');
     assert.equal(await page.locator('#ig-tab-replay').getAttribute('aria-selected'),'true');
-    assert((await page.locator('#ig-replay-value').textContent()).includes('IT-SRV-01'));
+    assert.equal(await page.locator('#ig-replay-value').textContent(),'IT-SRV-01');
+    await assertGaugeValues(page,'.ig-dial-face',[null]);
     await page.locator('#ig-replay button[data-cinema-workspace]').click();
     await waitText(button(page,'l03-workspace-access'),'بيانات اصطناعية');
     assert.equal(await page.locator('#sidebar [aria-current="page"]').getAttribute('data-view'),'Devices');
@@ -935,6 +963,14 @@ async function strictCorrections(browser,backend,mobile) {
     const incidentPadding=await button(page,'incident-replay').evaluate(node=>parseFloat(getComputedStyle(node).paddingBlockStart));
     assert(replayPadding<=14 && incidentPadding<=27);
     await button(page,'ig-replay-range').press('Home');
+    const firstValue=Number((await button(page,'sr-value').textContent()).split('%')[0]);
+    await assertGaugeValues(page,'.ig-dial-face',[firstValue]);
+    await button(page,'ig-replay-range').press('End');
+    const lastValue=Number((await button(page,'sr-value').textContent()).split('%')[0]);
+    assert.notEqual(firstValue,lastValue);
+    await assertGaugeValues(page,'.ig-dial-face',[lastValue]);
+    await button(page,'ig-replay-range').press('Home');
+    await assertGaugeValues(page,'.ig-dial-face',[firstValue]);
     const reading=await button(page,'ig-replay-time').textContent();
     await button(page,'ig-tab-record').press('Enter');
     await button(page,'ig-tab-replay').click();

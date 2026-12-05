@@ -1,4 +1,40 @@
 /* Adapter for the original public controls, loaded with the original simulator and SAKER code. */
+function mountOriginalGauges() {
+  function connect(box, number, name) {
+    const readout = document.createElement('span');
+    readout.className = 'bba-gauge-readout';
+    const label = document.createElement('small');
+    label.textContent = name;
+    readout.append(number, label);
+    box.replaceChildren(readout);
+    box.setAttribute('role', 'img');
+    box.dataset.gaugeMetric = name.toLowerCase();
+    const instrument = BbaPublicGauges.mount(box);
+    return value => {
+      instrument.set(value);
+      number.textContent = pct(value);
+      box.setAttribute('aria-label', `${name}: ${number.textContent}`);
+    };
+  }
+
+  const logDials = [];
+  const replayDials = [];
+  for (const name of ['CPU', 'RAM', 'GPU']) {
+    const box = document.createElement('div');
+    box.className = 'gauge';
+    $('log-gauges').append(box);
+    logDials.push(connect(box, document.createElement('b'), name));
+    const number = $('replay-' + name.toLowerCase());
+    const replay = connect(number.parentElement, number, name);
+    replay(null);
+    replayDials.push(replay);
+  }
+  return {
+    log: values => logDials.forEach((paint, index) => paint(values[index])),
+    replay: values => replayDials.forEach((paint, index) => paint(values[index])),
+  };
+}
+
 let originalSignedIn = false;
 let demoStarted = false;
 const demoSections = [...document.querySelectorAll('[data-original-demo]')];

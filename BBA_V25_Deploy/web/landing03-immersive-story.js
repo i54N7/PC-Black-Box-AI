@@ -6,6 +6,11 @@
   const panels = [...story.querySelectorAll('[data-ig-panel]')];
   const primaryRange = document.getElementById('sr-range');
   const replay = document.getElementById('ig-replay-range');
+  const replayGauge = BbaPublicGauges.mount(story.querySelector('.ig-dial-face'));
+  replayGauge.dial.classList.add('ig-dial-orbit');
+  const replayNumber = document.getElementById('ig-replay-number');
+  const replayUnit = document.getElementById('ig-replay-unit');
+  const replayTime = document.getElementById('ig-replay-time');
   const en = {
     read:'Read', replay:'Replay', investigate:'Investigate',
     recordTitle:'Read the record.',
@@ -359,12 +364,11 @@
     replay.value = detail.index;
     replay.disabled = detail.disabled;
     replay.setAttribute('aria-valuetext', detail.description);
-    document.getElementById('ig-replay-value').textContent = detail.value;
-    document.getElementById('ig-replay-time').textContent = detail.time;
-    const angle = detail.max > 0 ? 300 * detail.index / Number(detail.max) - 150 : 0;
-    const pointer = document.getElementById('ig-dial-pointer');
-    pointer.setAttribute('transform', `rotate(${angle} 120 120)`);
-    pointer.setAttribute('visibility', detail.disabled ? 'hidden' : 'visible');
+    replayGauge.set(detail.metric);
+    replayNumber.textContent = detail.metric === null ? detail.value : `${detail.metric}%`;
+    replayUnit.textContent = detail.metric === null ? '' : ' CPU';
+    replayUnit.hidden = detail.metric === null;
+    replayTime.textContent = detail.time;
     story.classList.toggle('ig-no-reading',detail.disabled);
   });
   document.addEventListener('bba:cockpit-render', ({detail}) => {

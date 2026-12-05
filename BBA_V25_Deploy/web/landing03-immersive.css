@@ -181,20 +181,6 @@ body:has(.ig-hero) :is(.ig-story-heading h2,.ig-editions h2) {
   position: relative; isolation: isolate; display: grid; justify-items: center; align-content: center; gap: .35rem;
   min-block-size: clamp(14rem,32vw,23rem); padding: 1rem; text-align: center; overflow: clip;
 }
-.ig-dial-scale, .ig-dial-orbit {
-  position: absolute; z-index: -1; inset: 50% auto auto 50%; inline-size: min(100%,23rem); block-size: auto;
-  aspect-ratio: 1; transform: translate(-50%,-50%); pointer-events: none;
-}
-.ig-dial-scale {
-  border-radius: 50%;
-  background: radial-gradient(circle,#283b3c 46%,transparent 46.3%,transparent 66%,#d7f5ac6a 66.5%,transparent 67%),
-    repeating-conic-gradient(from -8deg,#bde59d5d 0deg 1deg, transparent 1deg 10deg);
-  mask-image: radial-gradient(circle,#000 65%,transparent 75%);
-}
-.ig-dial-orbit circle { fill: none; stroke: #d5f1a54f; stroke-width: 1; }
-#ig-dial-pointer { fill: none; stroke: var(--ig-acid); stroke-width: 2.5; stroke-linecap: round; }
-#ig-replay-value { color: var(--ig-acid); font-weight: 680; font-size: clamp(2rem,4.7vw,4rem); letter-spacing: -.057em; line-height: 1; }
-#ig-replay-time { font-size: clamp(1.125rem,2.2vw,1.65rem); font-weight: 600; font-variant-numeric: tabular-nums; }
 #l03-root .ig-replay-dial label { font-size: var(--label-size); color: var(--ig-muted); }
 #ig-replay-range { inline-size: min(62%,14rem); min-block-size: 2.75rem; accent-color: var(--ig-acid); }
 .ig-no-reading #ig-replay-range { opacity: .5; }
