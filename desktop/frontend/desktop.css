@@ -1,8 +1,6 @@
-.bba-desktop :is(#back,#import,#l03-sign-in,#l03-windows-download,#agent-toggle,
-  #agent-hint,#agent-examples,#l03-workspace-access:not(.br-operations-rail *),
-  #l03-root .account-access,[data-l03-public-overview],#bba-top-profile,
+.bba-desktop :is(#back,#import,#l03-sign-in,#agent-toggle,
+  #agent-hint,#agent-examples,#l03-root .account-access,#bba-top-profile,
   #product .appbar #bba-account-open,[data-action="clear"]) { display: none !important; }
-.bba-desktop[data-desktop-mode="enterprise"] #l03-workspace-access { display: block !important; }
 .bba-desktop #desktop-controls,
 .bba-desktop .desktop-replay-controls {
   display: flex; flex-wrap: wrap; gap: .55rem; align-items: center;
@@ -73,7 +71,6 @@
   overflow: hidden;
   clip-path: inset(50%);
 }
-.bba-desktop[data-desktop-mode="enterprise"] :is(.desktop-analysis-toast,.desktop-analysis-live) { display: none; }
 @media (prefers-reduced-motion: no-preference) {
   .bba-desktop .desktop-analysis-toast { animation: desktop-analysis-enter .16s ease-out; }
   @keyframes desktop-analysis-enter {

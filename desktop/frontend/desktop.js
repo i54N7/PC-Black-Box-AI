@@ -93,7 +93,7 @@ const BbaDesktop = (() => {
     close.textContent = warning ? copy('Acknowledge','تمّت المراجعة') : copy('Dismiss','إغلاق');
     if (details) {
       details.textContent = copy('View details','عرض التفاصيل');
-      details.hidden = route.mode !== 'personal' || (replay.length > 0 && route.view !== 'SAKER AI');
+      details.hidden = replay.length > 0 && route.view !== 'SAKER AI';
     }
   }
 
@@ -111,7 +111,7 @@ const BbaDesktop = (() => {
     const findings = el('ul');
     const controls = el('div','','desktop-analysis-controls');
     const close = button('',()=>dismissAnalysis());
-    const details = readings.length && route.mode === 'personal' ? button('',openAnalysisDetails) : null;
+    const details = readings.length ? button('',openAnalysisDetails) : null;
     if (details) controls.append(details);
     controls.append(close);
     toast.append(source,title,summary,findings,controls);
@@ -145,18 +145,15 @@ const BbaDesktop = (() => {
 
   function notice() {
     const recording = state?.recording?.active_session != null;
-    const line = route.mode === 'enterprise'
-      ? copy('Enterprise sample data. Local recordings stay in the Personal and Windows Recorder workspaces.',
-             'بيانات الشركات هنا توضيحية. تسجيلات هالجهاز ضمن مساحة الأفراد ومسجّل Windows.')
-      : issue === 'storage_error'
-        ? copy('Storage error. Recording stopped. Existing samples remain local.', 'صار خطأ بالتخزين وتوقّف التسجيل. القراءات السابقة تبقى محلياً.')
-        : issue === 'collector_unavailable'
-          ? copy('Local collector unavailable.', 'مجمّع القراءات المحلي غير متاح.')
-          : recording
-            ? copy('Recording locally. Closing this window keeps recording in the system tray.',
-                   'التسجيل محلي. يقعد شغّال في شريط النظام إذا سكّرت النافذة.')
-            : copy('Live readings from this PC. Recording starts only when you choose Start recording.',
-                   'القراءات من هالجهاز. يبدأ حفظها إذا اخترت بدء التسجيل.');
+    const line = issue === 'storage_error'
+      ? copy('Storage error. Recording stopped. Existing samples remain local.', 'صار خطأ بالتخزين وتوقّف التسجيل. القراءات السابقة تبقى محلياً.')
+      : issue === 'collector_unavailable'
+        ? copy('Local collector unavailable.', 'مجمّع القراءات المحلي غير متاح.')
+        : recording
+          ? copy('Recording locally. Closing this window keeps recording in the system tray.',
+                 'التسجيل محلي. يقعد شغّال في شريط النظام إذا سكّرت النافذة.')
+          : copy('Live readings from this PC. Recording starts only when you choose Start recording.',
+                 'القراءات من هالجهاز. يبدأ حفظها إذا اخترت بدء التسجيل.');
     const target = $('#l03-session-notice');
     if (target && lastNotice !== line) {
       lastNotice = line;
@@ -165,7 +162,7 @@ const BbaDesktop = (() => {
     }
     const start = $('#desktop-record');
     if (start) {
-      start.disabled = busy || !state || route.mode === 'enterprise';
+      start.disabled = busy || !state;
       start.textContent = recording ? copy('Stop recording','أوقف التسجيل') : copy('Start recording','ابدأ التسجيل');
       start.setAttribute('aria-pressed', String(recording));
     }
@@ -271,7 +268,6 @@ const BbaDesktop = (() => {
   function paint() {
     const current = state?.latest;
     notice();
-    if (route.mode === 'enterprise') return;
     const telemetry = $('[data-desktop-telemetry-state]');
     if (telemetry) telemetry.textContent = current ? copy('Live local readings','قراءات محلية مباشرة') : unavailable();
     if (route.view !== 'Incident replay') {
@@ -403,8 +399,8 @@ const BbaDesktop = (() => {
   }
 
   function render(detail) {
+    const enteringReplay = route.view !== 'Incident replay' && detail.view === 'Incident replay';
     route = detail;
-    document.body.dataset.desktopMode = detail.mode;
     if (!$('#desktop-analysis-status')) {
       for (const role of ['status','alert']) {
         const live = el('div','','desktop-analysis-live');
@@ -425,48 +421,33 @@ const BbaDesktop = (() => {
       controls.append(start);
       bar.append(controls);
     }
-    if (detail.mode !== 'enterprise') {
-      const content = $('#content');
-      const panel = $('#l03-mvp');
-      const source = panel?.querySelector('.l03-mvp-source');
-      if (source) source.textContent = detail.view === 'Incident replay' ? copy('Local SQLite archive','أرشيف SQLite المحلي')
-        : copy('Local Windows telemetry','قراءات Windows المحلية');
-      if (panel && ['Overview','Performance'].includes(detail.view)) {
-        for (const item of panel.querySelectorAll('p:not(.l03-mvp-source)')) item.remove();
-        makeGauges(panel);
-      }
-      if (detail.view === 'Sensors' || detail.view === 'Devices') {
-        let frame = content.querySelector('.fullpanel');
-        if (!frame) {
-          frame = el('section','','panel fullpanel');
-          frame.append(el('h3',copy('Hardware readings','قراءات العتاد')));
-          content.querySelector('.metrics')?.after(frame);
-          makeGauges(frame);
-        }
-        frame.querySelector(':is(.rows,.notice)')?.remove();
-        const sensors = el('div');
-        sensors.id = 'desktop-sensors';
-        frame.append(sensors);
-      }
-      if (detail.view === 'Incident replay') {
-        const group = el('div','','desktop-replay-controls');
-        group.id = 'desktop-replay';
-        const placement = panel ?? content.querySelector('.dashheader');
-        placement.after(group);
-        displayReplay();
-        if (!sessions.length) loadSessions();
-      }
-      if (detail.view === 'Settings') {
-        const frame = content.querySelector('.fullpanel');
-        if (frame) settings(frame);
-      }
+    const panel = $('#l03-mvp');
+    const source = panel?.querySelector('.l03-mvp-source');
+    if (source) source.textContent = detail.view === 'Incident replay' ? copy('Local SQLite archive','أرشيف SQLite المحلي')
+      : copy('Local Windows telemetry','قراءات Windows المحلية');
+    if (panel && ['Overview','Performance'].includes(detail.view)) {
+      for (const item of panel.querySelectorAll('p:not(.l03-mvp-source)')) item.remove();
+      makeGauges(panel);
     }
+    if (detail.view === 'Sensors') {
+      const frame = $('#content .fullpanel');
+      makeGauges(frame);
+      const sensors = el('div');
+      sensors.id = 'desktop-sensors';
+      frame.append(sensors);
+    }
+    if (detail.view === 'Incident replay') {
+      const group = el('div','','desktop-replay-controls');
+      group.id = 'desktop-replay';
+      panel.after(group);
+      displayReplay();
+      if (enteringReplay) loadSessions();
+    }
+    if (detail.view === 'Settings') settings($('#content .fullpanel'));
     paint();
   }
 
   function answer(question) {
-    if (route.mode === 'enterprise') return copy('This is an illustrative Enterprise workspace. No organization telemetry is connected.',
-      'مساحة الشركات تعرض عيّنة توضيحية. ما فيه اتصال ببيانات مؤسسة.');
     if (/privacy|access|security|خصوص|ملف|صلاح/i.test(question)) {
       return copy('The recorder reads hardware counters on this PC. It does not send recordings or this conversation anywhere.',
                   'المسجّل يقرأ مؤشرات العتاد على جهازك. التسجيلات والمحادثة تبقى محلياً.');

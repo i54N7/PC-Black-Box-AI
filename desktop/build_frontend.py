@@ -10,37 +10,85 @@ import sys
 ROOT = Path(__file__).resolve().parent
 
 
+def desktop_navigation(script, replace):
+    # The offline application has no verified organization session. Keep the
+    # workspace fixed in the generated script, independent of DOM attributes.
+    script = replace(script, "let lang='en',mode='personal',", "const mode='personal';let lang='en',")
+    script = replace(script, "mode=document.body.dataset.overview||mode;", "")
+    start, end = script.index("const navs={"), script.index("function spark(values)")
+    script = script[:start] + """const personalViews = [
+  ['Overview','home'],['Performance','chart'],['Processes','process'],['Benchmark','bolt'],
+  ['SAKER AI','ai'],['Devices','device'],['Recorder','clock'],['Incident replay','clock'],
+  ['Sensors','cpu'],['System log','process'],['Settings','settings']
+];
+function titleText(){return 'Device overview'}
+function workspaceLinks(){
+  return personalViews.map(([name,glyph])=>{
+    const group = name === 'Recorder' ? `<div class="navgroup">${BbaDesktop.copy('Local recording','التسجيل المحلي')}</div>` : '';
+    return `${group}<button data-view="${name}" class="${view===name?'selected':''}">${icon(glyph)}<span>${t(name)}</span></button>`;
+  }).join('');
+}
+""" + script[end:]
+    start, end = script.index("function render(){"), script.index("<div class=\"bottom\"><div class=\"inline\">")
+    script = script[:start] + """function render(){ $('#sidebar').innerHTML=`<span class="brand"><span>BB<em>A</em></span></span><div class="edition">${BbaDesktop.copy('BBA Personal','BBA للأفراد')}</div><div class="navgroup">${t('Workspace')}</div>${workspaceLinks()}""" + script[end:]
+    script = replace(script, "function changeMode(m){mode=m;view='Overview';render()}", "")
+    script = replace(script, "if(b.dataset.mode)changeMode(b.dataset.mode);else if(b.dataset.view){view=b.dataset.view;render();",
+                     "if(b.dataset.view){if(!personalViews.some(([name])=>name===b.dataset.view))return;view=b.dataset.view;render();")
+    script = replace(script, "else if(b.id==='enterpriseExplore'){changeMode('enterprise');$('#product').scrollIntoView()}", "")
+    script = replace(script, "BbaLandingWorkspaces.render({lang,mode,view,workspace,demo:isDemo(),signedIn:l03SignedIn});", "")
+
+    start = script.index("if(view==='Overview'){if(mode==='enterprise'){")
+    personal = script.index('inner=`<div class="personal-layout">', start)
+    script = script[:start] + "if(view==='Overview'){" + script[personal:]
+    return replace(script, "${healthPanel()}</aside></div>`}}else if", "${healthPanel()}</aside></div>`}else if")
+
+
 def desktop_design(script, replace):
+    script = desktop_navigation(script, replace)
     script = replace(script, "point=3,workspace=false,", "point=3,workspace=true,")
     script = replace(script, "const isDemo=()=>!imported&&!l03SignedIn&&!document.body.hasAttribute('data-account-pending');",
-                     "const isDemo=()=>mode==='enterprise';")
+                     "const isDemo=()=>false;")
     script = replace(script, "const data=()=>imported&&mode!=='enterprise'?imported:isDemo()&&mode!=='enterprise'?demo:[];",
-                     "const data=()=>mode==='enterprise'?[]:BbaDesktop.rows(view);")
+                     "const data=()=>BbaDesktop.rows(view);")
     script = replace(script, '<div class="metric"><div class="metric-top">',
                      '<div class="metric" data-desktop-metric="${key}"><div class="metric-top">')
     script = replace(script, "${sub||t(d.length?(isDemo()?'Demo only':'Local file'):'Not connected')}",
                      "${sub||BbaDesktop.copy('Local telemetry','قراءات محلية')}")
     script = replace(script, "${t(imported&&mode!=='enterprise'?'Imported file':isDemo()?'Design sample':'No device connected')}",
-                     "${mode==='enterprise'?t('Design sample'):BbaDesktop.copy('This PC','هذا الجهاز')}")
+                     "${BbaDesktop.copy('This PC','هذا الجهاز')}")
     script = replace(script, "t(imported&&mode!=='enterprise'?'Source: local imported file':isDemo()?'Source: illustrative design dataset':'Source: none — disconnected')",
-                     "mode==='enterprise'?t('Source: illustrative design dataset'):BbaDesktop.copy('Source: local Windows telemetry','المصدر: قراءات Windows المحلية')")
+                     "BbaDesktop.copy('Source: local Windows telemetry','المصدر: قراءات Windows المحلية')")
     script = replace(script, "${t('Offline')}</strong></div><div><span>${lang==='ar'?'القياسات':'Telemetry'}",
                      "${BbaDesktop.copy('Local','محلي')}</strong></div><div><span>${lang==='ar'?'القياسات':'Telemetry'}")
     script = replace(script, "</span><strong>${d.length?(isDemo()?t('Demo only'):t('Local file')):'—'}",
                      "</span><strong data-desktop-telemetry-state>—")
-    script = replace(script, "t(imported?'Imported file':'Not connected')",
-                     "BbaDesktop.copy('Local collector','المجمّع المحلي')")
-    script = replace(script, "lang==='ar'?'تصميم نافذة المسجل، وليس تطبيق Windows مثبتاً.':'Recorder interface concept, not an installed Windows app.'",
-                     "BbaDesktop.copy('Recordings remain on this PC.','التسجيلات تبقى على هالجهاز.')")
-    script = replace(script, "t('No device connected')}</p>`:table",
-                     "BbaDesktop.copy('This PC is the local telemetry source.','قراءاتك من هالجهاز فقط.')}</p>`:table")
+    script = replace(script, "else if(['Performance','Sensors','Recorder'].includes(view))",
+                     """else if(view==='Recorder'){
+  inner=`<section class="panel fullpanel">${panelHead('Recorder','clock')}
+    <p>${BbaDesktop.copy('Start and stop recording in the top bar. Recordings stay on this PC.','ابدأ وأوقف التسجيل من الشريط العلوي. التسجيلات تبقى على هالجهاز.')}</p>
+    <button class="outline" data-view="Incident replay">${t('Incident replay')} ↗</button></section>`;
+}else if(view==='Sensors'){
+  inner=`<section class="panel fullpanel">${panelHead('Sensors','cpu')}</section>`;
+}else if(view==='Performance')""")
+    start = script.index("else if(['Processes','System log','Devices','Security events','Audit history'].includes(view))")
+    end = script.index("else if(view==='Incident replay')",start)
+    script = script[:start] + """else if(view==='Devices'){
+  inner=`<section class="panel fullpanel">${panelHead('Devices','device')}
+    <p>${BbaDesktop.copy('This PC is the local telemetry source.','قراءاتك من هالجهاز فقط.')}</p>
+    <button class="outline" data-view="Sensors">${t('Sensors')} ↗</button></section>`;
+}else if(view==='System log'){
+  inner=`<section class="panel fullpanel">${panelHead('System log','process')}
+    <p class="notice">${BbaDesktop.copy('Windows event logs are not connected. Recorded telemetry is available in Incident replay.','سجل أحداث Windows غير مربوط. القراءات المسجّلة موجودة في إعادة الحوادث.')}</p></section>`;
+}else if(view==='Processes'){
+  inner=`<section class="panel fullpanel">${panelHead('Processes','process')}${table('personal')}</section>`;
+}""" + script[end:]
     no_recording = "BbaDesktop.copy('No local readings are available yet.','ما فيه قراءات محلية متاحة للحين.')"
     script = replace(script, "return t('No recorded data. Import a log to explore actual readings.');",
                      f"return {no_recording};")
     script = replace(script, "${t('No recorded data. Import a log to explore actual readings.')}",
                      "${" + no_recording + "}")
     script = replace(script, "else modal(a==='details'?t(titleText()):'SAKER AI / الحُرّ',`<p>${esc(summary())}</p>`)",
-                     "else if(mode!=='enterprise'&&(a==='explain'||a==='evidence'))BbaDesktop.showAnalysis(data(),b);"
+                     "else if(a==='explain'||a==='evidence')BbaDesktop.showAnalysis(data(),b);"
                      "else modal(a==='details'?t(titleText()):'SAKER AI / الحُرّ',`<p>${esc(summary())}</p>`)")
     script = replace(script, "t('Design sample'):t('Imported file')", "t('Design sample'):BbaDesktop.copy('Local telemetry','قراءات محلية')")
     script = replace(script, "lang==='ar'?'اختبار الأداء الحقيقي يحتاج تطبيق Windows وموافقة المستخدم. لم يتم الربط في هذه المعاينة.':'Actual benchmark execution requires the Windows agent and user consent. Not connected in this preview.'",
@@ -51,10 +99,25 @@ def desktop_design(script, replace):
 def desktop_signalroom(script, replace):
     script = replace(script, "[row.timestamp.slice(11, 16) + ' UTC', ...values]",
                      "[row.timestamp.slice(11, 19) + ' UTC', ...values]")
+    script = replace(script, """    if (detail.lang === 'ar') {
+      sidebar.querySelector('.edition').textContent = {
+        personal:'مساحة الأفراد', enterprise:'مساحة الشركات', windows:'مسجّل Windows',
+      }[detail.mode];
+    }
+""", "")
+    script = replace(script, "document.querySelector('[data-home]').href = '/landing-03/' + (ar ? '?lang=ar' : '');", "")
+    start = script.index("      const mode = workspaceView ?")
+    end = script.index("      if (body.classList.contains('workspace-open')) {", start)
+    script = script[:start] + """      const timestamp = trigger.dataset.evidenceTime ||
+        (workspaceView === 'Incident replay' ? publicSample?.[reading]?.timestamp : null);
+      const view = trigger.id === 'sakerExplore' ? 'SAKER AI' :
+        trigger.dataset.evidenceTime ? 'Incident replay' : workspaceView;
+      const navigate = () => openView(view, timestamp);
+""" + script[end:]
     return replace(
         script, "  function animate(element, keyframes, duration = 275) {",
         """  document.addEventListener('bba:desktop-telemetry', () => {
-    if (current.mode === 'enterprise' || !['Overview', 'Performance', 'Sensors', 'Recorder'].includes(current.view)) return;
+    if (!['Overview', 'Performance'].includes(current.view)) return;
     const chart = content.querySelector('.chart');
     const plot = chart?.closest('.cinema-plot') ?? chart;
     if (plot && !plot.matches(':hover,:focus-within')) {
@@ -135,6 +198,12 @@ def prepare(archive, deploy):
     files["public-original.js"] = desktop_assistant(files["public-original.js"].decode(), replace_once).encode()
     original = files["index.html"].decode()
     original = replace_once(original, '<body id="l03-root">', '<body id="l03-root" class="workspace-open bba-desktop">')
+    start = original.index('      <div class="navlinks">')
+    end = original.index('        <button id="lang"', start)
+    original = original[:start] + '      <div class="navright">\n' + original[end:]
+    original = replace_once(original, 'href="/landing-03/" data-home', 'href="#product" data-home')
+    original = replace_once(original, 'href="#story" data-en="Skip to the experience" data-ar="انتقل للتجربة">Skip to the experience',
+                            'href="#product" data-en="Skip to workspace" data-ar="انتقل لمساحة العمل">Skip to workspace')
     original = replace_once(original, '<link rel="stylesheet" href="dual.css">',
                             '<link rel="stylesheet" href="dual.css">\n  <link rel="stylesheet" href="desktop.css">')
     original = replace_once(original, '<script src="gauges.js" defer></script>', '')
@@ -143,8 +212,9 @@ def prepare(archive, deploy):
                             '  <script src="mvp.js" defer></script>')
     original = replace_once(original, '<script src="legacy-account.js" defer></script>', '')
     original = replace_once(original, '<script src="integration.js" defer></script>', '')
+    original = replace_once(original, '<script src="workspaces.js" defer></script>', '')
     files["index.html"] = original.encode()
-    for name in ("integration.js", "legacy-account.js", "personal", "enterprise", "download/", "download.js"):
+    for name in ("integration.js", "legacy-account.js", "workspaces.js", "personal", "enterprise", "download/", "download.js"):
         files.pop(name)
     for name in ("favicon.svg", "account.css"):
         files[name] = (deploy / "web" / name).read_bytes()
@@ -153,6 +223,7 @@ def prepare(archive, deploy):
     # The shared SAKER evidence renderer references this approved path.
     files["landing-03/saker-official.jpg"] = files["saker-official.jpg"]
     target = ROOT / "dist"
+    (target / "workspaces.js").unlink(missing_ok=True)
     for name, data in files.items():
         destination = target / name
         destination.parent.mkdir(parents=True, exist_ok=True)
