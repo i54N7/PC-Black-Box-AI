@@ -123,8 +123,8 @@ const BbaLandingMvp = (() => {
     if (view === 'SAKER AI') {
       const next = element('div','','cinema-saker-next');
       next.append(element('h4',t('وش تراجع بعدها','What to check next')));
-      next.append(element('p', t('هذا ملخص قواعد محلي. خدمة SAKER AI غير متصلة والسبب غير محدد.',
-        'This is a local rules summary. The SAKER AI service is disconnected and the cause is undetermined.')));
+      next.append(element('p', t('هذا ملخص قواعد محلي، وليس نتيجة نموذج الذكاء الاصطناعي. اسأل الحُرّ في المحادثة للتحقق من الاتصال.',
+        'This is a local rules summary, not an AI model result. Use the SAKER chat to check the model connection.')));
       next.append(element('p', t('قارن وقت التنبيه بالقراءات القريبة وسجل الجهاز قبل تحديد السبب.',
         'Compare the alert time with adjacent readings and the device log before attributing a cause.')));
       panel.append(next);
