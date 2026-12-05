@@ -203,7 +203,7 @@ class Collector:
         } for name, stats in list(links.items())[:32]]
         self.last_network = net
         gpu_pct = next((g["utilization_pct"] for g in optional["gpus"] if g["utilization_pct"] is not None), None)
-        package = optional["cpu"][0] if optional["cpu"] else {}
+        package = next((row for row in optional["cpu"] if row.get("temperature_c") is not None), optional["cpu"][0] if optional["cpu"] else {})
         return {
             "timestamp": utc_now(),
             "cpu": cpu_pct, "ram": number(mem.percent, 100) if mem else None, "gpu": gpu_pct,
