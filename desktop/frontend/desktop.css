@@ -310,3 +310,84 @@ html[data-bba-accent="amethyst"] #l03-root.bba-desktop.workspace-open.light .sr-
 #l03-root.bba-desktop .br-investigation .br-evidence-context {
   border:0;border-block-start:1px solid var(--system-line);
 }
+
+/* Website launch and welcome experience, packaged locally. */
+#l03-intro { position:fixed; inset:0; margin:0; width:100%; height:100dvh; max-width:none; max-height:none; border:0; padding:0; color:#eef7fb; background:radial-gradient(ellipse at 50% 100%,#14485b,#07141e 42%,#040a10 75%); overflow:hidden; }
+#l03-intro[open] { display:grid; place-items:center; }
+#l03-intro::backdrop { background:#040a10; }
+.l03-launch-halo { position:absolute; inset:auto 10% 11%; height:21%; border-radius:50%; border-top:1px solid #00bfff66; box-shadow:0 -18px 90px #00bfff1a; animation:l03-halo 4.6s ease-out both; }
+.l03-launch-full,.l03-launch-short { position:absolute; text-align:center; padding:24px; max-width:100%; }
+.l03-launch-full strong { font-size:clamp(26px,5vw,62px); letter-spacing:.025em; }
+.l03-launch-full p { font-size:clamp(17px,2vw,25px); margin-top:16px; color:#bad0dc; }
+.l03-launch-short strong { font-size:clamp(70px,12vw,156px); letter-spacing:.08em; }
+.l03-launch-short p { font-size:clamp(13px,1.4vw,18px); letter-spacing:.09em; color:#bad0dc; }
+#l03-intro em { font-style:normal; color:#74d7ed; }
+.l03-launch-full { animation:l03-full 3.25s ease-in-out both; }
+.l03-launch-short { animation:l03-short 4.6s cubic-bezier(.2,.75,.3,1) both; }
+#l03-intro-skip { position:absolute; bottom:25px; inset-inline-end:25px; z-index:1; }
+@keyframes l03-full { 0% { opacity:0; transform:translateY(12px); } 18%,64% { opacity:1; transform:translateY(0); } 100% { opacity:0; transform:translateY(-12px); } }
+@keyframes l03-short { 0%,58% { opacity:0; transform:scale(.93); } 83%,100% { opacity:1; transform:scale(1); } }
+@keyframes l03-halo { from {opacity:0;transform:scale(.8);} to {opacity:1;transform:scale(1);} }
+@media(prefers-reduced-motion:reduce) { .l03-launch-full {display:none;} .l03-launch-short,.l03-launch-halo {animation:none;} }
+
+/* Original welcome identity, isolated from the product and account layouts. */
+#l03-welcome { position:fixed; inset:0; margin:0; padding:0; width:100%; height:100dvh; max-width:none; max-height:none; border:0; background:#05131f; color:#eef7fb; overflow:auto; }
+#l03-welcome[open] { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); direction:ltr; }
+#l03-welcome::backdrop { background:#05131f; }
+.l03-welcome-art { position:relative; min-height:100dvh; overflow:hidden; }
+.l03-welcome-art img { display:block; position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:47% 50%; }
+.l03-welcome-art::after { content:''; position:absolute; inset:0; background:linear-gradient(90deg,transparent 72%,#05131f); }
+.l03-welcome-copy { direction:ltr; align-self:center; width:100%; max-width:720px; padding:clamp(32px,5vw,88px); box-sizing:border-box; }
+html[dir=rtl] .l03-welcome-copy { direction:rtl; }
+.l03-welcome-brand { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:22px; }
+.l03-welcome-brand img { width:52px; height:52px; border-radius:12px; }
+.l03-welcome-brand strong { font-size:38px; letter-spacing:.07em; }
+.l03-welcome-brand em { color:#74d7ed; font-style:normal; }
+.l03-welcome-brand small { font-size:12px; letter-spacing:.12em; color:#a0bdce; }
+#l03-welcome-title { font-size:clamp(32px,4vw,62px); line-height:1.2; margin:0 0 14px; }
+.l03-welcome-lead { font-size:clamp(18px,2vw,25px); line-height:1.65; color:#c5d7e1; }
+.l03-welcome-values { list-style:none; display:grid; gap:18px; margin:24px 0; padding:24px 0 0; border-top:1px solid #25404d; font-size:clamp(15px,1.6vw,19px); }
+.l03-welcome-values li { display:flex; align-items:center; gap:14px; }
+.l03-welcome-values svg { width:27px; height:27px; flex:none; stroke:#74d7ed; stroke-width:1.7; fill:none; stroke-linecap:round; stroke-linejoin:round; }
+#l03-welcome-enter { min-height:50px; padding:12px 24px; }
+.l03-welcome-note,.l03-welcome-motto { color:#a0bdce; font-size:13px; margin-block:14px; }
+.l03-welcome-legal { display:flex; flex-wrap:wrap; gap:14px; font-size:13px; }
+.l03-welcome-legal a { color:#c5d7e1; }
+#l03-welcome-lang { position:absolute; top:18px; right:18px; z-index:1; }
+@media(max-width:760px) {
+ #l03-welcome[open] { grid-template-columns:1fr; }
+ .l03-welcome-art { min-height:32vh; }
+ .l03-welcome-art::after { background:linear-gradient(180deg,transparent 45%,#05131f); }
+ .l03-welcome-copy { padding:22px clamp(22px,5vw,48px) 36px; }
+}
+
+
+#l03-root.bba-desktop :is(.l03-intro-brand,.l03-intro-emblem,.l03-welcome-brand,#desktop-entry) .bba-logo-amethyst {display:none;}
+#l03-root.bba-desktop :is(.l03-intro-brand,.l03-intro-emblem,.l03-welcome-brand,#desktop-entry) .bba-logo-ocean {display:block;}
+html[data-bba-accent="amethyst"] #l03-root.bba-desktop :is(.l03-intro-brand,.l03-intro-emblem,.l03-welcome-brand,#desktop-entry) .bba-logo-ocean {display:none;}
+html[data-bba-accent="amethyst"] #l03-root.bba-desktop :is(.l03-intro-brand,.l03-intro-emblem,.l03-welcome-brand,#desktop-entry) .bba-logo-amethyst {display:block;}
+#l03-root.bba-desktop :is(.l03-intro-brand,.l03-intro-emblem,.l03-welcome-brand) img {height:auto;aspect-ratio:3/1;object-fit:contain;border:0;border-radius:0;filter:none;}
+#l03-root.bba-desktop .l03-intro-brand img {width:min(82vw,48rem);max-width:100%;margin-inline:auto;}
+#l03-root.bba-desktop .l03-welcome-brand img {width:min(100%,26rem);max-width:100%;}
+#l03-root.bba-desktop .l03-intro-emblem {width:clamp(8rem,20vw,14rem);aspect-ratio:1;overflow:hidden;margin-inline:auto;}
+#l03-root.bba-desktop .l03-intro-emblem img {width:300%;max-width:none;height:100%;object-fit:contain;}
+#l03-root.bba-desktop .l03-brand-accessible {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
+#l03-root.bba-desktop .l03-logo-fallback {display:none;}
+#l03-root.bba-desktop :is(.l03-intro-brand,.l03-intro-emblem,.l03-welcome-brand):not([data-brand-ready]) .l03-logo-fallback {display:block;font-size:clamp(1.2rem,5vw,3rem);font-weight:800;}
+#l03-root.bba-desktop :is(.l03-intro-brand,.l03-intro-emblem,.l03-welcome-brand):not([data-brand-ready]) img {visibility:hidden;position:absolute;}
+html[data-bba-accent="amethyst"] #l03-root.bba-desktop #l03-intro {background:radial-gradient(ellipse at 50% 100%,#62438d,#21162f 42%,#110d1d 75%);}
+html[data-bba-accent="amethyst"] #l03-root.bba-desktop #l03-welcome {background:#191326;color:#f6edff;}
+html[data-bba-accent="amethyst"] #l03-root.bba-desktop .l03-welcome-art::after {background:linear-gradient(90deg,transparent 72%,#191326);}
+html[data-bba-accent="amethyst"] #l03-root.bba-desktop .l03-launch-halo {border-color:#c6a4ff60;box-shadow:0 -18px 90px #a77df42b;}
+#l03-root.bba-desktop #desktop-entry {width:min(29rem,calc(100% - 2rem));max-height:calc(100dvh - 2rem);overflow:auto;padding:clamp(1rem,3vw,2rem);border:1px solid var(--system-line);border-radius:1.2rem;background:var(--system-glass);color:var(--system-ink);box-shadow:var(--system-shadow);}
+#l03-root.bba-desktop #desktop-entry[open] {display:grid;gap:.85rem;}
+#l03-root.bba-desktop #desktop-entry img {width:100%;height:auto;aspect-ratio:3/1;object-fit:contain;}
+#l03-root.bba-desktop #desktop-entry :is(h2,p) {margin:0;}
+#l03-root.bba-desktop #desktop-entry .desktop-entry-note {color:var(--system-muted);font-size:.85rem;}
+#l03-root.bba-desktop #desktop-entry::backdrop {background:#050c17c9;}
+#l03-root.bba-desktop #desktop-entry button {min-height:44px;}
+#l03-root.bba-desktop :is(#l03-welcome-enter,#desktop-web-signin) {background:var(--system-accent);color:var(--system-action-ink);border:1px solid var(--system-accent);}
+#l03-root.bba-desktop #desktop-local-enter {background:var(--system-inset);color:var(--system-ink);border-color:var(--system-line);}
+/* Prevent intrinsic-size collapse in the overview's multi-column MVP panel. */
+#l03-root.bba-desktop .desktop-gauges {display:flex;flex-wrap:wrap;grid-column:1/-1;inline-size:100%;min-inline-size:0;max-inline-size:32rem;justify-self:start;gap:.5rem;}
+#l03-root.bba-desktop .desktop-gauges > .bba-gauge {flex:0 0 clamp(5.5rem,12vw,7rem);inline-size:clamp(5.5rem,12vw,7rem);min-inline-size:5.5rem;block-size:auto;aspect-ratio:1;}
