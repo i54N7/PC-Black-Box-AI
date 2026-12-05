@@ -702,3 +702,15 @@ html[data-bba-accent="amethyst"] #l03-root #bba-account {
     background:Canvas;color:CanvasText;border-color:CanvasText;box-shadow:none;
   }
 }
+
+/* Prominent pre-download security disclosure, consistent with both themes. */
+.sr-download .bba-download-permissions {
+  margin-block:1.5rem;padding:clamp(1rem,3vw,1.5rem);
+  border:1px solid var(--bba-rim,var(--line));
+  border-inline-start:3px solid var(--bba-accent);
+  border-radius:var(--bba-radius,1rem);
+  background:var(--bba-raised,var(--surface));
+}
+.sr-download .bba-download-permissions h2 {margin-block:0 .75rem;font-size:clamp(1.1rem,3vw,1.4rem);}
+.sr-download .bba-download-permissions p {margin-block:.65rem;line-height:1.8;}
+.sr-download .bba-download-permissions a {color:var(--bba-accent);text-decoration:underline;text-underline-offset:.2em;}
