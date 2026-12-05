@@ -30,19 +30,29 @@ def application(env, start):
         return reply('200 OK',f.read_bytes(),TYPES[f.suffix])
     if path and path.startswith('/api/account/'):
         return account_api.application(env,start)
-    if method!='POST' or path not in ('/api/chat','/api/incident-analysis','/api/agent'): return reply('404 Not Found',{'error':'not found'})
+    desktop = path == '/api/desktop/chat'
+    desktop_origin = desktop and env.get('HTTP_ORIGIN') == 'http://tauri.localhost' and env.get('HTTP_HOST') == 'bbasaker.com'
+    desktop_headers = [('Access-Control-Allow-Origin', 'http://tauri.localhost'), ('Vary', 'Origin')] if desktop_origin else []
+    if desktop and method == 'OPTIONS':
+        if not desktop_origin or env.get('HTTP_ACCESS_CONTROL_REQUEST_METHOD') != 'POST':
+            return reply('403 Forbidden', {'error':'denied'})
+        return reply('200 OK', {}, extra=[*desktop_headers, ('Access-Control-Allow-Methods','POST'), ('Access-Control-Allow-Headers','Content-Type'), ('Access-Control-Max-Age','600')])
+    if method!='POST' or path not in ('/api/chat','/api/incident-analysis','/api/agent','/api/desktop/chat'): return reply('404 Not Found',{'error':'not found'})
     host=env.get('HTTP_HOST','')
     origin=env.get('HTTP_ORIGIN','')
     allowed=account_api.request_origin(env)
-    if not allowed or origin!=allowed or host!=allowed.split('://',1)[-1] or env.get('HTTP_SEC_FETCH_SITE') not in (None,'same-origin') or env.get('CONTENT_TYPE','').split(';')[0]!='application/json':
+    if desktop:
+        if not desktop_origin or env.get('CONTENT_TYPE','').split(';')[0] != 'application/json':
+            return reply('403 Forbidden', {'error':'denied'})
+    elif not allowed or origin!=allowed or host!=allowed.split('://',1)[-1] or env.get('HTTP_SEC_FETCH_SITE') not in (None,'same-origin') or env.get('CONTENT_TYPE','').split(';')[0]!='application/json':
         return reply('403 Forbidden',{'error':'denied'})
     incident=path=='/api/incident-analysis'
     is_agent=path=='/api/agent'
-    session_headers=[]
+    session_headers=list(desktop_headers)
     try:
-        payload=read_wsgi_object(env,12000 if incident else 40000)
-        messages=agent.validate(payload) if is_agent else ai.incident_messages(payload) if incident else ai.build_messages(payload)
-    except (ValueError,TypeError,KeyError): return reply('400 Bad Request',{'error':'invalid request'})
+        payload=read_wsgi_object(env,4096 if desktop else 12000 if incident else 40000)
+        messages=ai.desktop_messages(payload) if desktop else agent.validate(payload) if is_agent else ai.incident_messages(payload) if incident else ai.build_messages(payload)
+    except (ValueError,TypeError,KeyError): return reply('400 Bad Request',{'error':'invalid request'},extra=session_headers)
     if incident or is_agent:
         try:
             token,_,session_headers=account_api.session(env)
@@ -57,7 +67,7 @@ def application(env, start):
             while DAY and DAY[0]<=now-86400: DAY.popleft()
             if len(MINUTE)>=8 or len(DAY)>=150: return reply('429 Too Many Requests',{'error':'rate limit'},extra=session_headers)
             MINUTE.append(now); DAY.append(now)
-        return reply('200 OK',agent.answer(messages,token) if is_agent else ai.incident_answer(messages) if incident else ai.scoped_answer(messages),extra=session_headers)
+        return reply('200 OK',ai.desktop_answer(messages) if desktop else agent.answer(messages,token) if is_agent else ai.incident_answer(messages) if incident else ai.scoped_answer(messages),extra=session_headers)
     except account_api.ApiError as e:
         return reply('401 Unauthorized' if e.status in (401,403) else '503 Service Unavailable',{'error':'sign_in' if e.status in (401,403) else 'unavailable'},extra=session_headers)
     except ai.ModelError as e:
