@@ -56,7 +56,7 @@ const BbaLandingMvp = (() => {
     if (view === 'SAKER AI') {
       const handoff = element('header', '', 'cinema-saker-header');
       const brand = element('img', '', 'cinema-saker-mark');
-      brand.src = '/landing-03/saker-official.jpg';
+      brand.src = '/landing-03/saker-official.png';
       brand.alt = '';
       brand.width = brand.height = 64;
       const context = element('div');
