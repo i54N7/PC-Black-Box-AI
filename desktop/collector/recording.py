@@ -1,7 +1,10 @@
 """Explicit local recording lifecycle and bounded replay storage."""
 
+import csv
 import json
 import sqlite3
+import uuid
+from pathlib import Path
 
 from evidence import sample_tag, verify_sample
 
@@ -39,6 +42,7 @@ CREATE INDEX samples_timestamp ON samples(timestamp);
 class Recording:
     def __init__(self, path, now, evidence_key=None):
         self.evidence_key = evidence_key
+        self.export_dir = Path(path).parent / 'exports'
         self.db = sqlite3.connect(path, timeout=3, isolation_level="IMMEDIATE")
         self.active = None
         self.last_clock = None
@@ -195,6 +199,57 @@ class Recording:
                 return blocked("mismatch")
         return {"samples": result, "before": result[0]["sequence"] if len(rows) > limit else None,
                 "integrity": "authenticated_rows" if version == 1 else "legacy_unverified"}
+
+    def export(self, session, format):
+        """Export all retained replay rows; never export keys or private inventory."""
+        if self.active is not None:
+            raise ValueError("recording_active")
+        if format not in ("json", "csv"):
+            raise ValueError("export_failed")
+        pages = []
+        cursor = None
+        count = 0
+        integrity = None
+        while True:
+            page = self.history(session, cursor, 120)
+            if page["integrity"] not in ("authenticated_rows", "legacy_unverified"):
+                raise ValueError("export_unverified")
+            if integrity is not None and integrity != page["integrity"]:
+                raise ValueError("export_unverified")
+            integrity = page["integrity"]
+            count += len(page["samples"])
+            if count > MAX_SAMPLES:
+                raise ValueError("export_failed")
+            pages.append(page["samples"])
+            next_cursor = page["before"]
+            if next_cursor is None:
+                break
+            if cursor is not None and next_cursor >= cursor:
+                raise ValueError("export_failed")
+            cursor = next_cursor
+        rows = []
+        for batch in reversed(pages):
+            for sample in batch:
+                rows.append({**sample, "disk": sample["storage"], "source_integrity": integrity})
+        if not rows:
+            raise ValueError("export_unverified")
+        self.export_dir.mkdir(parents=True, exist_ok=True)
+        name = f"BBA-recording-{session}-{uuid.uuid4().hex[:12]}.{format}"
+        target = self.export_dir / name
+        # Unique temporary file; publish only a complete export.
+        temporary = target.with_suffix(target.suffix + ".tmp")
+        try:
+            with temporary.open("x", encoding="utf-8", newline="") as stream:
+                if format == "json":
+                    json.dump(rows, stream, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+                else:
+                    writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
+                    writer.writeheader()
+                    writer.writerows(rows)
+            temporary.rename(target)
+        finally:
+            temporary.unlink(missing_ok=True)
+        return {"filename": name, "samples": count, "integrity": integrity}
 
     def close(self):
         try:
