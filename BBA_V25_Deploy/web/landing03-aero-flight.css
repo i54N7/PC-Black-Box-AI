@@ -266,3 +266,30 @@
     box-shadow:0 -1px 0 #79d4e33b;
   }
 }
+
+/* Scroll-scrubbed vertical optical handoff. Only the scene's inner content
+   moves; its opaque shell always fills the viewport width. */
+.flight-transition-optics {display:none;}
+@media(prefers-reduced-motion:no-preference) {
+  #l03-root:not(.workspace-open) main[data-flight-stack] > .flight-stack-scene[data-flight-phase] > .flight-transition-optics {
+    display:block;position:absolute;inset:0;z-index:20;pointer-events:none;overflow:clip;
+  }
+  #l03-root:not(.workspace-open) main[data-flight-stack] > .flight-stack-scene[data-flight-phase] > :is(.sr-frame,.story-section,.replay-box) {
+    transform:translate3d(0,var(--flight-content-y,0px),0) scale(var(--flight-content-scale,1));
+    transform-origin:50% 42%;
+    will-change:transform;
+  }
+  #l03-root:not(.workspace-open) main[data-flight-stack] > .flight-stack-scene[data-flight-phase]:focus-within > :is(.sr-frame,.story-section,.replay-box) {
+    transform:none;will-change:auto;
+  }
+  #l03-root:not(.workspace-open) main[data-flight-stack] > .flight-stack-scene[data-flight-phase="depart"] > .flight-transition-optics {
+    background:linear-gradient(180deg,#020b16b8,#020b1660);
+    opacity:var(--flight-veil,0);
+  }
+  #l03-root:not(.workspace-open) main[data-flight-stack] > .flight-stack-scene[data-flight-phase="arrive"] > .flight-transition-optics::before {
+    content:"";position:absolute;inset:0 0 auto;height:clamp(16px,5vh,44px);
+    background:linear-gradient(180deg,#ecffffd9 0px,#9cfaff8c 1px,#64cfe735 4px,#64cfe700 100%);
+    opacity:var(--flight-edge,0);
+  }
+  #l03-root:not(.workspace-open) main[data-flight-stack] > .flight-stack-scene:focus-within > .flight-transition-optics {opacity:0;}
+}
