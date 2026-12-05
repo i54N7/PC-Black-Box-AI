@@ -408,3 +408,29 @@ html[data-bba-accent="amethyst"] #l03-root .br-investigation-header .saker-brand
 @media(forced-colors:active) {
   #l03-root :is(.bba-brand-header img,.saker-brand-header,.saker-chat-banner) {filter:none;}
 }
+
+/* Replace the visual title with the approved artwork while retaining the
+   localized accessible name and all assistant state/controls. */
+#l03-root .l03-original #ai-panel .ai-head {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;
+  gap:.55rem;flex:none;padding-block-end:.45rem;
+}
+#l03-root .l03-original #ai-panel .saker-heading {
+  display:block;min-inline-size:0;inline-size:100%;
+}
+#l03-root .l03-original #ai-panel .saker-heading > div {min-inline-size:0;}
+#l03-root .l03-original #ai-panel .saker-heading .saker-chat-banner {
+  display:block;inline-size:100%;block-size:auto;max-block-size:82px;
+  object-fit:contain;aspect-ratio:3/1;margin:0;
+}
+#l03-root .l03-original #ai-panel .saker-heading :is(.eyebrow,#ai-title) {
+  position:absolute;inline-size:1px;block-size:1px;padding:0;margin:-1px;
+  overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0;
+}
+#l03-root .l03-original #ai-panel #ai-mode {min-block-size:0;margin-block:.25rem 0;}
+#l03-root .l03-original #ai-panel #ai-close {align-self:start;}
+#l03-root .br-saker-dock #ai-panel .ai-head {grid-template-columns:minmax(0,1fr);}
+#l03-root .br-saker-dock #ai-panel .saker-heading .saker-chat-banner {max-block-size:100px;}
+@media(max-height:560px){
+  #l03-root .l03-original #ai-panel .saker-heading .saker-chat-banner {max-block-size:48px;}
+}
