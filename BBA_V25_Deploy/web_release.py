@@ -92,6 +92,27 @@ def check():
         status, head, empty = request(path, "HEAD")
         if status != "200 OK" or empty or head.get("Content-Length") != str(len(body)):
             raise RuntimeError(f"HEAD check failed: {path}")
+    # Release-specific smoke checks: verify bundled assets, not just HTTP 200.
+    from struct import unpack
+    _, _, html = request(landing.PREFIX)
+    required = (b'id="l03-welcome"', b'id="origin"', b'id="story"',
+                b'id="intelligence"', b'id="download-entry"', b'id="fd-download-link"')
+    for marker in required:
+        if html.count(marker) != 1:
+            raise RuntimeError(f"Missing or duplicated release element: {marker!r}")
+    _, _, script = request(landing.PREFIX + "immersive-story.js")
+    _, _, styles = request(landing.PREFIX + "dual.css")
+    if b"Flight Deck 3:" not in script or b"fd-spatial" not in styles:
+        raise RuntimeError("Approved spatial presentation is not bundled")
+    _, headers, logo = request(landing.PREFIX + "saker-official.png")
+    if (not headers.get("Content-Type", "").startswith("image/png") or
+            len(logo) < 24 or logo[:8] != bytes.fromhex("89504e470d0a1a0a") or
+            logo[12:16] != b"IHDR"):
+        raise RuntimeError("SAKER PNG asset is invalid")
+    width, height = unpack(">II", logo[16:24])
+    if width != height or width < 512:
+        raise RuntimeError("SAKER artwork must be square and at least 512 pixels")
+    print(f"Spatial presentation, unique page elements and SAKER PNG ({width}x{height}): PASS")
     status, _, body = request(landing.PREFIX, cookie=public_app.account_api.ACCESS + "=test")
     if status != "200 OK" or b'<body data-account-pending id="l03-root"' not in body:
         raise RuntimeError("Session verification hint missing")
