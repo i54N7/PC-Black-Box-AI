@@ -326,7 +326,7 @@
         workspaceView === 'Incident replay' && mode === 'enterprise' ? 'Devices' : workspaceView;
       const navigate = () => {
         if (mode !== current.mode) document.querySelector(`.switch [data-mode="${mode}"]`).click();
-        if (timestamp && workspaceView === 'Incident replay' && mode === 'personal' && !trigger.dataset.evidenceTime) document.dispatchEvent(new Event('bba:open-public-sample'));
+        if (mode === 'personal' && !trigger.dataset.evidenceTime && (workspaceView === 'Incident replay' || view === 'SAKER AI')) document.dispatchEvent(new Event('bba:open-public-sample'));
         openView(view, timestamp);
       };
       if (body.classList.contains('workspace-open')) {
