@@ -300,7 +300,7 @@ const BbaDesktop = (() => {
       card(copy('CPU temperature','حرارة المعالج'), reading(p.temperature_c,' °C'),
         Number.isFinite(p.temperature_c)
           ? copy('Measured by the hardware sensor','قراءة من حساس المعالج')
-          : copy('Sensor reading unavailable. Check hardware sensor access.','قراءة الحساس غير متاحة. تحقق من إمكانية الوصول لحساسات الجهاز.'),
+          : copy('Sensor unavailable. The hardware bridge may require additional privileges or hardware support.','قراءة الحساس غير متاحة. قد يتطلب جسر الحساسات صلاحيات إضافية؛ تحقق من دعم الجهاز.'),
         Number.isFinite(p.temperature_c) ? copy('Live sensor reading','قراءة مباشرة') : unavailable());
       card(copy('Memory','الذاكرة'), reading(s.ram,'%'),
         [copy('Available:','المتاح:'), bytes(m.available_bytes) + ' / ' + bytes(m.capacity_bytes)], ...usage(s.ram));
@@ -1172,6 +1172,8 @@ const BbaDesktop = (() => {
       }
     }
     right.prepend(version,stateLabel);
+    const account=$('#desktop-account-reopen');
+    if(account)right.append(account);
     nav.insertBefore(drag,right);
     right.append(makeControls());
     const feedback=el('span','','desktop-analysis-live');feedback.id='bba-window-feedback';feedback.setAttribute('role','status');right.append(feedback);
@@ -1192,7 +1194,19 @@ const BbaDesktop = (() => {
     window.addEventListener('resize',()=>run(sync));
     new MutationObserver(()=>{run(sync);notice();}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
   }
-  document.addEventListener('DOMContentLoaded',()=>{mountWindowChrome().catch(()=>{});},{once:true});
+  function mountAccountEntry(){
+    const right=$('.sr-header .navright');
+    if(!right||$('#desktop-account-reopen'))return;
+    const account=button(copy('Sign in','تسجيل الدخول'),()=>{
+      const entry=$('#desktop-entry');
+      if(entry&&!entry.open)entry.showModal();
+    });
+    account.id='desktop-account-reopen';
+    account.dataset.en='Sign in';account.dataset.ar='تسجيل الدخول';
+    right.append(account);
+    new MutationObserver(()=>{account.textContent=copy('Sign in','تسجيل الدخول');}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+  }
+  document.addEventListener('DOMContentLoaded',()=>{mountAccountEntry();mountWindowChrome().catch(()=>{});},{once:true});
   document.addEventListener('DOMContentLoaded', reconcileVisibility, {once:true});
   document.addEventListener('DOMContentLoaded', async () => {
     const intro=$('#l03-intro'),welcome=$('#l03-welcome'),entry=$('#desktop-entry');
