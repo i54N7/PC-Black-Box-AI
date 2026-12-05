@@ -461,3 +461,31 @@ html[data-bba-accent="amethyst"] #l03-root.light #alert-toast {--toast-bg:linear
 @media(max-width:650px){#l03-root #alert-toast {inset-block-start:.8rem;inset-inline: .75rem;inline-size:auto;}}
 @media(prefers-reduced-motion:reduce){#l03-root #alert-toast,#l03-root #alert-toast.toast-visible {transform:none;transition:opacity .15s ease;}}
 @media(forced-colors:active){#l03-root #alert-toast {background:Canvas;color:CanvasText;border:2px solid CanvasText;box-shadow:none;}#l03-root #alert-toast :is(.toast-main strong,.toast-main p,.toast-kicker,#dismiss-toast){color:CanvasText;background:Canvas;}}
+
+/* Approved BBA and SAKER brand artwork. Preserve aspect ratio, source pixels
+   and the existing controls; the artwork is decorative inside SAKER. */
+#l03-root .sr-brand.bba-brand-header {
+  flex:0 1 auto;min-inline-size:0;
+}
+#l03-root .sr-brand.bba-brand-header img {
+  display:block;inline-size:clamp(10rem,15vw,16rem);block-size:auto;
+  max-inline-size:100%;aspect-ratio:3/1;object-fit:contain;
+  border-radius:0;
+}
+#l03-root .br-investigation-header .saker-brand-header {
+  grid-column:1/-1;display:block;inline-size:100%;max-inline-size:42rem;
+  block-size:auto;aspect-ratio:3/1;object-fit:contain;
+  border-radius:.8rem;justify-self:start;
+}
+#l03-root #ai-panel .saker-chat-banner {
+  display:block;inline-size:100%;block-size:auto;aspect-ratio:3/1;
+  object-fit:contain;max-block-size:100px;flex:none;
+  border-radius:.6rem;margin-block-end:.5rem;
+}
+#l03-root .br-saker-dock #ai-panel .saker-chat-banner {max-block-size:110px;}
+@media(max-width:700px){
+  #l03-root .sr-brand.bba-brand-header img {inline-size:clamp(8rem,34vw,12rem);}
+  #l03-root .br-investigation-header .saker-brand-header {max-inline-size:100%;}
+  #l03-root #ai-panel .saker-chat-banner {max-block-size:80px;}
+}
+@media(max-height:560px){#l03-root #ai-panel .saker-chat-banner {max-block-size:65px;}}
