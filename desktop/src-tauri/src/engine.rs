@@ -251,7 +251,12 @@ fn valid_result(operation: &str, data: &Value) -> bool {
                 && (data["error"].is_null() || data["error"] == "storage_error")
         }
         "history" => {
-            has(data, &["before", "samples"])
+            has(data, &["before", "samples", "integrity"])
+                && matches!(data["integrity"].as_str(), Some(
+                    "authenticated_rows" | "legacy_unverified" | "mismatch" | "key_unavailable" | "empty"))
+                && (!matches!(data["integrity"].as_str(), Some("mismatch" | "key_unavailable" | "empty"))
+                    || (data["samples"].as_array().is_some_and(|rows| rows.is_empty())
+                        && data["before"].is_null()))
                 && nullable_integer(&data["before"])
                 && list(&data["samples"], 120, |r| {
                     reading(r)

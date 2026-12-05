@@ -16,6 +16,7 @@ const BbaDesktop = (() => {
   let sessions = [];
   let session = null;
   let replay = [];
+  let replayIntegrity = 'empty';
   let before = null;
   let busy = false;
   let issue = '';
@@ -313,10 +314,15 @@ const BbaDesktop = (() => {
       const page = await request('history',{session:id,before:previous,limit:120});
       session = id;
       replay = series(page.samples);
+      replayIntegrity = page.integrity;
       before = page.before;
       document.dispatchEvent(new Event('bba:desktop-replay'));
     } catch (_) {
+      replay = [];
+      before = null;
+      replayIntegrity = 'unavailable';
       issue = 'collector_unavailable';
+      document.dispatchEvent(new Event('bba:desktop-replay'));
       notice();
     } finally {
       if (list?.isConnected) list.disabled = false;
@@ -327,8 +333,16 @@ const BbaDesktop = (() => {
     try {
       sessions = await request('sessions');
       if (route.view !== 'Incident replay') return;
-      if (!session && sessions.length) await openReplay(sessions[0].id);
-      else displayReplay();
+      if (sessions.length) {
+        const selected = sessions.some(item => item.id === session) ? session : sessions[0].id;
+        await openReplay(selected);
+      } else {
+        session = null;
+        replay = [];
+        before = null;
+        replayIntegrity = 'empty';
+        document.dispatchEvent(new Event('bba:desktop-replay'));
+      }
     } catch (_) {
       issue = 'collector_unavailable';
       notice();
@@ -361,6 +375,23 @@ const BbaDesktop = (() => {
     const refresh = button(copy('Refresh recordings','حدّث التسجيلات'),loadSessions);
     const gaps = replay.filter(row => row.gap_ms);
     host.replaceChildren(caption,select,older,latest,refresh);
+    const integrityText = {
+      authenticated_rows: copy('Displayed samples authenticated; archive completeness not verified.',
+        'تم التحقق من العينات المعروضة؛ اكتمال الأرشيف غير متحقق منه.'),
+      legacy_unverified: copy('Legacy recording — authenticity not verified.',
+        'تسجيل قديم — أصالة البيانات غير متحقق منها.'),
+      mismatch: copy('Evidence integrity failed. Readings on this page are blocked.',
+        'فشل التحقق من سلامة الأدلة. تم حجب قراءات هذه الصفحة.'),
+      key_unavailable: copy('Evidence key unavailable. Readings blocked.',
+        'مفتاح التحقق غير متاح. تم حجب القراءات.'),
+      unavailable: copy('Evidence verification unavailable. Reload recordings.',
+        'التحقق من الأدلة غير متاح. حدّث التسجيلات.')
+    }[replayIntegrity];
+    if (integrityText) {
+      const note = el('p',integrityText,'notice');
+      note.setAttribute('role',replayIntegrity === 'mismatch' ? 'alert' : 'status');
+      host.append(note);
+    }
     if (gaps.length) {
       const gapDetails = el('ul','','desktop-gap');
       for (const row of gaps) {
