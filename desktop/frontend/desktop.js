@@ -215,16 +215,33 @@ const BbaDesktop = (() => {
   function displaySensors(host, s) {
     const list = el('dl', '', 'desktop-sensor-list');
     if (s) {
-      const add = (name, value) => list.append(el('dt', name), el('dd', value ?? '—'));
+      const add = (name, value, status = null) => {
+        const row = el('div', '', 'desktop-sensor-row');
+        const label = el('dt');
+        const labelText = el('bdi', name);
+        labelText.dir = 'auto';
+        label.append(labelText);
+        const reading = el('dd');
+        if (status !== null) {
+          const stateText = el('bdi', status, 'desktop-sensor-status');
+          stateText.dir = 'auto';
+          reading.append(stateText);
+        }
+        const text = el('bdi', value ?? '—');
+        text.dir = value === unavailable() ? 'auto' : 'ltr';
+        reading.append(text);
+        row.append(label, reading);
+        list.append(row);
+      };
       const p = s.cpu_detail;
       add(copy('Processor','المعالج'), p.model);
       add(copy('Physical cores / logical processors','الأنوية الفعلية / المعالجات المنطقية'),
         `${p.physical_cores ?? '—'} / ${p.logical_processors ?? '—'}`);
-      add(copy('Per-core utilization','استخدام كل نواة'), p.per_core_pct.map(value => metric(value,'%')).join(' · '));
+      add(copy('Per-core utilization','استخدام كل نواة'), p.per_core_pct.map(value => metric(value,'%')).join(' · ') || '—');
       add(copy('CPU frequency','تردد المعالج'), metric(p.frequency_mhz,' MHz'));
       if (p.per_core_mhz.length) add(copy('Per-core frequency','تردد كل نواة'),
         p.per_core_mhz.map(value=>metric(value,' MHz')).join(' · '));
-      add(copy('CPU temperature / package power','حرارة المعالج / طاقة الحزمة'),
+      add(copy('CPU temperature / package power','حرارة المعالج / قدرة الحزمة'),
         `${metric(p.temperature_c,' °C')} / ${metric(p.package_w,' W')}`);
       const m = s.memory;
       add(copy('RAM total / used / available','الذاكرة الكلية / المستخدمة / المتاحة'),
@@ -240,7 +257,7 @@ const BbaDesktop = (() => {
           `${metric(gpu.core_mhz,' MHz')} / ${metric(gpu.memory_mhz,' MHz')}`);
       }
       for (const drive of s.storage_detail.volumes) {
-        add(drive.drive, `${bytes(drive.available_bytes)} / ${bytes(drive.capacity_bytes)} · ${metric(drive.utilization_pct,'%')}`);
+        add(`${drive.drive} · ${copy('Free / total / used %','المتاح / الإجمالي / نسبة الاستخدام')}`, `${bytes(drive.available_bytes)} / ${bytes(drive.capacity_bytes)} · ${metric(drive.utilization_pct,'%')}`);
       }
       add(copy('Total disk read / write','إجمالي قراءة / كتابة الأقراص'),
         `${bytes(s.storage_detail.read_bytes_s,'MiB/s')} / ${bytes(s.storage_detail.write_bytes_s,'MiB/s')}`);
@@ -253,15 +270,19 @@ const BbaDesktop = (() => {
       }
       for (const adapter of s.network) {
         add(adapter.adapter ?? copy('Network adapter','محول الشبكة'),
-          `${adapter.connected ? copy('Connected','متصل') : copy('Offline','غير متصل')} · ↑ ${bytes(adapter.upload_bytes_s,'MiB/s')} · ↓ ${bytes(adapter.download_bytes_s,'MiB/s')}`);
+          `↑ ${bytes(adapter.upload_bytes_s,'MiB/s')} · ↓ ${bytes(adapter.download_bytes_s,'MiB/s')}`,
+          adapter.connected ? copy('Connected','متصل') : copy('Offline','غير متصل'));
       }
       add(copy('Operating system / uptime','النظام / مدة التشغيل'),
         `${s.system.os ?? '—'} · ${metric(s.system.uptime_s,' s')}`);
       add(copy('Sample time','وقت القراءة'),timestamp(s.timestamp));
       add(copy('Sensor bridge / collection latency','جسر الحساسات / زمن القياس'),
-        `${s.health.sensor_bridge === 'available' ? copy('Available','متاح') : unavailable()} · ${metric(s.health.latency_ms,' ms')}`);
+        metric(s.health.latency_ms,' ms'),
+        s.health.sensor_bridge === 'available' ? copy('Available','متاح') : unavailable());
     } else {
-      list.append(el('dt',copy('No local reading yet','ما فيه قراءة محلية للحين')));
+      const empty = el('div', '', 'desktop-sensor-row');
+      empty.append(el('dt',copy('No local reading yet','ما فيه قراءة محلية للحين')),el('dd','—'));
+      list.append(empty);
     }
     host.replaceChildren(list);
   }

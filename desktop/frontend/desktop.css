@@ -67,10 +67,28 @@
   color: var(--ink); background: var(--raised); padding: .45rem .6rem;
 }
 .bba-desktop .desktop-sensor-list {
-  display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,16rem),1fr)); gap: .55rem 1rem;
+  display: grid; gap: 0; margin-block: .75rem 0;
+  container-type: inline-size;
 }
-.bba-desktop .desktop-sensor-list dt { color: var(--muted); }
-.bba-desktop .desktop-sensor-list dd { margin: .15rem 0 .35rem; overflow-wrap: anywhere; }
+.bba-desktop .desktop-sensor-row {
+  display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: baseline; gap: .5rem 1rem; padding-block: .55rem;
+  border-block-end: 1px solid var(--line);
+}
+.bba-desktop .desktop-sensor-row:last-child { border-block-end: 0; }
+.bba-desktop .desktop-sensor-list dt {
+  min-inline-size: 0; color: var(--muted); overflow-wrap: anywhere; text-align: start;
+}
+.bba-desktop .desktop-sensor-list dd {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem .6rem;
+  min-inline-size: 0; margin: 0; text-align: start; font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.bba-desktop .desktop-sensor-list bdi { unicode-bidi: isolate; min-inline-size: 0; }
+.bba-desktop .desktop-sensor-status { color: var(--muted); }
+@container (max-width: 420px) {
+  .bba-desktop .desktop-sensor-row { grid-template-columns: minmax(0,1fr); gap: .2rem; }
+}
 .bba-desktop .desktop-gap { color: var(--warning); }
 .bba-desktop #l03-session-notice { display: block; }
 
