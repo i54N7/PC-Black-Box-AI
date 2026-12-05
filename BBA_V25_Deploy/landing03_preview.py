@@ -267,10 +267,12 @@ def preview_assets(archive):
     assets['signalroom.js'] = (ASSET_ROOT / 'landing03-signalroom.js').read_bytes()
     for name in ('immersive.css', 'immersive-story.js'):
         assets[name] = (ASSET_ROOT / f'landing03-{name}').read_bytes()
+    assets['immersive-story.js'] += b'\n' + (ASSET_ROOT / 'landing03-flight-deck.js').read_bytes()
     for name in ('identity.css', 'identity.js'):
         assets[name] = (ASSET_ROOT / f'landing03-{name}').read_bytes()
     assets['dual.css'] = ((ASSET_ROOT / 'landing03-dual.css').read_bytes() + b'\n' +
-                          (ASSET_ROOT / 'landing03-aero-flight.css').read_bytes())
+                          (ASSET_ROOT / 'landing03-aero-flight.css').read_bytes() + b'\n' +
+                          (ASSET_ROOT / 'landing03-flight-deck.css').read_bytes())
     assets['gauges.js'] = (ASSET_ROOT / 'landing03-gauges.js').read_bytes()
     assets['public-original.js'] = original_public_script()
     original_css = (ASSET_ROOT / 'style.css').read_text(encoding='utf-8')
