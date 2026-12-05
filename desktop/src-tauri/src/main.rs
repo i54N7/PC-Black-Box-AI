@@ -1,15 +1,17 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod engine;
+mod supervisor;
 
-use engine::{Engine, Request};
+use engine::Request;
+use supervisor::Supervisor;
 use serde_json::Value;
 use std::sync::{Arc, Mutex};
 use tauri::{
     menu::MenuBuilder, tray::TrayIconBuilder, Manager, State, WebviewWindowBuilder, WindowEvent,
 };
 
-type Recorder = Arc<Mutex<Option<Engine>>>;
+type Recorder = Arc<Mutex<Supervisor>>;
 
 #[tauri::command]
 async fn recorder(state: State<'_, Recorder>, request: Request) -> Result<Value, &'static str> {
@@ -17,10 +19,7 @@ async fn recorder(state: State<'_, Recorder>, request: Request) -> Result<Value,
     let engine = Arc::clone(state.inner());
     tauri::async_runtime::spawn_blocking(move || {
         let mut holder = engine.try_lock().map_err(|_| "collector_busy")?;
-        holder
-            .as_mut()
-            .ok_or("collector_unavailable")?
-            .call(operation, arguments)
+        holder.call(operation, arguments)
     })
     .await
     .map_err(|_| "collector_unavailable")?
@@ -32,12 +31,20 @@ fn main() {
         .setup(|app| {
             let local_data = app.path().app_local_data_dir()?;
             let executable = std::env::current_exe()?;
-            let engine = Engine::launch(
-                executable.parent().expect("application directory"),
-                &local_data,
-            )
-            .ok();
-            app.manage(Arc::new(Mutex::new(engine)));
+            let recorder = Arc::new(Mutex::new(Supervisor::new(
+                executable.parent().expect("application directory").to_path_buf(),
+                local_data,
+            )));
+            app.manage(Arc::clone(&recorder));
+            // Native watchdog also runs while the WebView is hidden or suspended.
+            let weak = Arc::downgrade(&recorder);
+            std::thread::spawn(move || loop {
+                std::thread::sleep(std::time::Duration::from_secs(1));
+                let Some(recorder) = weak.upgrade() else { break };
+                if let Ok(mut supervisor) = recorder.try_lock() {
+                    supervisor.probe_if_due();
+                };
+            });
             let config = &app.config().app.windows[0];
             let window = WebviewWindowBuilder::from_config(app, config)?
                 .on_navigation(|url| {
@@ -70,9 +77,7 @@ fn main() {
                         let handle = app.clone();
                         tauri::async_runtime::spawn_blocking(move || {
                             if let Ok(mut engine) = handle.state::<Recorder>().lock() {
-                                if let Some(engine) = engine.as_mut() {
-                                    engine.shutdown();
-                                }
+                                engine.shutdown();
                             }
                             handle.exit(0);
                         });

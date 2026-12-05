@@ -148,7 +148,7 @@ const BbaDesktop = (() => {
     const line = issue === 'storage_error'
       ? copy('Storage error. Recording stopped. Existing samples remain local.', 'صار خطأ بالتخزين وتوقّف التسجيل. القراءات السابقة تبقى محلياً.')
       : issue === 'collector_unavailable'
-        ? copy('Local collector unavailable.', 'مجمّع القراءات المحلي غير متاح.')
+        ? copy('Local collector unavailable. Reconnecting; check recording status after recovery.', 'مجمّع القراءات غير متاح. نحاول إعادة الاتصال؛ راجع حالة التسجيل بعد الاستعادة.')
         : recording
           ? copy('Recording locally. Closing this window keeps recording in the system tray.',
                  'التسجيل محلي. يقعد شغّال في شريط النظام إذا سكّرت النافذة.')
@@ -292,10 +292,14 @@ const BbaDesktop = (() => {
         paint();
         document.dispatchEvent(new Event('bba:desktop-telemetry'));
       } else notice();
-    } catch (_) {
-      state = null;
-      issue = 'collector_unavailable';
-      paint();
+    } catch (error) {
+      // A native watchdog can briefly own the pipe. A busy response is not
+      // a broken stream and must not clear a known recording state.
+      if (error !== 'collector_busy') {
+        state = null;
+        issue = 'collector_unavailable';
+        paint();
+      }
     } finally {
       setTimeout(poll, document.hidden ? 2500 : 1000);
     }

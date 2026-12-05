@@ -34,3 +34,9 @@ python -B .\desktop\build.py --approved-archive .\approved-baseline.zip --python
 - التطبيق وجسر الحساسات يشتغلان بصلاحيات مستخدم عادي. الحساسات التي تتطلب صلاحية إضافية تبقى غير متاحة. ما فيه مهمة مجدولة أو رفع تلقائي للصلاحيات.
 
 اختيار حساس المعالج مستند إلى [PC Black Box V7.1](https://github.com/i54N7/PC-Black-Box/tree/297487b55ffcb983e809aa426fe6e2a2c7a4f961) وترخيصه ضمن `HardwareBridge/LICENSE-original.txt`. مصدر LibreHardwareMonitor 0.9.6 متاح تحت [MPL-2.0](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/tree/3d331e3370efb858411f19511373eff65a218701).
+
+## Collector recovery — lab follow-up (pending Windows validation)
+
+- A native watchdog probes the private collector stream if the UI has not requested a snapshot recently. Transport timeouts and invalid responses discard the worker and its reply stream, with a five-second relaunch cooldown. Application/storage errors do not trigger relaunch. No mutating request is automatically replayed.
+- A replacement worker closes the interrupted session using the existing database recovery rules. Recording remains stopped until explicitly started again. No automatic continuation or claim of continuous coverage. The latest transport/launch fault is recorded in `collector-last-fault.txt` under the local app data directory, without sensor values or raw messages.
+- Lab acceptance: start recording, terminate the collector in the VM, observe unavailable state, recover live metrics without restarting the UI, confirm old session is interrupted and its samples remain readable, explicitly start a new session. Repeat hidden in tray, and test storage failure and late responses. Verify no additional listening ports and no repeated child processes. Native build and these tests are required before packaging.
