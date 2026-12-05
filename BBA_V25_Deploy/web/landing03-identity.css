@@ -584,3 +584,10 @@ html[data-bba-accent="amethyst"] .sr-download .bba-download-brand .bba-logo-amet
   .sr-download .nav button {min-block-size:44px;white-space:normal;}
   .sr-download .sr-download-main h1 {font-size:clamp(2rem,9vw,3rem);}
 }
+
+/* Text fallback remains visible if an image is slow or unavailable. */
+#l03-root :is(.l03-intro-brand,.l03-intro-emblem,.l03-welcome-brand) .l03-logo-fallback {display:none;}
+#l03-root :is(.l03-intro-brand,.l03-intro-emblem,.l03-welcome-brand):not([data-brand-ready]) .l03-logo-fallback {display:block;color:var(--bba-ink,#e4f5ff);font-size:clamp(1.1rem,4vw,2rem);font-weight:800;letter-spacing:.06em;}
+#l03-root :is(.l03-intro-brand,.l03-intro-emblem,.l03-welcome-brand):not([data-brand-ready]) img {display:none;}
+#l03-root .l03-intro-emblem:not([data-brand-ready]) {display:grid;place-items:center;}
+#l03-root .l03-intro-emblem .l03-logo-fallback {font-size:clamp(3rem,13vw,7rem);}
