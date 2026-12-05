@@ -156,3 +156,84 @@
     color:ButtonText;background:ButtonFace;border:1px solid ButtonText;text-shadow:none;
   }
 }
+
+/* Stacked flight chapters: full-width, opaque, vertical scenes.
+   Natural document flow is the only scroll controller. No side previews,
+   fixed-height content clipping, scroll-jacking, or duplicated panels. */
+#l03-root:not(.workspace-open) {
+  --flight-viewport: calc(100svh - var(--workspace-header-height,4.5rem));
+}
+#l03-root:not(.workspace-open) main {
+  overflow-x:clip;
+}
+#l03-root:not(.workspace-open) main > :is(#origin,#story,#intelligence,#product-entry,.l03-original.sr-public) {
+  position:relative;
+  isolation:isolate;
+  inline-size:100%;
+  max-inline-size:none;
+  box-sizing:border-box;
+  margin-inline:0;
+  overflow-x:clip;
+  overflow-y:visible;
+}
+#l03-root:not(.workspace-open) main > :is(#origin,#story,#intelligence,#product-entry) {
+  min-block-size:max(30rem,var(--flight-viewport));
+  display:grid;
+  align-items:center;
+  scroll-margin-block-start:var(--workspace-header-height,4.5rem);
+  border:0;
+}
+#l03-root:not(.workspace-open) main > #origin {
+  background:#081e30;
+}
+#l03-root:not(.workspace-open) main > #story {
+  background:radial-gradient(ellipse at 82% 25%,#1a5971,transparent 67%),linear-gradient(155deg,#081e30,#0b3549);
+}
+#l03-root:not(.workspace-open) main > #intelligence {
+  background:radial-gradient(ellipse at 50% 40%,#20586e,transparent 65%),linear-gradient(160deg,#0a2539,#081e30);
+}
+#l03-root:not(.workspace-open) main > #product-entry {
+  background:radial-gradient(ellipse at 60% 36%,#1b5962,transparent 66%),linear-gradient(155deg,#081e30,#0b303c);
+}
+#l03-root:not(.workspace-open) main > .l03-original.sr-public {
+  background:linear-gradient(160deg,#0b2b3f,#0b2639);
+  padding-inline:max(4.5%,calc((100% - 96rem)/2));
+}
+#l03-root:not(.workspace-open) main > .l03-original.sr-public[hidden] {display:none!important;}
+#l03-root:not(.workspace-open) main > .l03-original.sr-public > .story-section {
+  max-inline-size:96rem;
+  margin-inline:auto;
+}
+#l03-root:not(.workspace-open) main .dual-origin .ig-hero-light {
+  mask-image:none;
+}
+#l03-root:not(.workspace-open) main .sr-scene-enter > .sr-frame,
+#l03-root:not(.workspace-open) main .sr-scene-trailing {
+  translate:none;
+  scale:1;
+}
+#l03-root:not(.workspace-open) main .dual-origin.sr-scene-exit .ig-hero-light {
+  translate:none;
+  opacity:1;
+}
+#l03-root:not(.workspace-open) main .sr-scene-trailing :is(.intro,.ig-story-heading,.story-intro,.story-content) {
+  opacity:1;
+}
+/* Keep all movement inside the scene: only its internal visuals move
+   vertically as the existing scroll phases advance, never sideways. */
+@media(prefers-reduced-motion:no-preference) {
+  #l03-root:not(.workspace-open) main[data-sr-focus-live] [data-sr-focus-role="heading"] {
+    translate:0 calc(1.1rem * (1 - var(--sr-heading,1)));
+  }
+  #l03-root:not(.workspace-open) main[data-sr-focus-live] [data-sr-focus-role="copy"] {
+    translate:0 calc(.7rem * (1 - var(--sr-copy,1)));
+  }
+  #l03-root:not(.workspace-open) main[data-sr-focus-live] [data-sr-focus-track]:focus-within [data-sr-focus-role] {
+    translate:none;
+  }
+}
+@media(max-width:700px),(max-height:520px) {
+  #l03-root:not(.workspace-open) main > :is(#origin,#story,#intelligence,#product-entry) {
+    min-block-size:max(24rem,var(--flight-viewport));
+  }
+}
