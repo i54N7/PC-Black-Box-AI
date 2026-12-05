@@ -174,3 +174,43 @@
 .fd-download-meta {display:flex;align-items:center;gap:.5rem;color:#b6d8e3;font-size:.85rem;}
 .fd-download-meta::before {content:"";inline-size:.45rem;block-size:.45rem;border-radius:50%;background:#b6d8e3;flex:none;}
 @media(max-width:700px){#l03-root:not(.workspace-open) .fd-download-card {padding:1.25rem;}}
+
+/* Closed chamfered chassis. Front/back and eight perimeter planes share the
+   exact same vertices, rather than independently rounded floating panels. */
+.fd-model {--fd-c:calc(var(--fd-w)*.045);--fd-c-half:calc(var(--fd-c)/2);}
+.fd-box {transform-style:preserve-3d;}
+.fd-front,.fd-back {
+  border-radius:0;
+  clip-path:polygon(var(--fd-c) 0,calc(100% - var(--fd-c)) 0,100% var(--fd-c),100% calc(100% - var(--fd-c)),calc(100% - var(--fd-c)) 100%,var(--fd-c) 100%,0 calc(100% - var(--fd-c)),0 var(--fd-c));
+}
+.fd-left,.fd-right {
+  height:calc(var(--fd-h) - 2 * var(--fd-c) + .5px);
+  top:calc(var(--fd-c) - .25px);
+  border-radius:0;
+}
+.fd-top,.fd-bottom {
+  width:calc(var(--fd-w) - 2 * var(--fd-c) + .5px);
+  left:calc(var(--fd-c) - .25px);
+  border-radius:0;
+}
+.fd-face:is(.fd-bevel-tr,.fd-bevel-br,.fd-bevel-bl,.fd-bevel-tl) {
+  left:50%;top:50%;
+  width:calc(var(--fd-d) + .5px);
+  height:calc(var(--fd-c) * 1.414214 + .65px);
+  margin-left:calc((var(--fd-d) + .5px) / -2);
+  margin-top:calc((var(--fd-c) * 1.414214 + .65px) / -2);
+  border:0;border-radius:0;
+  background:linear-gradient(90deg,#1c3444,#496573 45%,#294150 86%,#10212e);
+  box-shadow:inset 0 1px #b8dce32e;
+}
+.fd-bevel-tr {transform:translate3d(calc(var(--fd-w)/2 - var(--fd-c-half)),calc(var(--fd-h)/-2 + var(--fd-c-half)),0) rotateZ(-45deg) rotateY(90deg);}
+.fd-bevel-br {transform:translate3d(calc(var(--fd-w)/2 - var(--fd-c-half)),calc(var(--fd-h)/2 - var(--fd-c-half)),0) rotateZ(45deg) rotateY(90deg);}
+.fd-bevel-bl {transform:translate3d(calc(var(--fd-w)/-2 + var(--fd-c-half)),calc(var(--fd-h)/2 - var(--fd-c-half)),0) rotateZ(135deg) rotateY(90deg);}
+.fd-bevel-tl {transform:translate3d(calc(var(--fd-w)/-2 + var(--fd-c-half)),calc(var(--fd-h)/-2 + var(--fd-c-half)),0) rotateZ(-135deg) rotateY(90deg);}
+.fd-front-label {font-size:calc(var(--fd-w)*.035);}
+.fd-display-name {font-size:calc(var(--fd-w)*.05);white-space:nowrap;}
+.fd-display-state {font-size:calc(var(--fd-w)*.028);white-space:nowrap;}
+.fd-front-bottom {font-size:calc(var(--fd-w)*.039);}
+.fd-engraving,.fd-side-label {font-size:calc(var(--fd-w)*.028);}
+.fd-lamps {gap:calc(var(--fd-w)*.026);}
+.fd-lamps i {width:calc(var(--fd-w)*.026);height:calc(var(--fd-w)*.026);}
