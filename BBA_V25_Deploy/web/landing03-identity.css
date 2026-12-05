@@ -434,3 +434,13 @@ html[data-bba-accent="amethyst"] #l03-root .br-investigation-header .saker-brand
 @media(max-height:560px){
   #l03-root .l03-original #ai-panel .saker-heading .saker-chat-banner {max-block-size:48px;}
 }
+
+/* Brand assets are display-only, not draggable attachments. Links remain
+   clickable through the image; the browser must not paint a drag ghost. */
+#l03-root :is(.bba-brand-header img,.saker-brand-header,.saker-chat-banner,.fd-falcon,.saker-mark,.cinema-saker-mark,.dual-saker-logo,.ig-saker-mark img) {
+  -webkit-user-drag:none;user-select:none;pointer-events:none;
+}
+#l03-root :is(.fd-falcon,.saker-mark,.cinema-saker-mark,.dual-saker-logo,.ig-saker-mark img) {
+  filter:hue-rotate(-48deg);
+}
+html[data-bba-accent="amethyst"] #l03-root :is(.fd-falcon,.saker-mark,.cinema-saker-mark,.dual-saker-logo,.ig-saker-mark img) {filter:none;}
