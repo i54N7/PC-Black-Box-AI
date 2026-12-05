@@ -10,6 +10,7 @@ import base64
 from urllib.parse import urlencode, parse_qs
 from collections import deque
 from http.cookies import SimpleCookie
+from request_json import read_wsgi_object
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 from urllib.error import HTTPError, URLError
 
@@ -156,10 +157,7 @@ def application(env,start):
         return reply(403,{'error':'denied'})
     headers=[]
     try:
-        size=int(env.get('CONTENT_LENGTH') or '0')
-        if not 1<=size<=(26000 if path=='/api/account/memory' else 8192): raise ValueError()
-        data=json.loads(env['wsgi.input'].read(size))
-        if not isinstance(data,dict): raise ValueError()
+        data=read_wsgi_object(env,26000 if path=='/api/account/memory' else 8192)
         if path in ('/api/account/signup','/api/account/login','/api/account/verify','/api/account/recover','/api/account/resend','/api/account/google/start'):
             with LOCK:
                 now=time.monotonic()

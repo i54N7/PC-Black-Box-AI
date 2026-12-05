@@ -6,6 +6,7 @@ from collections import deque
 from pathlib import Path
 import ai_server as ai
 import account_api
+from request_json import read_wsgi_object
 import agent
 
 ROOT = Path(__file__).parent / 'web'
@@ -39,9 +40,7 @@ def application(env, start):
     is_agent=path=='/api/agent'
     session_headers=[]
     try:
-        n=int(env.get('CONTENT_LENGTH') or '0')
-        if not 0<n<=(12000 if incident else 40000): raise ValueError('length')
-        payload=json.loads(env['wsgi.input'].read(n))
+        payload=read_wsgi_object(env,12000 if incident else 40000)
         messages=agent.validate(payload) if is_agent else ai.incident_messages(payload) if incident else ai.build_messages(payload)
     except (ValueError,TypeError,KeyError): return reply('400 Bad Request',{'error':'invalid request'})
     if incident or is_agent:

@@ -12,6 +12,7 @@ import threading
 import time
 
 from recording import Recording
+from request_json import decode_object
 from telemetry import Collector, HardwareBridge, utc_now
 
 
@@ -24,7 +25,7 @@ FIELDS = {
 
 
 def parse_request(raw):
-    request = json.loads(raw)
+    request = decode_object(raw, MAX_REQUEST)
     if not isinstance(request, dict) or set(request) != {"v", "id", "op", "args"}:
         raise ValueError("invalid_request")
     version, request_id, op, args = request["v"], request["id"], request["op"], request["args"]

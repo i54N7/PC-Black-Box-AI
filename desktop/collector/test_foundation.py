@@ -90,8 +90,8 @@ class ProtocolTests(unittest.TestCase):
                             (1,"configure",{"interval_ms":500,"retention_hours":0}),
                             (1,"history",{"session":1,"before":None,"limit":121})]:
             with self.subTest(op=op,v=v), self.assertRaises(ValueError):
-                parse_request(json.dumps(dict(v=v,id=1,op=op,args=args)))
-        self.assertEqual(parse_request('{"v":1,"id":14,"op":"stop","args":{}}'),(14,"stop",{}))
+                parse_request(json.dumps(dict(v=v,id=1,op=op,args=args)).encode('utf-8'))
+        self.assertEqual(parse_request(b'{"v":1,"id":14,"op":"stop","args":{}}'),(14,"stop",{}))
 
     def test_invalid_sensors_do_not_become_valid_zeroes(self):
         results = sensors({"version":1,"gpus":[{"utilization_pct":-1,"power_w":None,"core_mhz":300,
