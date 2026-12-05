@@ -39,6 +39,9 @@ def desktop_design(script, replace):
                      f"return {no_recording};")
     script = replace(script, "${t('No recorded data. Import a log to explore actual readings.')}",
                      "${" + no_recording + "}")
+    script = replace(script, "else modal(a==='details'?t(titleText()):'SAKER AI / الحُرّ',`<p>${esc(summary())}</p>`)",
+                     "else if(mode!=='enterprise'&&(a==='explain'||a==='evidence'))BbaDesktop.showAnalysis(data(),b);"
+                     "else modal(a==='details'?t(titleText()):'SAKER AI / الحُرّ',`<p>${esc(summary())}</p>`)")
     script = replace(script, "t('Design sample'):t('Imported file')", "t('Design sample'):BbaDesktop.copy('Local telemetry','قراءات محلية')")
     script = replace(script, "lang==='ar'?'اختبار الأداء الحقيقي يحتاج تطبيق Windows وموافقة المستخدم. لم يتم الربط في هذه المعاينة.':'Actual benchmark execution requires the Windows agent and user consent. Not connected in this preview.'",
                      "BbaDesktop.copy('Benchmark is planned for a later phase.','اختبار الأداء ضمن مرحلة لاحقة.')")
@@ -127,6 +130,8 @@ def prepare(archive, deploy):
     files["design.js"] = desktop_design(files["design.js"].decode(), replace_once).encode()
     files["signalroom.js"] = desktop_signalroom(files["signalroom.js"].decode(), replace_once).encode()
     files["chart.js"] = desktop_chart(files["chart.js"].decode(), replace_once).encode()
+    files["mvp.js"] = replace_once(files["mvp.js"].decode(), "return { render, addTemperature };",
+                                   "return { render, addTemperature, findEvents };").encode()
     files["public-original.js"] = desktop_assistant(files["public-original.js"].decode(), replace_once).encode()
     original = files["index.html"].decode()
     original = replace_once(original, '<body id="l03-root">', '<body id="l03-root" class="workspace-open bba-desktop">')

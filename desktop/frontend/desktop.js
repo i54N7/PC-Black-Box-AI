@@ -21,6 +21,8 @@ const BbaDesktop = (() => {
   let issue = '';
   let lastNotice = '';
   let wire = Promise.resolve();
+  let analysis;
+  let analysisTimer;
 
   const el = (tag, content, className) => {
     const node = document.createElement(tag);
@@ -34,6 +36,98 @@ const BbaDesktop = (() => {
     node.addEventListener('click', action);
     return node;
   };
+
+  function dismissAnalysis(restoreFocus = true) {
+    clearTimeout(analysisTimer);
+    const {toast, trigger} = analysis;
+    const focused = toast.contains(document.activeElement);
+    toast.remove();
+    analysis = null;
+    if (restoreFocus && focused) {
+      const fallback = $('#sidebar [aria-current="page"]');
+      (trigger.isConnected ? trigger : fallback)?.focus({preventScroll:true});
+    }
+  }
+
+  function expireAnalysis() {
+    if (!analysis.toast.contains(document.activeElement)) dismissAnalysis();
+    else analysis.expired = true;
+  }
+
+  function openAnalysisDetails() {
+    dismissAnalysis(false);
+    if (route.view !== 'SAKER AI') $('#sidebar [data-view="SAKER AI"]')?.click();
+    const evidence = $('#content .br-evidence h3');
+    if (evidence) {
+      evidence.tabIndex = -1;
+      evidence.focus();
+    }
+  }
+
+  function paintAnalysis() {
+    const {toast, title, source, summary, findings, close, details, count, peak, events} = analysis;
+    const warning = events.length > 0;
+    toast.dataset.severity = warning ? 'warning' : 'info';
+    title.textContent = warning ? copy('Readings need review','قراءات تحتاج مراجعة')
+      : copy('Readings summary','ملخص القراءات');
+    source.textContent = copy('Local statistics · No AI used','إحصاءات محلية · بدون ذكاء اصطناعي');
+    const countLabel = new Intl.NumberFormat(document.documentElement.lang).format(count);
+    summary.textContent = count ? copy(`Readings reviewed: ${countLabel}`,`عدد القراءات اللي تمت مراجعتها: ${countLabel}`)
+      : copy('No local readings are available yet.','ما فيه قراءات محلية متاحة للحين.');
+    const items = events.map(({label, value, unit, limit}) => {
+      const item = el('li');
+      item.append(el('bdi', `${label} ${value}${unit}`),
+        copy(' · Review threshold ',' · حد المراجعة '), el('bdi', `${limit}${unit}`));
+      return item;
+    });
+    if (!warning && count) {
+      if (Number.isFinite(peak)) {
+        const item = el('li', copy('Peak CPU: ','أعلى استخدام للمعالج: '));
+        item.append(el('bdi', `${peak}%`));
+        items.push(item);
+      }
+      items.push(el('li',copy('No review thresholds crossed.','ما فيه تجاوز لحدود المراجعة.')));
+    }
+    findings.replaceChildren(...items);
+    findings.hidden = !items.length;
+    close.textContent = warning ? copy('Acknowledge','تمّت المراجعة') : copy('Dismiss','إغلاق');
+    if (details) {
+      details.textContent = copy('View details','عرض التفاصيل');
+      details.hidden = route.mode !== 'personal' || (replay.length > 0 && route.view !== 'SAKER AI');
+    }
+  }
+
+  function showAnalysis(readings, trigger) {
+    if (analysis?.events.length) return;
+    if (analysis) dismissAnalysis(false);
+    const events = BbaLandingMvp.findEvents(readings).slice(-3).reverse();
+    const cpu = readings.map(row => row.cpu).filter(Number.isFinite);
+    const toast = el('aside','','desktop-analysis-toast');
+    toast.setAttribute('aria-labelledby','desktop-analysis-title');
+    const source = el('p','','desktop-analysis-source');
+    const title = el('h2');
+    title.id = 'desktop-analysis-title';
+    const summary = el('p');
+    const findings = el('ul');
+    const controls = el('div','','desktop-analysis-controls');
+    const close = button('',()=>dismissAnalysis());
+    const details = readings.length && route.mode === 'personal' ? button('',openAnalysisDetails) : null;
+    if (details) controls.append(details);
+    controls.append(close);
+    toast.append(source,title,summary,findings,controls);
+    toast.addEventListener('focusout',()=>queueMicrotask(() => {
+      if (analysis?.toast === toast && analysis.expired) expireAnalysis();
+    }));
+    analysis = {toast, source, title, summary, findings, close, details, trigger,
+      events, count:readings.length, peak:Math.max(...cpu)};
+    paintAnalysis();
+    $('#shell').append(toast);
+    const live = $(`#desktop-analysis-${events.length ? 'alert' : 'status'}`);
+    // Update an existing live region so the toast can be announced without moving focus.
+    live.replaceChildren(el('span',[title.textContent,source.textContent,summary.textContent,
+      ...Array.from(findings.children,item=>item.textContent)].join(' · ')));
+    if (!events.length) analysisTimer = setTimeout(expireAnalysis,8000);
+  }
 
   function request(op, args = {}) {
     const invoke = window.__TAURI__?.core.invoke;
@@ -311,6 +405,15 @@ const BbaDesktop = (() => {
   function render(detail) {
     route = detail;
     document.body.dataset.desktopMode = detail.mode;
+    if (!$('#desktop-analysis-status')) {
+      for (const role of ['status','alert']) {
+        const live = el('div','','desktop-analysis-live');
+        live.id = `desktop-analysis-${role}`;
+        live.setAttribute('role',role);
+        $('#shell').append(live);
+      }
+    }
+    if (analysis) paintAnalysis();
     lastNotice = '';
     gauges = [];
     const bar = $('#product .appbar');
@@ -378,5 +481,5 @@ const BbaDesktop = (() => {
 
   document.addEventListener('bba:cockpit-render', ({detail}) => queueMicrotask(()=>render(detail)));
   document.addEventListener('DOMContentLoaded',poll,{once:true});
-  return Object.freeze({copy, rows, answer});
+  return Object.freeze({copy, rows, answer, showAnalysis});
 })();
