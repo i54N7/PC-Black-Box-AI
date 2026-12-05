@@ -785,5 +785,35 @@ const BbaDesktop = (() => {
     reconcileVisibility();
   });
   document.addEventListener('DOMContentLoaded', reconcileVisibility, {once:true});
+  document.addEventListener('DOMContentLoaded', async () => {
+    const intro=$('#l03-intro'),welcome=$('#l03-welcome'),entry=$('#desktop-entry');
+    if(!intro||!welcome||!entry)return;
+    let timer;
+    const finish=()=>{clearTimeout(timer);if(intro.open)intro.close();if(!welcome.open)welcome.showModal();};
+    const enter=()=>{if(welcome.open)welcome.close();if(!entry.open)entry.showModal();};
+    $('#l03-intro-skip').addEventListener('click',finish);
+    intro.addEventListener('cancel',e=>{e.preventDefault();finish();});
+    $('#l03-welcome-enter').addEventListener('click',enter);
+    welcome.addEventListener('cancel',e=>{e.preventDefault();enter();});
+    $('#l03-welcome-lang').addEventListener('click',()=>{$('#lang').click();$('#l03-welcome-lang').textContent=copy('العربية','English');});
+    $('#desktop-local-enter').addEventListener('click',()=>entry.close());
+    $('#desktop-web-signin').addEventListener('click',async()=>{
+      const status=$('#desktop-entry-status');
+      try{await window.__TAURI__.core.invoke('open_bba_account');
+        status.textContent=copy('Complete sign-in in your browser. This PC is not linked yet.','كمّل تسجيل الدخول في المتصفح. الجهاز ما ارتبط للحين.');
+      }catch{status.textContent=copy('Could not open browser. Visit bbasaker.com manually.','ما قدرنا نفتح المتصفح. افتح bbasaker.com بنفسك.');}
+    });
+    const theme=document.documentElement.dataset.bbaAccent==='amethyst'?'amethyst':'ocean';
+    const images=[...document.querySelectorAll('.l03-intro-brand,.l03-intro-emblem,.l03-welcome-brand')];
+    const ready=Promise.allSettled(images.map(async box=>{
+      const img=box.querySelector('.bba-logo-'+theme);
+      if(img){await img.decode();box.setAttribute('data-brand-ready','');}
+    }));
+    intro.showModal();
+    await Promise.race([ready,new Promise(resolve=>setTimeout(resolve,700))]);
+    if(!intro.open)return;
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches)finish();
+    else timer=setTimeout(finish,4600);
+  },{once:true});
   return Object.freeze({copy, rows, answer, showAnalysis});
 })();
