@@ -68,7 +68,7 @@ def production_app(original_app):
 
 
 def check():
-    app = production_app(public_app.legacy_application)
+    app = public_app.application
     def request(path, method="GET", query="", cookie=""):
         env = {"PATH_INFO": path, "REQUEST_METHOD": method, "QUERY_STRING": query,
                "HTTP_COOKIE": cookie}
