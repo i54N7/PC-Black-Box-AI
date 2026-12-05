@@ -315,8 +315,6 @@
     if (trigger && !(trigger.matches('a') && (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey))) {
       event.preventDefault();
       event.stopImmediatePropagation();
-      const menu = trigger.closest('details.sr-menu');
-      if (menu) menu.open = false;
       const workspaceView = trigger.dataset.cinemaWorkspace;
       const mode = workspaceView ? (edition === 'enterprise' ? 'enterprise' : 'personal') : current.mode;
       const timestamp = trigger.dataset.evidenceTime ||
