@@ -540,3 +540,9 @@ html[data-bba-accent="amethyst"] #l03-root .br-investigation-header .saker-brand
 @media(max-height:560px){
   #l03-root .l03-original #ai-panel .saker-heading .saker-chat-banner {max-block-size:48px;}
 }
+
+/* The approved transparent BBA artwork has a native version for each theme. */
+#l03-root .sr-brand.bba-brand-header .bba-logo-ocean {display:block;filter:none;}
+#l03-root .sr-brand.bba-brand-header .bba-logo-amethyst {display:none;filter:none;}
+html[data-bba-accent="amethyst"] #l03-root .sr-brand.bba-brand-header .bba-logo-ocean {display:none;}
+html[data-bba-accent="amethyst"] #l03-root .sr-brand.bba-brand-header .bba-logo-amethyst {display:block;}
