@@ -19,6 +19,9 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 pub(crate) enum Request {
     Snapshot {},
     Processes {},
+    AdvancedSensorsEnable {},
+    AdvancedSensorsDisable {},
+    AdvancedSensorsStatus {},
     Start {},
     Stop {},
     Sessions {},
@@ -41,6 +44,9 @@ impl Request {
         Ok(match self {
             Self::Snapshot {} => ("snapshot", json!({})),
             Self::Processes {} => ("processes", json!({})),
+            Self::AdvancedSensorsEnable {} => ("advanced_sensors_enable", json!({})),
+            Self::AdvancedSensorsDisable {} => ("advanced_sensors_disable", json!({})),
+            Self::AdvancedSensorsStatus {} => ("advanced_sensors_status", json!({})),
             Self::Start {} => ("start", json!({})),
             Self::Stop {} => ("stop", json!({})),
             Self::Sessions {} => ("sessions", json!({})),
@@ -259,6 +265,9 @@ fn valid_result(operation: &str, data: &Value) -> bool {
                 && list(&data["recent"], 90, reading)
                 && status(&data["recording"])
                 && (data["error"].is_null() || data["error"] == "storage_error")
+        }
+        "advanced_sensors_enable" | "advanced_sensors_disable" | "advanced_sensors_status" => {
+            has(data, &["state"]) && matches!(data["state"].as_str(), Some("off" | "starting" | "active" | "unavailable" | "not_installed" | "unprotected" | "denied" | "failed"))
         }
         "processes" => {
             has(data, &["timestamp", "total", "rows"])
