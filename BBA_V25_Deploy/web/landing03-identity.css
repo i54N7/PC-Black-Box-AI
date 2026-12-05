@@ -572,3 +572,15 @@ html[data-bba-accent="amethyst"] #l03-root :is(.l03-welcome-brand,.l03-intro-bra
 #l03-root .l03-intro-emblem {width:clamp(8rem,20vw,14rem);aspect-ratio:1;overflow:hidden;margin-inline:auto;}
 #l03-root .l03-intro-emblem img {width:300%;max-width:none;height:100%;object-fit:contain;}
 #l03-root #l03-intro .l03-brand-accessible {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
+
+.sr-download .bba-download-brand img {inline-size:clamp(9rem,28vw,16rem);block-size:auto;aspect-ratio:3/1;object-fit:contain;border-radius:0;pointer-events:none;}
+.sr-download .bba-download-brand .bba-logo-ocean {display:block;}
+.sr-download .bba-download-brand .bba-logo-amethyst {display:none;}
+html[data-bba-accent="amethyst"] .sr-download .bba-download-brand .bba-logo-ocean {display:none;}
+html[data-bba-accent="amethyst"] .sr-download .bba-download-brand .bba-logo-amethyst {display:block;}
+@media(max-width:700px){
+  .sr-download .nav {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem;padding-block:.6rem;}
+  .sr-download .bba-download-brand {grid-column:1/-1;justify-self:center;}
+  .sr-download .nav button {min-block-size:44px;white-space:normal;}
+  .sr-download .sr-download-main h1 {font-size:clamp(2rem,9vw,3rem);}
+}
