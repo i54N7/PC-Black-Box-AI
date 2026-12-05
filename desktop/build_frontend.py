@@ -33,7 +33,7 @@ function workspaceLinks(){
     script = script[:start] + """function render(){ $('#sidebar').innerHTML=`<span class="brand"><span>BB<em>A</em></span></span><div class="edition">${BbaDesktop.copy('BBA Personal','BBA للأفراد')}</div><div class="navgroup">${t('Workspace')}</div>${workspaceLinks()}""" + script[end:]
     script = replace(script, "function changeMode(m){mode=m;view='Overview';render()}", "")
     script = replace(script, "if(b.dataset.mode)changeMode(b.dataset.mode);else if(b.dataset.view){view=b.dataset.view;render();",
-                     "if(b.dataset.view){if(!personalViews.some(([name])=>name===b.dataset.view))return;view=b.dataset.view;render();")
+                     "if(b.dataset.view){if(b.dataset.view!=='Notifications'&&!personalViews.some(([name])=>name===b.dataset.view))return;view=b.dataset.view;render();")
     script = replace(script, "else if(b.id==='enterpriseExplore'){changeMode('enterprise');$('#product').scrollIntoView()}", "")
     script = replace(script, "BbaLandingWorkspaces.render({lang,mode,view,workspace,demo:isDemo(),signedIn:l03SignedIn});", "")
 
@@ -79,6 +79,8 @@ def desktop_design(script, replace):
 }else if(view==='System log'){
   inner=`<section class="panel fullpanel">${panelHead('System log','process')}
     <p class="notice">${BbaDesktop.copy('Windows event logs are not connected. Recorded telemetry is available in Incident replay.','سجل أحداث Windows غير مربوط. القراءات المسجّلة موجودة في إعادة الحوادث.')}</p></section>`;
+}else if(view==='Notifications'){
+  inner=`<section class="panel fullpanel"><div id="desktop-notifications"></div></section>`;
 }else if(view==='Processes'){
   inner=`<section class="panel fullpanel">${panelHead('Processes','process')}<div id="desktop-processes"></div></section>`;
 }""" + script[end:]
