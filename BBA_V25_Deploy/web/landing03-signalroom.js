@@ -14,8 +14,8 @@
   const edition = body.dataset.overview ?? 'home';
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const labels = {
-    home: ['Every incident', 'leaves a trace.', 'Aviation taught us the value of recording what happened. BBA brings that idea to device performance and incident review.',
-      'كل حادث', 'يترك أثر.', 'من الطيران أخذنا فكرة تسجيل اللي صار. BBA يطبّقها على أداء الجهاز ومراجعة الحوادث.'],
+    home: ['Understand your PC.', 'See the difference.', 'Inspired by aviation recorders, BBA helps you understand device performance through recorded readings and intelligent analysis.',
+      'افهم أداء جهازك.', 'وشوف الفرق.', 'استلهمنا فكرة التسجيل من عالم الطيران. مع BBA تقدر تراجع قراءات الأداء وتفهمها بشكل أوضح.'],
     personal: ['When did it', 'change?', 'Inspect recorded CPU, GPU, and memory readings. Replay the instant that needs a closer look.',
       'متى تغيّر', 'أداء جهازك؟', 'تفحّص قراءات المعالج والرسوم والذاكرة، وأعد عرض اللحظة اللي تحتاج مراجعة.'],
     enterprise: ['See the fleet.', 'Find the exception.', 'Review endpoint health and identify the devices that need attention in the sample below.',
