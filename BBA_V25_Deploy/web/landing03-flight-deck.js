@@ -11,7 +11,7 @@
   const model=make('div','fd-model');
   model.setAttribute('aria-hidden','true');
   const box=make('div','fd-box');
-  for(const face of ['front','back','left','right','top','bottom']){
+  for(const face of ['front','back','left','right','top','bottom','bevel-tr','bevel-br','bevel-bl','bevel-tl']){
     const f=make('div','fd-face fd-'+face);
     if(face==='front'){
       f.append(make('div','fd-front-label','BBA / 01'));
@@ -45,11 +45,11 @@
   stage.append(socket,hud,bar);
   // Same DOM model, attached exactly once for the desktop scroll lifetime.
   const groups=[
-    {nodes:[origin],pose:[-19,32,-9,1.20,0,-18],name:['ORIGIN','البداية'],color:'#1b789e'},
-    {nodes:[document.getElementById('story'),main.querySelector('[data-sr-tail="story"]')],pose:[8,-28,2,.94,16,6],name:['RECORDING','التسجيل'],color:'#197d9a'},
-    {nodes:[document.getElementById('intelligence'),...main.querySelectorAll('.l03-original:not([data-sr-tail="story"])')],pose:[-15,-48,-6,1.13,-10,-12],name:['EVIDENCE','الأدلة'],color:'#238d85'},
-    {nodes:[document.getElementById('product-entry')],pose:[-7,12,0,1.05,0,0],name:['PRODUCT','المنتج'],color:'#246e9c'},
-    {nodes:[document.getElementById('download-entry')],pose:[-10,22,-3,.94,0,0],name:['DOWNLOAD','التحميل'],color:'#267f83'}
+    {nodes:[origin],pose:[-12,26,-3,1.12,0,-12],name:['ORIGIN','البداية'],color:'#1b789e'},
+    {nodes:[document.getElementById('story'),main.querySelector('[data-sr-tail="story"]')],pose:[-6,-20,1,.96,8,4],name:['RECORDING','التسجيل'],color:'#197d9a'},
+    {nodes:[document.getElementById('intelligence'),...main.querySelectorAll('.l03-original:not([data-sr-tail="story"])')],pose:[-13,-32,-2,1.05,-6,-8],name:['EVIDENCE','الأدلة'],color:'#238d85'},
+    {nodes:[document.getElementById('product-entry')],pose:[-8,15,0,1.02,0,0],name:['PRODUCT','المنتج'],color:'#246e9c'},
+    {nodes:[document.getElementById('download-entry')],pose:[-10,23,-1,.94,0,0],name:['DOWNLOAD','التحميل'],color:'#267f83'}
   ].filter(g=>g.nodes[0]);
   const clamp=x=>Math.max(0,Math.min(1,x));
   const ease=x=>{x=clamp(x);return x*x*(3-2*x);};
