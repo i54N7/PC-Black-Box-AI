@@ -190,15 +190,16 @@ def integrate_design(original):
 
     js = replace_once(script.group(1),
                       "const data=()=>imported&&mode!=='enterprise'?imported:workspace?[]:mode==='enterprise'?[]:demo;const isDemo=()=>!workspace&&!imported;",
-                      "let l03SignedIn=false,l03SessionVersion=0,l03ContextChanged=false;"
-                      "const isDemo=()=>!imported&&!l03SignedIn&&!document.body.hasAttribute('data-account-pending');"
+                      "let l03SignedIn=false,l03SessionVersion=0,l03ContextChanged=false,l03ExplicitDemo=false;"
+                      "const isDemo=()=>!imported&&(!l03SignedIn||l03ExplicitDemo)&&!document.body.hasAttribute('data-account-pending');"
                       "const data=()=>imported&&mode!=='enterprise'?imported:isDemo()&&mode!=='enterprise'?demo:[];"
-                      "function clearLandingReadings(){l03SessionVersion++;imported=null;$('#detail').hidden=true}"
+                      "function clearLandingReadings(){l03SessionVersion++;imported=null;l03ExplicitDemo=false;$('#detail').hidden=true}"
                       "document.addEventListener('bba:account-context-changed',()=>{l03ContextChanged=true;clearLandingReadings()});"
                       "document.addEventListener('bba:landing-session',e=>{if(l03ContextChanged||l03SignedIn!==e.detail){"
                       "l03ContextChanged=false;l03SignedIn=e.detail;render()}});"
                       "document.addEventListener('bba:landing-session-ready',()=>{document.body.removeAttribute('data-account-pending');render()});")
     js = replace_once(js, 'const demoCPU=', 'mode=document.body.dataset.overview||mode;const demoCPU=')
+    js += "\ndocument.addEventListener('bba:open-public-sample',()=>{if(!imported&&mode!=='enterprise'&&!document.body.hasAttribute('data-account-pending')){l03ExplicitDemo=true;render()}});"
     # A signed-in user can still open an explicitly local JSON file. Guests see the fixture.
     js = replace_once(js, "else if(b.id==='import')modal(", "else if(b.id==='import'&&l03SignedIn)modal(")
     js = replace_once(js, "else if(b.id==='chooseFile')", "else if(b.id==='chooseFile'&&l03SignedIn)")
@@ -210,10 +211,10 @@ def integrate_design(original):
                       "BbaLandingMvp.render({lang,mode,view,workspace,rows:data(),demo:isDemo(),imported:!!imported,signedIn:l03SignedIn});"
                       "BbaLandingWorkspaces.render({lang,mode,view,workspace,demo:isDemo(),signedIn:l03SignedIn});"
                       "document.dispatchEvent(new CustomEvent('bba:cockpit-render',{detail:{lang,mode,view,period,point,workspace,rows:data(),"
-                      "sample:isDemo()?demo:[],endpoints:isDemo()?ep:[]}}))")
+                      "sample:demo,endpoints:ep}}))")
     js = replace_once(js, "function openWorkspace(){workspace=true;document.body.classList.add('workspace-open');$('#back').hidden=false;render();window.scrollTo(0,0)}"
                       "function closeWorkspace(){workspace=false;document.body.classList.remove('workspace-open');$('#back').hidden=true;render();window.scrollTo(0,0)}",
-                      "function presentWorkspace(open){const apply=()=>{workspace=open;document.body.classList.toggle('workspace-open',open);"
+                      "function presentWorkspace(open){const apply=()=>{workspace=open;if(!open)l03ExplicitDemo=false;document.body.classList.toggle('workspace-open',open);"
                       "$('#back').hidden=!open;render()};if(document.dispatchEvent(new CustomEvent('bba:workspace-request',{cancelable:true,detail:{open,apply}})))apply()}"
                       "function openWorkspace(){presentWorkspace(true)}function closeWorkspace(){presentWorkspace(false)}")
     js = replace_once(js, 'else if(b.dataset.view){view=b.dataset.view;render()}',
