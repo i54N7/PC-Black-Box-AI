@@ -1,0 +1,158 @@
+/* BBA Aero Flight: presentation-only layer. Existing navigation, semantics,
+   data sources, account dialogs and workspace layout remain untouched. */
+#l03-root:not(.workspace-open) {
+  --aero-sky:#78e7f8;
+  --aero-mint:#a0f4c9;
+  --aero-rim:#a4e9fa45;
+  --aero-pane:linear-gradient(155deg,#c9f5ff19 0%,#7adfff0d 36%,#04233836 37%,#07243564 100%);
+  --aero-shadow:inset 0 1px 0 #e2faff3d,inset 0 -1px 0 #81c8e01c,0 16px 48px #010f2560;
+  --bba-canvas:#071b2b;
+  --bba-accent:#90edec;
+  --bba-ink:#effbff;
+  --bba-muted:#c6e3ef;
+  --bba-line:#8ac9e53d;
+  --ig-ink:#effbff;
+  --ig-muted:#c6e3ef;
+  --ig-acid:#a1f0e7;
+  background:#071b2b;
+}
+#l03-root:not(.workspace-open) main .sr-environment {
+  background:
+    linear-gradient(180deg,#071b2b00 0%,#071b2b00 86%,#071b2b 100%),
+    radial-gradient(ellipse 80% var(--sr-world-product-radius,36rem) at 65% var(--sr-world-product,93%),#237c7d58,transparent),
+    radial-gradient(ellipse 82% var(--sr-world-intel-radius,57rem) at 16% var(--sr-world-intel,56%),#237fa46b,transparent),
+    radial-gradient(ellipse 88% var(--sr-world-data-radius,51rem) at 83% var(--sr-world-data,23%),#166b966a,transparent),
+    linear-gradient(135deg,#071827,#0a3044 52%,#092a34);
+}
+#l03-root:not(.workspace-open) main .sr-environment::before {
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:
+    radial-gradient(circle at 82% 19%,#b4f6ff16 0 2.1rem,#b4f6ff31 2.14rem,#b4f6ff00 2.22rem),
+    radial-gradient(circle at 14% 43%,#b4f6ff0c 0 3.8rem,#b4f6ff23 3.85rem,transparent 3.94rem),
+    radial-gradient(circle at 83% 75%,#adf7da0e 0 5rem,#adf7da26 5.05rem,transparent 5.13rem);
+}
+#l03-root:not(.workspace-open) main[data-sr-focus-live] .sr-environment::after {
+  background:radial-gradient(ellipse 62% 49% at 50% 50%,#79e5f044,#1d91a91c 46%,transparent 82%);
+}
+#l03-root:not(.workspace-open) main .dual-origin .ig-hero-light {
+  background:
+    linear-gradient(180deg,#03172585 0%,#04223645 36%,#071b2b60 68%,#071b2b 100%),
+    radial-gradient(ellipse at 79% 25%,#59d3ed30,transparent 60%),
+    url('night-flight.jpg') center 54% / cover no-repeat;
+}
+#l03-root:not(.workspace-open) .dual-origin .intro h1 {
+  text-shadow:0 3px 22px #001420a8;
+}
+#l03-root:not(.workspace-open) .dual-origin .intro h1 span:last-child {
+  color:#a6f3ff; text-shadow:0 0 26px #52d7ee4d,0 2px 12px #0015248c;
+}
+#l03-root:not(.workspace-open) .sr-header {
+  background:linear-gradient(180deg,#194b62ee,#0a2739f5);
+  border-block-end:1px solid #91deef4f;
+  box-shadow:inset 0 1px #e2faff24,0 6px 24px #020f2440;
+}
+@supports (backdrop-filter:blur(12px)) {
+  #l03-root:not(.workspace-open) .sr-header {
+    background:linear-gradient(180deg,#194b62d9,#0a2739e8);
+    backdrop-filter:blur(12px) saturate(1.15);
+  }
+}
+#l03-root:not(.workspace-open) :is(.sr-public .primary,#openApp) {
+  color:#062936; border:1px solid #b8f5ffb0; border-radius:1rem;
+  background:linear-gradient(180deg,#e2fcff 0%,#9be8f4 49%,#65cedb 51%,#9aefde 100%);
+  box-shadow:inset 0 1px 1px #fff9,0 4px 15px #31d9ef29;
+  text-shadow:0 1px #ffffff70;
+}
+#l03-root:not(.workspace-open) :is(.sr-public .primary,#openApp):hover:not(:disabled) {
+  background:linear-gradient(180deg,#fff,#b8f6ff 48%,#87e7ed 50%,#b6f9e7);
+  box-shadow:inset 0 1px 1px #fff9,0 5px 22px #31d9ef50;
+}
+#l03-root:not(.workspace-open) .sr-public .outline {
+  border-radius:.9rem; border-color:#a0e8f655;
+  background:linear-gradient(180deg,#b6e9fb20,#082c4654);
+  box-shadow:inset 0 1px #d8f6ff28;
+}
+#l03-root:not(.workspace-open) main .dual-data .ig-console {
+  border:1px solid var(--aero-rim); border-radius:clamp(1rem,2vw,1.8rem);
+  background:var(--aero-pane); box-shadow:var(--aero-shadow);
+  padding:clamp(.75rem,1.9vw,2rem);
+}
+#l03-root:not(.workspace-open) .dual-data .ig-steps {
+  gap:.35rem; border-block-end:1px solid #a4e9fa2e;
+}
+#l03-root:not(.workspace-open) .dual-data .ig-steps button {
+  border-radius:.85rem .85rem .25rem .25rem;
+}
+#l03-root:not(.workspace-open) .dual-data .ig-steps button[aria-selected="true"] {
+  background:linear-gradient(180deg,#99e4f832,#2b7eaa20);
+  box-shadow:inset 0 1px #d8f6ff3d;
+  border-block-end-color:#a0f4c9;
+}
+#l03-root:not(.workspace-open) main .ig-record .sr-trace-wrap {
+  background:linear-gradient(180deg,#03182786,#0b32455e);
+  border:1px solid #8ee2ed26; border-radius:1.1rem;
+  padding:clamp(.5rem,1vw,1rem);
+  box-shadow:inset 0 3px 14px #02152475;
+}
+#l03-root:not(.workspace-open) .sr-trace [data-trace="cpu"] { stroke:#8ff6dc; }
+#l03-root:not(.workspace-open) .sr-trace [data-trace="gpu"] { stroke:#95d9ff; }
+#l03-root:not(.workspace-open) .sr-trace [data-trace="ram"] { stroke:#d6c3ff; }
+#l03-root:not(.workspace-open) .bba-gauge {
+  --gauge-face:radial-gradient(ellipse at 45% 20%,#a8f7ff25,transparent 52%),
+    radial-gradient(circle,#102b40 49%,#386373 51%,#071c2c 52%,#163e52 66%,#7ab5c4 68%,#12384a 70%,transparent 72%);
+}
+#l03-root:not(.workspace-open) .ig-saker-mark {
+  background:radial-gradient(circle,#4bdbed25,transparent 70%);
+  border-radius:50%;
+}
+#l03-root:not(.workspace-open) .ig-saker-mark img {
+  border-radius:50%; image-rendering:auto;
+  box-shadow:0 0 0 1px #95ecfb75,0 0 34px #58dbea35;
+}
+#l03-root:not(.workspace-open) main .l03-original :is(.story-content,.replay-box) {
+  background:var(--aero-pane); border:1px solid var(--aero-rim);
+  border-radius:1.15rem; padding:clamp(.85rem,1.8vw,1.5rem);
+  box-shadow:var(--aero-shadow);
+}
+#l03-root:not(.workspace-open) main .dual-product-inner {
+  border:1px solid var(--aero-rim); border-radius:1.8rem;
+  background:radial-gradient(ellipse at 50% 10%,#a8edf321,transparent 58%),var(--aero-pane);
+  box-shadow:var(--aero-shadow);
+}
+#l03-root:not(.workspace-open) .sr-progress-label {
+  background:#092639e8; padding:.4rem .65rem; border:1px solid #8edce74d;
+  border-radius:999px;
+}
+#l03-root:not(.workspace-open) .sr-progress progress::-webkit-progress-value {
+  background:linear-gradient(180deg,#9befff,#9cf6c5);
+}
+#l03-root:not(.workspace-open) .sr-progress progress::-moz-progress-bar {
+  background:linear-gradient(180deg,#9befff,#9cf6c5);
+}
+/* The existing scroll engine moves chapter contents. Only the ambient,
+   noninteractive layer gets an additional native scroll animation. */
+@media(prefers-reduced-motion:no-preference) {
+  @supports(animation-timeline:scroll()) {
+    #l03-root:not(.workspace-open) main .sr-environment::before {
+      animation:bba-aero-atmosphere linear both;
+      animation-timeline:scroll(root block);
+      animation-range:0% 100%;
+    }
+    @keyframes bba-aero-atmosphere {
+      from {transform:translate3d(0,0,0);opacity:.48;}
+      to {transform:translate3d(0,-3rem,0);opacity:.95;}
+    }
+  }
+  #l03-root:not(.workspace-open) :is(.sr-public .primary,.sr-public .outline,#openApp) {
+    transition:background .18s ease,box-shadow .18s ease,border-color .18s ease;
+  }
+}
+@media(max-width:700px) {
+  #l03-root:not(.workspace-open) main .dual-data .ig-console {padding:.65rem;}
+  #l03-root:not(.workspace-open) .sr-progress-label {font-size:.72rem;padding:.28rem .45rem;}
+}
+@media(forced-colors:active) {
+  #l03-root:not(.workspace-open) :is(.sr-public .primary,.sr-public .outline,#openApp) {
+    color:ButtonText;background:ButtonFace;border:1px solid ButtonText;text-shadow:none;
+  }
+}
