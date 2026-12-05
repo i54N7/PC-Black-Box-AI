@@ -65,6 +65,7 @@ const BbaDesktop = (() => {
   function dismissAnalysis(restoreFocus = true) {
     clearTimeout(analysisTimer);
     const {toast, trigger} = analysis;
+    analysis.controller?.abort();
     const focused = toast.contains(document.activeElement);
     toast.remove();
     analysis = null;
@@ -89,69 +90,89 @@ const BbaDesktop = (() => {
     }
   }
 
-  function paintAnalysis() {
-    const {toast, title, source, summary, findings, close, details, count, peak, events} = analysis;
-    const warning = events.length > 0;
-    toast.dataset.severity = warning ? 'warning' : 'info';
-    title.textContent = warning ? copy('Readings need review','قراءات تحتاج مراجعة')
-      : copy('Readings summary','ملخص القراءات');
-    source.textContent = copy('Local statistics · No AI used','إحصاءات محلية · بدون ذكاء اصطناعي');
-    const countLabel = new Intl.NumberFormat(document.documentElement.lang).format(count);
-    summary.textContent = count ? copy(`Readings reviewed: ${countLabel}`,`عدد القراءات اللي تمت مراجعتها: ${countLabel}`)
-      : copy('No local readings are available yet.','ما فيه قراءات محلية متاحة للحين.');
-    const items = events.map(({label, value, unit, limit}) => {
-      const item = el('li');
-      item.append(el('bdi', `${label} ${value}${unit}`),
-        copy(' · Review threshold ',' · حد المراجعة '), el('bdi', `${limit}${unit}`));
-      return item;
+  const evidenceMetrics=[
+    ['cpu','CPU','CPU',100,'%'],['ram','RAM','RAM',100,'%'],['gpu','GPU','GPU',100,'%'],
+    ['storage','Storage','التخزين',100,'%'],['cpuTempC','CPU temperature','حرارة المعالج',130,'°C'],
+    ['gpuTempC','GPU temperature','حرارة كرت الشاشة',130,'°C']
+  ];
+  function evidenceStats(readings){
+    const rows=readings.slice(-120);
+    return evidenceMetrics.map(([key,en,ar,max,unit])=>{
+      const valid=v=>Number.isFinite(v)&&v>=0&&v<=max;
+      const values=rows.map(r=>r[key]).filter(valid);
+      const avg=items=>items.length?Math.round(items.reduce((a,b)=>a+b,0)/items.length*10)/10:null;
+      const midpoint=Math.floor(rows.length/2);
+      const before=rows.slice(0,midpoint).map(r=>r[key]).filter(valid);
+      const after=rows.slice(midpoint).map(r=>r[key]).filter(valid);
+      return {key,en,ar,unit,n:values.length,avg:avg(values),peak:values.length?Math.round(Math.max(...values)*10)/10:null,
+        delta:before.length>=3&&after.length>=3?Math.round((avg(after)-avg(before))*10)/10:null};
     });
-    if (!warning && count) {
-      if (Number.isFinite(peak)) {
-        const item = el('li', copy('Peak CPU: ','أعلى استخدام للمعالج: '));
-        item.append(el('bdi', `${peak}%`));
-        items.push(item);
-      }
-      items.push(el('li',copy('No review thresholds crossed.','ما فيه تجاوز لحدود المراجعة.')));
-    }
-    findings.replaceChildren(...items);
-    findings.hidden = !items.length;
-    close.textContent = warning ? copy('Acknowledge','تمّت المراجعة') : copy('Dismiss','إغلاق');
-    if (details) {
-      details.textContent = copy('View details','عرض التفاصيل');
-      details.hidden = replay.length > 0 && route.view !== 'SAKER AI';
-    }
   }
 
-  function showAnalysis(readings, trigger) {
-    if (analysis?.events.length) return;
-    if (analysis) dismissAnalysis(false);
-    const events = BbaLandingMvp.findEvents(readings).slice(-3).reverse();
-    const cpu = readings.map(row => row.cpu).filter(Number.isFinite);
-    const toast = el('aside','','desktop-analysis-toast');
-    toast.setAttribute('aria-labelledby','desktop-analysis-title');
-    const source = el('p','','desktop-analysis-source');
-    const title = el('h2');
-    title.id = 'desktop-analysis-title';
-    const summary = el('p');
-    const findings = el('ul');
-    const controls = el('div','','desktop-analysis-controls');
-    const close = button('',()=>dismissAnalysis());
-    const details = readings.length ? button('',openAnalysisDetails) : null;
-    if (details) controls.append(details);
-    controls.append(close);
+  function paintAnalysis() {
+    if(!analysis)return;
+    const {toast,title,source,summary,findings,close,details,count,events,stats,cloud,cloudButton}=analysis;
+    toast.dataset.severity=events.length?'warning':'info';
+    title.textContent=copy('Readings analysis','تحليل القراءات');
+    source.textContent=cloud==='success'?copy('SAKER AI · Connected analysis','الحُرّ · تحليل متصل'):
+      cloud==='loading'?copy('SAKER AI · Analyzing…','الحُرّ · جاري التحليل…'):
+      copy('Local evidence · No AI used','أدلة محلية · بدون ذكاء اصطناعي');
+    summary.textContent=count?copy('Readings reviewed: '+count,'عدد القراءات: '+count):copy('No local readings yet.','ما فيه قراءات محلية للحين.');
+    const items=stats.map(m=>{
+      const name=copy(m.en,m.ar);
+      return el('li',m.n?name+': '+copy('avg ','متوسط ')+metric(m.avg,m.unit)+
+        ' · '+copy('peak ','أعلى ')+metric(m.peak,m.unit)+' · '+m.n+'/'+count+
+        (m.delta!==null?' · '+copy('recent change ','التغير بين النصفين ')+(m.delta>0?'+':'')+metric(m.delta,m.unit):''):
+        name+': '+unavailable());
+    });
+    if(count)items.push(el('li',copy('Usage alone does not establish a fault or bottleneck. Storage usage is not disk latency.','الاستخدام وحده ما يثبت عطل أو اختناق. إشغال التخزين مو قياس لزمن استجابته.')));
+    if(cloud==='failed')items.push(el('li',copy('Connected analysis unavailable. Local evidence remains below.','التحليل المتصل غير متاح؛ الأدلة المحلية ما زالت موجودة.')));
+    if(cloud==='success')items.unshift(el('li',analysis.cloudText,'desktop-analysis-model'));
+    findings.replaceChildren(...items);findings.hidden=!count;
+    close.textContent=copy('Dismiss','إغلاق');
+    if(details){details.textContent=copy('View details','عرض التفاصيل');details.hidden=replay.length>0&&route.view!=='SAKER AI';}
+    cloudButton.textContent=cloud==='loading'?copy('Analyzing…','جاري التحليل…'):copy('Analyze with SAKER AI','حلّل مع الحُرّ');
+    cloudButton.disabled=!count||cloud==='loading';
+  }
+
+  async function analyzeEvidenceConnected(current){
+    if(analysis!==current||!current.count||current.cloud==='loading')return;
+    if(!confirm(copy('Send only numeric evidence summaries (averages, peaks, valid counts and changes) and the selected latest readings to BBA and Groq for AI processing? No process names, files or account details.','توافق على إرسال ملخص القراءات الرقمية (المتوسطات والأعلى وعدد القراءات والتغيرات) وآخر قراءة محددة إلى BBA وGroq للتحليل؟ بدون أسماء عمليات أو ملفات أو معلومات الحساب.')))return;
+    const controller=new AbortController();
+    current.controller=controller;current.cloud='loading';paintAnalysis();
+    const timer=setTimeout(()=>controller.abort(),25000);
+    try{
+      // Keep the existing, bounded server protocol. Summaries contain numbers only.
+      const stats=current.stats.map(m=>[m.key,m.n,m.avg??'-',m.peak??'-',m.delta??'-'].join(':')).join(';');
+      const question='Analyze selected BBA evidence. N='+current.count+'; fields metric:valid:avg:peak:change(second half vs first). '+stats+'. Missing=-. Explain likely pressure, uncertainty and safe next checks; do not invent causes.';
+      if(question.length>500)throw Error('summary_too_long');
+      const result=await sendDesktopChat(question,current.telemetry,controller.signal);
+      if(analysis!==current)return;
+      current.cloudText=result;current.cloud='success';paintAnalysis();
+    }catch{if(analysis===current){current.cloud='failed';paintAnalysis();}}
+    finally{clearTimeout(timer);}
+  }
+
+  function showAnalysis(readings,trigger){
+    if(analysis)dismissAnalysis(false);
+    const selected=readings.slice(-120);
+    const events=BbaLandingMvp.findEvents(selected).slice(-3).reverse();
+    const toast=el('aside','','desktop-analysis-toast');toast.setAttribute('aria-labelledby','desktop-analysis-title');
+    const source=el('p','','desktop-analysis-source'),title=el('h2');title.id='desktop-analysis-title';
+    const summary=el('p'),findings=el('ul'),controls=el('div','','desktop-analysis-controls');
+    const close=button('',()=>dismissAnalysis());
+    const details=selected.length?button('',openAnalysisDetails):null;
+    const cloudButton=button('',()=>analyzeEvidenceConnected(analysis));
+    controls.append(cloudButton);if(details)controls.append(details);controls.append(close);
     toast.append(source,title,summary,findings,controls);
-    toast.addEventListener('focusout',()=>queueMicrotask(() => {
-      if (analysis?.toast === toast && analysis.expired) expireAnalysis();
-    }));
-    analysis = {toast, source, title, summary, findings, close, details, trigger,
-      events, count:readings.length, peak:Math.max(...cpu)};
-    paintAnalysis();
-    $('#shell').append(toast);
-    const live = $(`#desktop-analysis-${events.length ? 'alert' : 'status'}`);
-    // Update an existing live region so the toast can be announced without moving focus.
-    live.replaceChildren(el('span',[title.textContent,source.textContent,summary.textContent,
-      ...Array.from(findings.children,item=>item.textContent)].join(' · ')));
-    if (!events.length) analysisTimer = setTimeout(expireAnalysis,8000);
+    const last=selected.at(-1)??{};
+    const val=(v,max)=>Number.isFinite(v)&&v>=0&&v<=max?v:null;
+    const telemetry={cpu:val(last.cpu,100),ram:val(last.ram,100),gpu:val(last.gpu,100),storage:val(last.storage,100),
+      cpu_temperature_c:val(last.cpuTempC,130),gpu_temperature_c:val(last.gpuTempC,130)};
+    analysis={toast,source,title,summary,findings,close,details,trigger,events,count:selected.length,
+      stats:evidenceStats(selected),cloud:'local',cloudButton,telemetry};
+    $('#shell').append(toast);paintAnalysis();
+    const live=$('#desktop-analysis-status');if(live)live.replaceChildren(el('span',title.textContent+' · '+summary.textContent));
   }
 
   function request(op, args = {}) {
@@ -1180,6 +1201,10 @@ const BbaDesktop = (() => {
       cpu_temperature_c:reading(fresh?sample.cpu_detail?.temperature_c:null,130),
       gpu_temperature_c:gpus.length?Math.max(...gpus):null
     };
+    return sendDesktopChat(question,telemetry,signal);
+  }
+
+  async function sendDesktopChat(question,telemetry,signal){
     const response=await fetch('https://bbasaker.com/api/desktop/chat',{
       method:'POST',mode:'cors',credentials:'omit',cache:'no-store',redirect:'error',
       headers:{'Content-Type':'application/json'},signal,
@@ -1187,7 +1212,7 @@ const BbaDesktop = (() => {
     });
     if(!response.ok)throw Error('model_unavailable');
     const data=await response.json();
-    if(typeof data.answer!=='string'||!data.answer.trim()||data.answer.length>3500)throw Error('model_unavailable');
+    if(data.scope==='denied'||typeof data.answer!=='string'||!data.answer.trim()||data.answer.length>3500)throw Error('model_unavailable');
     return data.answer;
   }
 
