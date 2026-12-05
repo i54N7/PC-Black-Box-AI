@@ -557,6 +557,7 @@ const BbaDesktop = (() => {
     if (sensors) displaySensors(sensors,current);
     const review=$('#desktop-performance-cards');if(review)paintPerformanceReview(review,current);
     paintRecorder();
+    if(route.view==='Overview'){mountOverviewProcesses();paintOverviewProcesses();}
   }
 
   // The worker samples independently, and the native watchdog probes every five
@@ -606,7 +607,7 @@ const BbaDesktop = (() => {
         document.dispatchEvent(new Event('bba:desktop-telemetry'));
       } else notice();
       if (route.view === 'Recorder') await refreshRecorder();
-      if (route.view === 'Processes') await refreshProcesses();
+      if (processView()) await refreshProcesses();
     } catch (error) {
       if (!visible() || epoch !== visibilityEpoch) return;
       // Native watchdog contention does not invalidate a known recording state.
@@ -969,7 +970,8 @@ const BbaDesktop = (() => {
     mountAdvancedSensors(host);
   }
 
-  let groupProcesses=true;
+  let groupProcesses=true, overviewProcessSort='cpu', processBusy=false;
+  const processView=()=>['Overview','Processes'].includes(route.view);
   function processDisplayRows(rows,grouped){
     const clean=rows.filter(row=>row.pid!==0);
     if(!grouped)return clean.map(row=>({...row,pids:[row.pid],count:1}));
@@ -984,6 +986,64 @@ const BbaDesktop = (() => {
     }
     return [...groups.values()].map(g=>({...g,cpu:g.cpuKnown?Math.min(100,g.cpu):null,ram_bytes:g.ramKnown?g.ram_bytes:null,
       cpuPartial:g.cpuKnown>0&&g.cpuKnown<g.count,ramPartial:g.ramKnown>0&&g.ramKnown<g.count}));
+  }
+
+  function topConsumers(rows, key){
+    return processDisplayRows(rows,true)
+      .filter(row=>Number.isFinite(row[key])&&row[key]>0)
+      .sort((a,b)=>b[key]-a[key]||a.name.localeCompare(b.name)||a.pid-b.pid)
+      .slice(0,5);
+  }
+
+  function mountOverviewProcesses(){
+    const content=$('#content');
+    if(!content||$('#desktop-top-consumers'))return;
+    // Keep the existing panel heading and navigation arrow.
+    const panels=[...content.querySelectorAll('.panel')];
+    const panel=panels.find(p=>p.querySelector('table')&&p.querySelector('[data-view="Processes"]'))
+      ??panels.find(p=>p.querySelector('table')&&[...p.querySelectorAll('h2,h3,h4')].some(h=>/active processes|العمليات النشطة/i.test(h.textContent)));
+    if(!panel)return;
+    const table=panel.querySelector('table');
+    if(!table)return;
+    const host=el('div','','desktop-top-consumers');host.id='desktop-top-consumers';
+    const controls=el('div','','desktop-top-consumer-tabs');
+    controls.setAttribute('role','group');controls.setAttribute('aria-label',copy('Rank applications by','ترتيب التطبيقات حسب'));
+    for(const [key,label] of [['cpu',copy('Top CPU','أعلى CPU')],['ram_bytes',copy('Top RAM','أعلى RAM')]]){
+      const tab=button(label,()=>{overviewProcessSort=key;paintOverviewProcesses();});
+      tab.dataset.rank=key;controls.append(tab);
+    }
+    const list=el('div','','desktop-top-consumer-list');list.id='desktop-top-consumer-list';
+    const status=el('p','','desktop-process-note');status.id='desktop-top-consumer-status';status.setAttribute('role','status');
+    host.append(controls,list,status);
+    table.replaceWith(host);
+    paintOverviewProcesses();
+  }
+
+  function paintOverviewProcesses(){
+    const host=$('#desktop-top-consumers');
+    if(!host)return;
+    for(const tab of host.querySelectorAll('[data-rank]')){
+      tab.setAttribute('aria-pressed',String(tab.dataset.rank===overviewProcessSort));
+    }
+    const list=host.querySelector('#desktop-top-consumer-list'),status=host.querySelector('#desktop-top-consumer-status');
+    const data=processData;
+    const fresh=data?.timestamp&&Math.abs(Date.now()-Date.parse(data.timestamp))<12000;
+    const rows=fresh?topConsumers(data.rows,overviewProcessSort):[];
+    const items=rows.map(row=>{
+      const item=el('div','','desktop-top-consumer');
+      const name=el('bdi',row.name+(row.count>1?' ('+row.count+')':''));
+      name.title=row.name;
+      const cpu=metric(row.cpu,'%')+(row.cpuPartial?' *':'');
+      const ram=Number.isFinite(row.ram_bytes)?(row.ram_bytes/1048576).toFixed(1)+' MiB'+(row.ramPartial?' *':''):'—';
+      item.append(name,el('bdi',cpu),el('bdi',ram));
+      return item;
+    });
+    if(items.length){
+      const head=el('div','','desktop-top-consumer desktop-top-consumer-head');
+      head.append(el('span',copy('Application','التطبيق')),el('span','CPU'),el('span','RAM'));
+      list.replaceChildren(head,...items);
+    }else list.replaceChildren(el('p',processError?copy('Process readings unavailable','قراءات العمليات غير متاحة'):fresh?copy('No positive readings yet','ما فيه قراءات استهلاك موجبة للحين'):copy('Collecting process readings…','جاري جمع قراءات العمليات…')));
+    status.textContent=fresh?copy('Live local · grouped by executable · RAM working set (shared memory may overlap).','قراءات محلية مباشرة · تجميع حسب الملف التنفيذي · الذاكرة المقيمة قد تشمل ذاكرة مشتركة.'):copy('Process names stay on this PC.','أسماء العمليات تبقى على جهازك.');
   }
 
   function paintProcesses(){
@@ -1033,22 +1093,22 @@ const BbaDesktop = (() => {
   }
 
   async function refreshProcesses(){
-    if(!visible()||route.view!=='Processes'||performance.now()-processAt<2000)return;
-    processAt=performance.now();
+    if(!visible()||!processView()||processBusy||performance.now()-processAt<2000)return;
+    processBusy=true;processAt=performance.now();
     const epoch=visibilityEpoch;
     try{
       const result=await request('processes');
-      if(!visible()||route.view!=='Processes'||epoch!==visibilityEpoch)return;
+      if(!visible()||!processView()||epoch!==visibilityEpoch)return;
       processData=result;processError=false;
     }catch(error){
-      if(error==='collector_busy'||!visible()||route.view!=='Processes'||epoch!==visibilityEpoch)return;
+      if(error==='collector_busy'||!visible()||!processView()||epoch!==visibilityEpoch)return;
       processData=null;processError=true;
-    }
-    paintProcesses();
+    }finally{processBusy=false;}
+    paintProcesses();paintOverviewProcesses();
   }
 
   function render(detail) {
-    const enteringProcesses = route.view !== 'Processes' && detail.view === 'Processes';
+    const enteringProcesses = !processView() && ['Overview','Processes'].includes(detail.view);
     const enteringReplay = route.view !== 'Incident replay' && detail.view === 'Incident replay';
     const enteringRecorder = route.view !== 'Recorder' && detail.view === 'Recorder';
     route = detail;
@@ -1095,11 +1155,10 @@ const BbaDesktop = (() => {
       displayReplay();
       if (enteringReplay) loadSessions();
     }
-    if (detail.view === 'Processes') {
-      if(enteringProcesses){processData=null;processAt=-3000;processError=false;}
-      paintProcesses();
-      if(enteringProcesses)refreshProcesses();
-    }
+    if(enteringProcesses){processData=null;processAt=-3000;processError=false;}
+    if(detail.view==='Overview')mountOverviewProcesses();
+    if(detail.view==='Processes')paintProcesses();
+    if(enteringProcesses)refreshProcesses();
     if (detail.view === 'Settings') settings($('#content .fullpanel'));
     if (detail.view === 'Notifications') {
       const title=$('#content .dashheader h2');if(title)title.textContent=copy('Notification Center','مركز الإشعارات');
