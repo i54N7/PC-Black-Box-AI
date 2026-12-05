@@ -147,6 +147,37 @@ def original_public_script():
     return ('(() => {\n' + source + '\n' + bridge + '\n})();').encode()
 
 
+def enterprise_status_markup(script):
+    script = replace_once(
+        script, "function table(kind){",
+        'function endpointStatus(status,label=t(status)){'
+        'return `<span data-endpoint-status="${esc(status)}">${esc(label)}</span>`}'
+        'function table(kind){')
+    script = replace_once(
+        script, '<td class="${enterprise&&r[2]!==\'Connected\'?\'off\':\'accent\'}">${t(r[2])}</td>',
+        '${enterprise?`<td>${endpointStatus(r[2])}</td>`:`<td class="accent">${t(r[2])}</td>`}')
+    script = replace_once(script, 'function metric(label,key,ico,val,sub){',
+                          'function metric(label,key,ico,val,sub,status){')
+    script = replace_once(script, '${icon(ico)}${t(label)}</div><div class="value">',
+                          '${icon(ico)}${status?endpointStatus(status,t(label)):t(label)}</div><div class="value">')
+    script = replace_once(
+        script, "['Online','shield',2],['Review','alert',1],['Offline','clock',1]].map(([l,i,v])=>metric(l,'',i,isDemo()?v:'—',isDemo()?t('Demo only'):t('Not connected')))",
+        "['Online','shield',2,'Connected'],['Review','alert',1,'Needs review'],['Offline','clock',1,'Offline']]"
+        ".map(([l,i,v,s])=>metric(l,'',i,isDemo()?v:'—',isDemo()?t('Demo only'):t('Not connected'),s))")
+    for status, count, color in (('Connected', 2, '#8cb4c0'), ('Needs review', 1, '#c4aa83'), ('Offline', 1, '#2b3849')):
+        script = replace_once(
+            script, f"<div>{count} · ${{t('{status}')}}</div>",
+            f"<div>{count} ${{endpointStatus('{status}')}}</div>")
+        script = replace_once(
+            script, f'r="39" stroke="{color}"', f'r="39" data-endpoint-status="{status}"')
+    return replace_once(
+        script, "modal(r[0],`<p>${esc(r.join(' · '))}</p><p>${t('Demo only')}</p>`)",
+        "const detail=mode==='enterprise'"
+        "?`<p>${esc(r[0])} · ${esc(r[1])} · ${endpointStatus(r[2],r[2])} · ${esc(r[3])}</p>`"
+        ":`<p>${esc(r.join(' · '))}</p>`;"
+        "modal(r[0],`${detail}<p>${t('Demo only')}</p>`)")
+
+
 def integrate_design(original):
     symbols = re.search(r'<svg\b[^>]*><defs>.*?</defs></svg>', original, re.S)
     script = re.search(r'<script>(.*?)</script>', original, re.S)
@@ -192,6 +223,7 @@ def integrate_design(original):
     js = replace_once(js, '<span style="font-size:11px">BBA</span>', '<span>BBA</span>')
     js = replace_once(js, '<div style="font-size:11px;line-height:2.4;color:#adbdcb">', '<div class="sr-health-legend">')
     js = replace_once(js, 'text-anchor="middle" fill="#e3edf5" font-size="23"', 'text-anchor="middle" class="sr-health-count"')
+    js = enterprise_status_markup(js)
     body, js, style_utilities = externalize_styles(body, js)
     js += '\ndocument.addEventListener("DOMContentLoaded",render,{once:true});'
     return body, js, style_utilities

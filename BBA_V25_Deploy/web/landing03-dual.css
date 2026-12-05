@@ -695,14 +695,23 @@ html:has(body.workspace-open) { scroll-padding-block-start: calc(var(--workspace
   background: #233950; box-shadow: inset 2px 0 #9cbed9;
 }
 :root[dir="rtl"] [data-overview="enterprise"] .sr-hosts button:is(:hover,[aria-pressed="true"]) { box-shadow: inset -2px 0 #9cbed9; }
-[data-overview="enterprise"] .sr-hosts button span {
-  display: flex; align-items: center; gap: .6rem; color: var(--edition-steel);
+[data-overview="enterprise"] .sr-hosts button [data-endpoint-status] {
+  display: flex; align-items: center; gap: .6rem;
 }
-[data-overview="enterprise"] .sr-hosts button span::before {
-  content: ''; inline-size: .45rem; block-size: .45rem; border-radius: 50%; background: currentColor;
+[data-endpoint-status="Connected"] { --endpoint-status-color: #62D5AA; }
+[data-endpoint-status="Needs review"] { --endpoint-status-color: #F2BE65; }
+[data-endpoint-status="Offline"] { --endpoint-status-color: #EF8189; }
+.light :is(.sr-product,#detail) [data-endpoint-status="Connected"] { --endpoint-status-color: #00654B; }
+.light :is(.sr-product,#detail) [data-endpoint-status="Needs review"] { --endpoint-status-color: #79500A; }
+.light :is(.sr-product,#detail) [data-endpoint-status="Offline"] { --endpoint-status-color: #A43044; }
+span[data-endpoint-status] { color: var(--endpoint-status-color,inherit); }
+span[data-endpoint-status]::before {
+  content: ''; display: inline-block; flex: none;
+  inline-size: .4rem; block-size: .4rem; margin-inline-end: .45em;
+  vertical-align: .12em; border-radius: 50%; background: currentColor;
 }
-[data-overview="enterprise"] .sr-hosts button [data-endpoint-status="Needs review"] { color: #f4ca8b; }
-[data-overview="enterprise"] .sr-hosts button [data-endpoint-status="Offline"] { color: #d4b8bf; }
+[data-overview="enterprise"] .sr-hosts button [data-endpoint-status]::before { margin-inline-end: 0; }
+circle[data-endpoint-status] { stroke: var(--endpoint-status-color); }
 
 /* Use the denser console layout where the workspace has enough room. */
 @media (min-width: 65rem) {
