@@ -581,3 +581,7 @@ html[dir="rtl"] #l03-root.bba-desktop :is(#sidebar,#content,.appbar,.sr-header .
 #l03-root.bba-desktop .desktop-top-consumer-head {font-weight:700;}
 #l03-root.bba-desktop .desktop-top-consumers .desktop-process-note {margin:0;font-size:.72rem;line-height:1.5;}
 @media(max-width:450px){#l03-root.bba-desktop .desktop-top-consumer{grid-template-columns:minmax(0,1.3fr) minmax(3rem,.7fr) minmax(4.6rem,1fr);gap:.25rem;font-size:.75rem;}}
+
+#l03-root.bba-desktop .desktop-analysis-toast {max-height:min(78vh,48rem);overflow:auto;}
+#l03-root.bba-desktop .desktop-analysis-model {white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;}
+#l03-root.bba-desktop .desktop-analysis-controls {flex-wrap:wrap;}
