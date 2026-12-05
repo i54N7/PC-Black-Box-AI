@@ -626,7 +626,7 @@ const BbaDesktop = (() => {
       const path = el('code','%LOCALAPPDATA%\\com.bbasaker.desktop\\exports');
       path.dir='ltr';
       exportBox.append(el('p',copy('Export all retained samples from this session. Stop recording first. Exported files are ordinary copies, not independently authenticated evidence.','صدّر كل العينات الباقية من هالجلسة. وقف التسجيل أول. الملفات المصدّرة نسخ عادية وليست أدلة موثّقة بشكل مستقل.')),path);
-      for (const format of ['json','csv']) {
+      for (const format of ['json','csv','pdf']) {
         const control = button(copy('Export ','تصدير ') + format.toUpperCase(),()=>exportRecording(selected.id,format,outcome));
         control.dataset.desktopExport = format;
         control.disabled = exportBusy || !selected.samples;
