@@ -247,3 +247,54 @@
 .fd-engraving,.fd-side-label {font-size:calc(var(--fd-w)*.028);}
 .fd-lamps {gap:calc(var(--fd-w)*.026);}
 .fd-lamps i {width:calc(var(--fd-w)*.026);height:calc(var(--fd-w)*.026);}
+
+/* Release polish — preserve the approved spatial composition.
+   Static reflections, restrained color, and clear interactive reading planes. */
+#l03-root.fd-enabled .fd-display {
+  background:
+    linear-gradient(145deg,#c8f6ff19 0%,#a8ecff08 32%,transparent 33%),
+    radial-gradient(ellipse at 50% 28%,#1a566c,#041521 73%);
+}
+#l03-root.fd-enabled .fd-falcon {image-rendering:auto;flex-shrink:0;}
+#l03-root.fd-enabled .fd-front {
+  background:linear-gradient(135deg,#536e7e 0%,#2d4251 17%,#111e29 54%,#294656 100%);
+}
+#l03-root.fd-enabled.fd-spatial:not(.workspace-open) main .fd-plane:focus-within {
+  transform:none;
+}
+#l03-root.fd-enabled:not(.workspace-open) main .fd-plane :is(button,a,input,select,textarea):focus-visible {
+  outline:2px solid #a2f2ff;outline-offset:3px;
+}
+#l03-root.fd-enabled:not(.workspace-open) main .fd-plane :is(.story-content,.ig-chapter-copy,.fd-download-card) {
+  overflow-wrap:anywhere;
+}
+#l03-root.fd-enabled:not(.workspace-open) .fd-download-actions a {
+  display:inline-flex;align-items:center;justify-content:center;
+  min-block-size:3rem;padding-inline:1.35rem;text-align:center;white-space:normal;
+}
+#l03-root.fd-enabled:not(.fd-spatial):not(.workspace-open) main > #origin {
+  min-block-size:0;padding-block-end:clamp(1.5rem,4vw,3rem);
+}
+@media(max-width:700px) {
+  #l03-root.fd-enabled:not(.workspace-open) main > :is(#origin,#story,#intelligence,#product-entry,#download-entry) > .sr-frame {
+    inline-size:calc(100% - 2.25rem);margin-inline:auto;
+  }
+  #l03-root.fd-enabled:not(.workspace-open) main > .l03-original.sr-public {
+    padding-inline:1.125rem;
+  }
+  #l03-root.fd-enabled:not(.workspace-open) main .dual-origin .intro h1 {
+    font-size:clamp(2.15rem,8vw,3.3rem);
+  }
+  #l03-root.fd-enabled:not(.workspace-open) main .ig-console {padding:.75rem;}
+  #l03-root.fd-enabled:not(.workspace-open) main .ig-chapter.ig-record .ig-chapter-copy {
+    grid-template-columns:minmax(0,1fr);
+  }
+  #l03-root.fd-enabled:not(.workspace-open) main .ig-record .ig-chapter-copy > * {
+    grid-column:auto;grid-row:auto;
+  }
+  #l03-root.fd-enabled:not(.workspace-open) main .fd-download-actions a {inline-size:100%;}
+}
+@media(forced-colors:active) {
+  #l03-root.fd-enabled .fd-persistent {display:none!important;}
+  #l03-root.fd-enabled.fd-spatial:not(.workspace-open) main .fd-plane {transform:none;}
+}
