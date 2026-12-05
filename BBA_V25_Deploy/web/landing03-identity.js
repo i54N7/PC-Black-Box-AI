@@ -90,6 +90,11 @@ const BbaIdentity = (() => {
     const actions=panels.querySelector('.sakeractions');
     if (mark) heading.prepend(mark);
     heading.classList.add('br-investigation-header');
+    const banner=node('img','saker-brand-header');
+    banner.src='/landing-03/saker-brand-banner.png';
+    banner.alt='';
+    banner.width=2172;banner.height=724;
+    heading.prepend(banner);
     heading.querySelector('p').textContent=locale(lang,'Review recorded evidence and examine its context.',
       'راجع الأدلة المسجّلة وتتبّع سياقها.');
     if (!panel) {
