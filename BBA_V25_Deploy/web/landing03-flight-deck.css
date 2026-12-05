@@ -1,5 +1,4 @@
-/* Flight Deck 2. The recorder occupies one persistent viewport rail.
-   Real sections are the narrative, not inserted interstitial pages. */
+/* Flight Deck 3. One spatial canvas, real foreground panels and a persistent recorder. */
 .fd-persistent {display:none;}
 #l03-root.fd-enabled:not(.workspace-open) {
   --fd-gutter:clamp(1.1rem,5vw,6rem);
@@ -142,8 +141,7 @@
   transform-origin:50% 42%;
   backface-visibility:hidden;
 }
-#l03-root.fd-enabled.fd-spatial:not(.workspace-open) main .fd-plane:focus-within,
-#l03-root.fd-enabled.fd-spatial:not(.workspace-open) main .fd-plane:has(:is(button,input,a,select,textarea):hover) {
+#l03-root.fd-enabled.fd-spatial:not(.workspace-open) main .fd-plane:focus-within {
   transform:none;
 }
 /* Lit glass surfaces, real chart and actual controls on the front face. */
@@ -173,6 +171,7 @@
   min-block-size:clamp(18rem,33vh,25rem);
 }
 #l03-root.fd-enabled.fd-spatial:not(.workspace-open) .sr-progress {z-index:6;}
+#l03-root.fd-enabled.fd-spatial:not(.workspace-open) .sr-header {position:relative;z-index:8;}
 /* Smaller screens and reduced-motion mode keep the real document flat,
    with the same small model in the actual Hero, never a separate page. */
 #l03-root.fd-enabled:not(.fd-spatial):not(.workspace-open) main #origin {
