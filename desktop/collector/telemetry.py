@@ -255,7 +255,7 @@ class ProcessSampler:
                     data = proc.info
                     pid = data["pid"]
                     name = label(data["name"])
-                    if name is None or not 0 <= pid <= 0xffffffff:
+                    if name is None or not 1 <= pid <= 0xffffffff:
                         continue
                     name = name[:72]
                     key = (pid, data["create_time"])
@@ -273,17 +273,18 @@ class ProcessSampler:
                 except (psutil.Error, OSError, ValueError, TypeError, AttributeError):
                     continue
             self._previous = current
-            # Limit the IPC response, prioritizing both busy and memory-heavy processes.
+            # PID 0 represents idle CPU time, not resource consumption.
+            # Bound the wire payload without cutting off ordinary desktop inventories.
             ranked = sorted(rows, key=lambda r: (-(r["cpu"] or 0), -(r["ram_bytes"] or 0), r["pid"]))
-            memory_ranked = sorted(rows, key=lambda r: (-(r["ram_bytes"] or 0), r["pid"]))
-            chosen = {}
-            for a, b in zip(ranked, memory_ranked):
-                for row in (a, b):
-                    if len(chosen) < 100:
-                        chosen[row["pid"]] = row
-                if len(chosen) >= 100:
+            chosen = []
+            wire_bytes = 0
+            for row in ranked[:512]:
+                size = len(json.dumps(row, ensure_ascii=True, separators=(",", ":")).encode("ascii")) + 1
+                if wire_bytes + size > 100_000:
                     break
-            result = {"timestamp": utc_now(), "total": len(rows), "rows": list(chosen.values())}
+                chosen.append(row)
+                wire_bytes += size
+            result = {"timestamp": utc_now(), "total": len(rows), "rows": chosen}
             with self._lock:
                 self._result = result
         except (psutil.Error, OSError, RuntimeError, ValueError, AttributeError):
