@@ -43,7 +43,7 @@ internal static class Program
                     version = 1,
                     cpu = cpu.Select(h => new
                     {
-                        temperature_c = Read(h, SensorType.Temperature, 130, CpuTemperature, minimum: 1),
+                        temperature_c = ReadCpuTemperature(h),
                         package_w = Read(h, SensorType.Power, 2000, n => Match(n, "package"), minimum: 0.001),
                     }),
                     gpus = gpus.Select(h => new
@@ -105,9 +105,28 @@ internal static class Program
 
     private static int Match(string name, string fragment) => name.Contains(fragment) ? 1 : 0;
 
+    private static IEnumerable<ISensor> CpuSensors(IHardware device)
+    {
+        foreach (var sensor in device.Sensors) yield return sensor;
+        foreach (var child in device.SubHardware)
+            foreach (var sensor in CpuSensors(child)) yield return sensor;
+    }
+
+    // Package temperature first; otherwise choose the hottest available core.
+    private static double? ReadCpuTemperature(IHardware device)
+    {
+        return CpuSensors(device)
+            .Where(s => s.SensorType == SensorType.Temperature && s.Value is float v &&
+                        float.IsFinite(v) && v >= 1 && v <= 130)
+            .Select(s => (Value: s.Value.GetValueOrDefault(), Rank: CpuTemperature(s.Name.ToLowerInvariant())))
+            .Where(s => s.Rank > 0)
+            .OrderByDescending(s => s.Rank).ThenByDescending(s => s.Value)
+            .Select(s => (double?)s.Value).FirstOrDefault();
+    }
+
     private static int CpuTemperature(string name) =>
         name.Contains("tctl") || name.Contains("tdie") ? 4 :
-        name.Contains("package") ? 3 : name.Contains("core average") ? 2 : Match(name, "core");
+        name.Contains("package") ? 3 : name.Contains("core max") ? 2 : name.Contains("core average") ? 1 : name.Contains("core") ? 2 : Match(name, "cpu");
 
     private static double? Read(IHardware device, SensorType type, double max, Func<string, int> rank, double minimum = 0)
     {
