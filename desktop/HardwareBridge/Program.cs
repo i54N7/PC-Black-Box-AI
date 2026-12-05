@@ -12,6 +12,8 @@ internal static class Program
     {
         if (args.Length == 1 && args[0] == "--diagnose-cpu")
             return DiagnoseCpu();
+        if (args.Length == 2 && args[0] == "--cpu-pipe")
+            return await StreamCpu(args[1]);
         if (args.Length != 0) return 2;
         using var parent = new CancellationTokenSource();
         _ = Task.Run(() =>
@@ -89,6 +91,52 @@ internal static class Program
         {
             computer.Close();
         }
+    }
+
+    // Elevated mode: outbound telemetry only. No command reader, file writes,
+    // remote connection, or arbitrary destination accepted.
+    private static async Task<int> StreamCpu(string name)
+    {
+        if (!System.Text.RegularExpressions.Regex.IsMatch(name, @"\ABBA-Cpu-[a-f0-9]{32}\z"))
+            return 2;
+        using var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
+        if (!new System.Security.Principal.WindowsPrincipal(identity)
+                .IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator))
+            return 3;
+
+        // Identification prevents a lower-integrity server from impersonating
+        // this elevated client. A local reader can receive numeric samples only.
+        using var pipe = new System.IO.Pipes.NamedPipeClientStream(".", name,
+            System.IO.Pipes.PipeDirection.Out, System.IO.Pipes.PipeOptions.Asynchronous,
+            System.Security.Principal.TokenImpersonationLevel.Identification);
+        var computer = new Computer { IsCpuEnabled = true };
+        try
+        {
+            using (var connect = new CancellationTokenSource(TimeSpan.FromSeconds(10)))
+                await pipe.ConnectAsync(connect.Token);
+            computer.Open();
+            while (true)
+            {
+                var cpu = computer.Hardware.SelectMany(Update)
+                    .Where(h => h.HardwareType == HardwareType.Cpu).Take(MaxDevices)
+                    .Select(h => new
+                    {
+                        temperature_c = ReadCpuTemperature(h),
+                        package_w = Read(h, SensorType.Power, 2000, n => Match(n, "package"), minimum: 0.001)
+                    }).ToArray();
+                var bytes = System.Text.Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { version = 1, cpu }) + "\n");
+                if (bytes.Length > 8192) return 4;
+                using var write = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                await pipe.WriteAsync(bytes.AsMemory(), write.Token);
+                await pipe.FlushAsync(write.Token);
+                await Task.Delay(TimeSpan.FromSeconds(3));
+            }
+        }
+        catch (Exception e) when (e is IOException or OperationCanceledException or UnauthorizedAccessException)
+        {
+            return 0;
+        }
+        finally { computer.Close(); }
     }
 
     private static IEnumerable<IHardware> Update(IHardware device)
