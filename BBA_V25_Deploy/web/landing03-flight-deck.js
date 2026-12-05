@@ -57,6 +57,14 @@
   let queued=0, dirty=true, last='', stops=[], start=0, finish=1, enabled=false, spatial=false;
   const panes=[...main.querySelectorAll(':scope > :is(#origin,#story,#intelligence,#product-entry,#download-entry) > .sr-frame, :scope > .l03-original > :is(.story-section,.replay-box)')];
   let planes=[];
+  // Cache writes: no repaint for unchanged off-screen planes or lighting.
+  const applied=new WeakMap();
+  function setStyle(node,key,value){
+    const v=String(value);let cache=applied.get(node);
+    if(!cache){cache=new Map();applied.set(node,cache);}
+    if(cache.get(key)===v)return;
+    cache.set(key,v);node.style.setProperty(key,v);
+  }
   const layoutTop=node=>{let top=0;for(let n=node;n;n=n.offsetParent)top+=n.offsetTop;return top;};
   for(const pane of panes)pane.classList.add('fd-plane');
   function configure(){
@@ -74,7 +82,7 @@
     const y=scrollY, vh=innerHeight;
     const header=document.querySelector('.sr-header');
     const h=header&&(getComputedStyle(header).position==='sticky'||getComputedStyle(header).position==='fixed')?header.offsetHeight:0;
-    stage.style.setProperty('--fd-header',h+'px');
+    setStyle(stage,'--fd-header',h+'px');
     stops=groups.map((g,i)=>({g,at:g.nodes[0].getBoundingClientRect().top+y-(i===0?0:vh*.47)}));
     start=stops[0].at;
     const final=groups[groups.length-1].nodes[0].getBoundingClientRect();
@@ -87,21 +95,27 @@
     if(dirty)measure();
     const y=scrollY,vh=innerHeight;
     const motion=spatial;
+    const ar=document.documentElement.lang==='ar';
+    const sign=ar?-1:1;
+    const stamp=[y,vh,ar,motion].join(':');
+    if(stamp===last)return;last=stamp;
     // The real interactive panes share the scene camera. Offset geometry is
     // independent of transforms, so reversing scroll restores the same pose.
     if(motion)for(const {pane,top,height} of planes){
       const center=top-y+Math.min(height,vh*.85)/2;
       const raw=Math.max(-1,Math.min(1,(center-vh*.52)/(vh*.58)));
+      // A long real panel must stay readable throughout its entire passage.
+      // If it fills the reading band, do not tilt it away from the viewer.
+      const coversReadingBand=top-y<=vh*.24&&top+height-y>=vh*.76;
       // A stable reading zone makes the chart and controls flat at rest.
-      const f=Math.sign(raw)*clamp((Math.abs(raw)-.16)/.84);
+      const f=coversReadingBand?0:Math.sign(raw)*ease((Math.abs(raw)-.16)/.84);
       const near=1-ease(Math.abs(f));
-      const sign=document.documentElement.dir==='rtl'?-1:1;
       const turn=(f*12+2.5*(1-near));
-      pane.style.setProperty('--fd-plane-rx',turn.toFixed(3)+'deg');
-      pane.style.setProperty('--fd-plane-ry',(sign*f*5.5).toFixed(3)+'deg');
-      pane.style.setProperty('--fd-plane-z',(-110*Math.abs(f)).toFixed(2)+'px');
-      pane.style.setProperty('--fd-plane-y',(f*24).toFixed(2)+'px');
-      pane.style.setProperty('--fd-plane-light',(0.25+near*.7).toFixed(3));
+      setStyle(pane,'--fd-plane-rx',turn.toFixed(3)+'deg');
+      setStyle(pane,'--fd-plane-ry',(sign*f*5.5).toFixed(3)+'deg');
+      setStyle(pane,'--fd-plane-z',(-110*Math.abs(f)).toFixed(2)+'px');
+      setStyle(pane,'--fd-plane-y',(f*24).toFixed(2)+'px');
+      setStyle(pane,'--fd-plane-light',(0.25+near*.7).toFixed(3));
     }
     let i=0;
     while(i+1<stops.length&&y>=stops[i+1].at)i++;
@@ -111,9 +125,7 @@
     const prog=clamp((y-start)/Math.max(1,finish-start-vh*.45));
     // Fade only after the final real section, not at the chapter seams.
     const opacity=motion?1-ease((y+vh*.5-finish)/Math.max(1,vh*.4)):1;
-    const ar=document.documentElement.lang==='ar';
-    const stamp=[y,i,t.toFixed(4),prog.toFixed(4),opacity.toFixed(3),ar,motion].join(':');
-    if(stamp===last)return;last=stamp;
+
     const [rx,ry,rz,scale,x,dy]=pose;
     // Stay on the same axis as the panels, not in a permanent side column.
     // The recorder moves forward into the chapter head, then recedes behind
@@ -123,14 +135,16 @@
     const modelY=motion?(-vh*.28+vh*.07*reveal+dy):dy;
     const modelX=motion?x*.5:0;
     const depthScale=motion?scale*(.73+.27*reveal):scale;
-    for(const [key,val] of Object.entries({'--fd-rx':rx+'deg','--fd-ry':ry+'deg','--fd-rz':rz+'deg','--fd-scale':depthScale,'--fd-x':modelX+'px','--fd-y':modelY+'px'}))model.style.setProperty(key,String(val));
-    stage.style.setProperty('--fd-opacity',String(opacity));
+    for(const [key,val] of Object.entries({'--fd-rx':rx+'deg','--fd-ry':ry+'deg','--fd-rz':rz+'deg','--fd-scale':depthScale,'--fd-x':modelX+'px','--fd-y':modelY+'px'}))setStyle(model,key,typeof val==='number'?val.toFixed(4):String(val));
+    setStyle(stage,'--fd-opacity',opacity.toFixed(3));
     const light=blendColor(a.g.color,b.g.color,t);
-    stage.style.setProperty('--fd-color',light);
-    main.style.setProperty('--fd-scene-light',light);
-    stage.style.setProperty('--fd-progress',String(prog));
-    label.textContent=a.g.name[ar?1:0]+' / BBA';
-    count.textContent=String(i+1).padStart(2,'0')+' / '+String(groups.length).padStart(2,'0');
+    setStyle(stage,'--fd-color',light);
+    setStyle(main,'--fd-scene-light',light);
+    setStyle(stage,'--fd-progress',prog.toFixed(4));
+    const title=a.g.name[ar?1:0]+' / BBA';
+    const index=String(i+1).padStart(2,'0')+' / '+String(groups.length).padStart(2,'0');
+    if(label.textContent!==title)label.textContent=title;
+    if(count.textContent!==index)count.textContent=index;
   }
   function schedule(){if(!queued)queued=requestAnimationFrame(paint);}
   function relayout(){dirty=true;last='';schedule();}
@@ -139,7 +153,7 @@
   window.addEventListener('resize',relayout,{passive:true});
   wide.addEventListener('change',context);
   reduce.addEventListener('change',context);
-  document.addEventListener('visibilitychange',schedule);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)relayout();});
   document.addEventListener('bba:cockpit-render',relayout);
   new MutationObserver(()=>{const next=!body.classList.contains('workspace-open')&&!body.hasAttribute('data-overview');if(next!==enabled||body.classList.contains('fd-enabled')!==next)context();}).observe(body,{attributes:true,attributeFilter:['class','data-overview']});
   new MutationObserver(relayout).observe(document.documentElement,{attributes:true,attributeFilter:['lang','dir']});
