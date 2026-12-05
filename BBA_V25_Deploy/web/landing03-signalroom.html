@@ -59,16 +59,8 @@
         </div>
       </div>
       <div class="navright">
-        <details class="sr-menu">
-          <summary data-en="BBA menu" data-ar="قائمة BBA">BBA menu</summary>
-          <div class="sr-menu-links">
-            <button class="outline" type="button" data-bba-accent-switch aria-pressed="false">Amethyst theme</button>
-            <a href="/landing-03/personal" data-l03-public-overview="personal" data-en="Personal" data-ar="للأفراد">Personal</a>
-            <a href="/landing-03/enterprise" data-l03-public-overview="enterprise" data-en="Enterprise" data-ar="للشركات">Enterprise</a>
-            <button id="bba-top-devices" type="button" aria-haspopup="dialog"><span id="bba-top-devices-label">My devices</span></button>
-            <button type="button" data-cinema-workspace="Settings" data-en="Settings" data-ar="الإعدادات">Settings</button>
-          </div>
-        </details>
+        <button class="outline bba-theme-control" type="button" data-bba-accent-switch aria-pressed="false">Amethyst theme</button>
+        <button id="bba-top-devices" class="sr-text" type="button" aria-haspopup="dialog"><span id="bba-top-devices-label">My devices</span></button>
         <button id="lang" class="sr-text" type="button">العربية</button>
         <button id="l03-sign-in" class="sr-text" type="button" aria-haspopup="dialog">Sign in</button>
         <button id="openApp" class="primary" type="button" data-t="Open workspace">Open workspace</button>
@@ -246,6 +238,9 @@
   <footer class="sr-public sr-footer sr-frame">
     <div><strong>BBA</strong><p data-en="We monitor your device, not your life." data-ar="نراقب جهازك، مو حياتك.">We monitor your device, not your life.</p></div>
     <nav aria-label="Product information" data-en-label="Product information" data-ar-label="معلومات المنتج">
+      <a href="/landing-03/personal" data-l03-public-overview="personal" data-en="Personal" data-ar="للأفراد">Personal</a>
+      <a href="/landing-03/enterprise" data-l03-public-overview="enterprise" data-en="Enterprise" data-ar="للشركات">Enterprise</a>
+      <button type="button" class="sr-text" data-cinema-workspace="Settings" data-en="Settings" data-ar="الإعدادات">Settings</button>
       <a href="/privacy" data-en="Privacy" data-ar="الخصوصية">Privacy</a>
       <a href="/terms" data-en="Terms" data-ar="الشروط">Terms</a>
     </nav>
