@@ -4,6 +4,9 @@ import argparse
 from pathlib import Path
 import shutil
 import struct
+import subprocess
+import os
+import tempfile
 import sys
 
 
@@ -239,6 +242,56 @@ def write_icon(image, destination):
     destination.write_bytes(struct.pack("<HHHBBBBHHII", 0, 1, 1, 0, 0, 0, 0, 1, 32, len(png), 22) + png)
 
 
+
+def write_brand_icon(deploy, destination):
+    """Render the approved ocean emblem in Windows icon sizes using GDI+."""
+    banner = (deploy / "web" / "bba-brand-banner.png").resolve()
+    sizes = (16, 24, 32, 48, 64, 128, 256)
+    script = r"""
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Drawing
+$source = [System.Drawing.Image]::FromFile($env:BBA_ICON_SOURCE)
+try {
+    if ($source.Width -ne 2172 -or $source.Height -ne 724) {
+        throw 'Expected the approved BBA ocean banner (2172 x 724).'
+    }
+    $crop = [System.Drawing.Rectangle]::new(0, 0, 795, 724)
+    foreach ($size in @(16,24,32,48,64,128,256)) {
+        $bitmap = [System.Drawing.Bitmap]::new($size,$size,[System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+        $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+        try {
+            $graphics.Clear([System.Drawing.Color]::Transparent)
+            $graphics.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+            $graphics.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+            $graphics.CompositingMode = [System.Drawing.Drawing2D.CompositingMode]::SourceCopy
+            $height = [int][Math]::Round($size * $crop.Height / $crop.Width)
+            $target = [System.Drawing.Rectangle]::new(0,[int][Math]::Floor(($size-$height)/2),$size,$height)
+            $graphics.DrawImage($source,$target,$crop,[System.Drawing.GraphicsUnit]::Pixel)
+            $bitmap.Save((Join-Path $env:BBA_ICON_OUTPUT "$size.png"),[System.Drawing.Imaging.ImageFormat]::Png)
+        } finally { $graphics.Dispose(); $bitmap.Dispose() }
+    }
+} finally { $source.Dispose() }
+"""
+    with tempfile.TemporaryDirectory(prefix="bba-icon-") as folder:
+        subprocess.run(
+            ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script],
+            env={**os.environ, "BBA_ICON_SOURCE": str(banner), "BBA_ICON_OUTPUT": folder},
+            check=True,
+        )
+        entries, images = [], []
+        offset = 6 + 16 * len(sizes)
+        for size in sizes:
+            png = (Path(folder) / f"{size}.png").read_bytes()
+            if png[:8] != b"\x89PNG\r\n\x1a\n" or struct.unpack(">II", png[16:24]) != (size, size):
+                raise ValueError("Invalid rendered BBA icon")
+            dimension = size % 256
+            entries.append(struct.pack("<BBBBHHII", dimension, dimension, 0, 0, 1, 32, len(png), offset))
+            images.append(png)
+            offset += len(png)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(struct.pack("<HHH", 0, 1, len(sizes)) + b"".join(entries + images))
+
+
 def source_text(raw):
     """Normalize checkout line endings for strict, multiline integration anchors."""
     return raw.decode("utf-8").replace("\r\n", "\n")
@@ -311,7 +364,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("archive", type=Path)
     parser.add_argument("--deploy", type=Path, default=ROOT.parent / "BBA_V25_Deploy")
-    parser.add_argument("--icon-png", type=Path, default=ROOT / "frontend" / "bba-icon.png")
+    parser.add_argument("--icon-png", type=Path, default=None)
     args = parser.parse_args()
     prepare(args.archive.resolve(), args.deploy.resolve())
-    write_icon(args.icon_png, ROOT / "src-tauri" / "icons" / "icon.ico")
+    destination = ROOT / "src-tauri" / "icons" / "icon.ico"
+    if args.icon_png:
+        write_icon(args.icon_png, destination)
+    else:
+        write_brand_icon(args.deploy.resolve(), destination)
