@@ -11,7 +11,7 @@ import public_app
 BUNDLE = Path(__file__).with_name("landing03-release.zip")
 PAGES = {"index.html", "personal", "enterprise"}
 NAMES = PAGES | {
-    "design.js", "design.css", "saker-official.jpg", "saker-official.png", "night-flight.jpg", "bba-brand-banner.webp", "bba-brand-amethyst.webp", "saker-brand-banner.webp",
+    "design.js", "design.css", "saker-official.jpg", "saker-official.png", "night-flight.jpg", "bba-brand-banner.webp", "bba-brand-amethyst.webp", "saker-brand-banner.webp", "saker-official.webp", "welcome.jpg",
     "legacy-account.js", "integration.js", "integration.css", "mvp.js",
     "chart.js", "flight-motion.js", "typography.css", "signalroom.css",
     "signalroom.js", "immersive.css", "immersive-story.js", "identity.css",
@@ -87,11 +87,16 @@ def check():
         path = landing.PREFIX + name
         status, headers, body = request(path)
         if (status != "200 OK" or not body or headers.get("Content-Security-Policy") != landing.PREVIEW_CSP
-                or headers.get("X-Robots-Tag") or headers.get("Cache-Control") != "no-store"):
+                or headers.get("X-Robots-Tag") or headers.get("Cache-Control") != ("public, max-age=300" if name.endswith(".webp") or name == "welcome.jpg" else "no-store")):
             raise RuntimeError(f"Release asset check failed: {path}")
         status, head, empty = request(path, "HEAD")
         if status != "200 OK" or empty or head.get("Content-Length") != str(len(body)):
             raise RuntimeError(f"HEAD check failed: {path}")
+    for name in sorted(n for n in NAMES if n.endswith(".webp")):
+        status, headers, image = request(landing.PREFIX + name)
+        if status != "200 OK" or headers.get("Content-Type") != "image/webp" or image[:4] != b"RIFF" or image[8:12] != b"WEBP":
+            raise RuntimeError(f"Invalid optimized artwork: {name}")
+    print("Public artwork and isolated image cache: PASS")
     # Release-specific smoke checks: verify bundled assets, not just HTTP 200.
     from struct import unpack
     _, _, html = request(landing.PREFIX)
