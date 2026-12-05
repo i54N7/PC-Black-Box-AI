@@ -278,8 +278,13 @@ def preview_assets(archive):
     return assets
 
 
-def create_app(archive, original_app=public_app.application):
-    assets = preview_assets(archive)
+def create_app(archive, original_app=None):
+    if original_app is None:
+        original_app = getattr(public_app, 'legacy_application', public_app.application)
+    return create_app_from_assets(preview_assets(archive), original_app)
+
+
+def create_app_from_assets(assets, original_app, *, production=False):
     pages = {'index.html', 'personal', 'enterprise'}
 
     def has_session_hint(env):
@@ -313,7 +318,8 @@ def create_app(archive, original_app=public_app.application):
             ('Content-Length', str(len(data))),
             ('Cache-Control', 'no-store'), ('X-Content-Type-Options', 'nosniff'),
             ('Referrer-Policy', 'no-referrer'), ('X-Frame-Options', 'DENY'),
-            ('X-Robots-Tag', 'noindex, nofollow'), ('Content-Security-Policy', PREVIEW_CSP),
+            *([] if production else [('X-Robots-Tag', 'noindex, nofollow')]),
+            ('Content-Security-Policy', PREVIEW_CSP),
         ])
         return [data if method == 'GET' else b'']
 
