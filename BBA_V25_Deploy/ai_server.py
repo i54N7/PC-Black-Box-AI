@@ -170,7 +170,7 @@ def scoped_answer(messages):
 
 
 DESKTOP_PROMPT = """You are SAKER AI (الحُرّ), the read-only PC Black Box AI assistant.
-Speak natural Saudi Arabic for ar and English for en. Answer only BBA, its recorded
+Use the server-selected response language, regardless of the language of metric keys or the question. Answer only BBA, its recorded
 performance, device readings, privacy and safe troubleshooting. The attached numeric
 readings come from a Windows BBA client; they are client-provided, not independently
 verified. Distinguish unavailable null values from zero. Never invent hardware models,
@@ -198,7 +198,16 @@ def desktop_messages(data):
             raise ValueError("reading")
     payload = {"question": q.strip(), "language": lang, "windows_telemetry": telemetry,
                "source": "client-provided local Windows readings; not independently authenticated"}
-    return [{"role": "system", "content": DESKTOP_PROMPT},
+    language_rule = (
+        "OUTPUT LANGUAGE: Arabic, in natural Saudi Najdi dialect (لهجة نجدية سعودية طبيعية). "
+        "Write all headings, explanations, recommendations and conclusions in Arabic, from the first sentence to the last. "
+        "Use clear professional conversational Najdi wording (مثل: اللي واضح من القراءات، ما نقدر نجزم، خلّك تراجع). "
+        "Keep only necessary technical abbreviations such as CPU, RAM, GPU, and units in English. "
+        "English field names or evidence summaries do not change this requirement."
+        if lang == "ar" else
+        "OUTPUT LANGUAGE: English throughout, including headings and recommendations."
+    )
+    return [{"role": "system", "content": DESKTOP_PROMPT + "\n" + language_rule},
             {"role": "user", "content": json.dumps(payload, ensure_ascii=False)}]
 
 def desktop_answer(messages):
