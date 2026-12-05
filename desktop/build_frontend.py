@@ -185,14 +185,19 @@ def write_icon(image, destination):
     destination.write_bytes(struct.pack("<HHHBBBBHHII", 0, 1, 1, 0, 0, 0, 0, 1, 32, len(png), 22) + png)
 
 
+def source_text(raw):
+    """Normalize checkout line endings for strict, multiline integration anchors."""
+    return raw.decode("utf-8").replace("\r\n", "\n")
+
+
 def prepare(archive, deploy):
     sys.path.insert(0, str(deploy))
     from landing03_preview import preview_assets, replace_once
 
     files = preview_assets(archive)
     files["design.js"] = desktop_design(files["design.js"].decode(), replace_once).encode()
-    files["signalroom.js"] = desktop_signalroom(files["signalroom.js"].decode(), replace_once).encode()
-    files["chart.js"] = desktop_chart(files["chart.js"].decode(), replace_once).encode()
+    files["signalroom.js"] = desktop_signalroom(source_text(files["signalroom.js"]), replace_once).encode()
+    files["chart.js"] = desktop_chart(source_text(files["chart.js"]), replace_once).encode()
     files["mvp.js"] = replace_once(files["mvp.js"].decode(), "return { render, addTemperature };",
                                    "return { render, addTemperature, findEvents };").encode()
     files["public-original.js"] = desktop_assistant(files["public-original.js"].decode(), replace_once).encode()
