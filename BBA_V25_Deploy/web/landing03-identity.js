@@ -104,7 +104,8 @@ const BbaIdentity = (() => {
     const mark=panel?.querySelector('.cinema-saker-mark') ?? panels.querySelector('.saker img');
     const method=panels.lastElementChild;
     const actions=panels.querySelector('.sakeractions');
-    if (mark) heading.prepend(mark);
+    // The full approved banner already contains the falcon emblem.
+    if (mark) mark.remove();
     heading.classList.add('br-investigation-header');
     const banner=node('img','saker-brand-header');
     banner.src='/landing-03/saker-brand-banner.png';
