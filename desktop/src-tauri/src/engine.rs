@@ -23,6 +23,7 @@ pub(crate) enum Request {
     Sessions {},
     ExportJson { session: u64 },
     ExportCsv { session: u64 },
+    ExportPdf { session: u64 },
     History {
         session: u64,
         before: Option<u64>,
@@ -43,6 +44,7 @@ impl Request {
             Self::Sessions {} => ("sessions", json!({})),
             Self::ExportJson { session } if (1..=MAX_ID).contains(&session) => ("export_json", json!({"session": session})),
             Self::ExportCsv { session } if (1..=MAX_ID).contains(&session) => ("export_csv", json!({"session": session})),
+            Self::ExportPdf { session } if (1..=MAX_ID).contains(&session) => ("export_pdf", json!({"session": session})),
             Self::History {
                 session,
                 before,
@@ -270,13 +272,13 @@ fn valid_result(operation: &str, data: &Value) -> bool {
                         && nullable_integer(&r["gap_ms"])
                 })
         }
-        "export_json" | "export_csv" => {
+        "export_json" | "export_csv" | "export_pdf" => {
             has(data, &["filename", "samples", "integrity"])
                 && integer(&data["samples"], 1, 16_000)
                 && matches!(data["integrity"].as_str(), Some("authenticated_rows" | "legacy_unverified"))
                 && data["filename"].as_str().is_some_and(|name| {
                     name.len() <= 80 && name.starts_with("BBA-recording-")
-                        && name.ends_with(if operation == "export_json" { ".json" } else { ".csv" })
+                        && name.ends_with(match operation { "export_json" => ".json", "export_csv" => ".csv", _ => ".pdf" })
                         && name.bytes().all(|b| b.is_ascii_alphanumeric() || b"-.".contains(&b))
                 })
         }
