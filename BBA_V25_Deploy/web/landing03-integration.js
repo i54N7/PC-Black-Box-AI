@@ -43,7 +43,9 @@
   byId('l03-intro-skip').addEventListener('click', finishIntro);
   intro.addEventListener('cancel', event => {event.preventDefault();finishIntro();});
   byId('bba-account').addEventListener('close', () => {introEntry = false;});
-  document.addEventListener('DOMContentLoaded', startIntro, {once:true});
+  document.addEventListener('DOMContentLoaded', () => {
+    try { startIntro(); } finally { byId('l03-boot-cover')?.remove(); }
+  }, {once:true});
 
   function updateEntry() {
     const ar = root.lang === 'ar';
