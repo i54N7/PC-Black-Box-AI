@@ -494,6 +494,8 @@ const BbaDesktop = (() => {
     if (paused !== nextPaused) {
       paused = nextPaused;
       visibilityEpoch++;
+      resetAlertMeasurements();
+      if(paused)dismissHealthAlert();
       if (!paused) {
         // A background interruption may have changed recording state.
         // Do not allow start/stop based on a stale snapshot.
@@ -521,6 +523,7 @@ const BbaDesktop = (() => {
       if (next !== lastTimestamp) {
         lastTimestamp = next;
         paint();
+        evaluateHealth(state.latest,state.recording?.interval_ms??1000);
         document.dispatchEvent(new Event('bba:desktop-telemetry'));
       } else notice();
       if (route.view === 'Recorder') await refreshRecorder();
@@ -530,6 +533,7 @@ const BbaDesktop = (() => {
       // Native watchdog contention does not invalidate a known recording state.
       if (error !== 'collector_busy') {
         state = null;
+        resetAlertMeasurements();
         issue = 'collector_unavailable';
         paint();
       }
@@ -687,6 +691,128 @@ const BbaDesktop = (() => {
     }
   }
 
+
+  // Alert thresholds are review points, not hardware safety limits.
+  const alertRules = [
+    {key:'cpu', en:'CPU usage', ar:'استخدام المعالج', limit:95, seconds:10, unit:'%', read:s=>s.cpu},
+    {key:'ram', en:'RAM usage', ar:'استخدام الرام', limit:90, seconds:10, unit:'%', read:s=>s.ram},
+    {key:'gpu', en:'GPU usage', ar:'استخدام كرت الشاشة', limit:95, seconds:15, unit:'%', read:s=>s.gpu},
+    {key:'cpuTemp', en:'CPU temperature', ar:'حرارة المعالج', limit:90, seconds:5, unit:'°C', read:s=>s.cpu_detail?.temperature_c},
+    {key:'gpuTemp', en:'GPU temperature', ar:'حرارة كرت الشاشة', limit:85, seconds:5, unit:'°C', read:s=>{
+      const values=(s.gpus??[]).map(g=>g.temperature_c).filter(Number.isFinite);
+      return values.length?Math.max(...values):null;
+    }}
+  ];
+  const alertKey='bba-desktop-alerts-v1';
+  const alertPrefs={enabled:true,...Object.fromEntries(alertRules.map(r=>[r.key,true]))};
+  try{
+    const stored=JSON.parse(localStorage.getItem(alertKey)??'null');
+    for(const key of Object.keys(alertPrefs))if(typeof stored?.[key]==='boolean')alertPrefs[key]=stored[key];
+  }catch{}
+  const alertState=new Map();
+  const alertCooldown=120000;
+  let alertLastStamp=null;
+  let alertToastTimer;
+  let alertToast=null;
+  let alertDisplayed=[];
+  function resetAlertMeasurements(){alertState.clear();alertLastStamp=null;}
+  function dismissHealthAlert(){
+    clearTimeout(alertToastTimer);
+    alertToast?.remove();
+    alertToast=null;alertDisplayed=[];
+  }
+  function alertHeading(rule){return copy(rule.en,rule.ar);}
+  function showHealthAlerts(items){
+    if(!alertPrefs.enabled||!visible()||!items.length)return;
+    const combined=new Map(alertDisplayed.map(item=>[item.rule.key,item]));
+    for(const item of items)combined.set(item.rule.key,item);
+    const active=[...combined.values()].filter(item=>alertPrefs[item.rule.key]);
+    dismissHealthAlert();
+    if(!active.length)return;
+    alertDisplayed=active;
+    const toast=el('aside','','desktop-health-toast');
+    toast.setAttribute('role','alert');
+    const header=el('div','','desktop-health-head');
+    const title=el('strong',copy('BBA · Device alert','BBA · تنبيه الجهاز'));
+    const close=button('×',dismissHealthAlert);
+    close.setAttribute('aria-label',copy('Dismiss alert','إغلاق التنبيه'));
+    header.append(title,close);toast.append(header);
+    const list=el('ul');
+    for(const {rule,value} of active){
+      const row=el('li');
+      row.append(el('strong',alertHeading(rule)),el('bdi',metric(value,rule.unit)),el('small',copy(
+        'Above '+rule.limit+rule.unit+' for at least '+rule.seconds+' seconds',
+        'تجاوز '+rule.limit+rule.unit+' لمدة '+rule.seconds+' ثوانٍ على الأقل')));
+      list.append(row);
+    }
+    toast.append(list,el('p',copy('High readings are not proof of a fault. Review the workload and cooling.','ارتفاع القراءات ما يثبت وجود عطل. راجع الحمل والتبريد.')));
+    const actions=el('div','','desktop-health-actions');
+    const open=button(copy('Notification settings','إعدادات الإشعارات'),()=>{dismissHealthAlert();$('#sidebar [data-view="Settings"]')?.click();queueMicrotask(()=>$('#desktop-open-notifications')?.click());});
+    actions.append(open);toast.append(actions);
+    document.body.append(toast);alertToast=toast;
+    alertToastTimer=setTimeout(dismissHealthAlert,15000);
+  }
+  function evaluateHealth(sample,intervalMs=1000){
+    if(!sample||!alertPrefs.enabled||!visible())return;
+    const stamp=Date.parse(sample.timestamp);
+    if(!Number.isFinite(stamp)||stamp===alertLastStamp)return;
+    const maxGap=Math.max(3500,intervalMs*2.5);
+    if(alertLastStamp!==null&&(stamp<alertLastStamp||stamp-alertLastStamp>maxGap))resetAlertMeasurements();
+    alertLastStamp=stamp;
+    const hits=[];
+    for(const rule of alertRules){
+      if(!alertPrefs[rule.key]){alertState.delete(rule.key);continue;}
+      const value=rule.read(sample);
+      const track=alertState.get(rule.key)??{since:null,lastFire:-Infinity,latched:false};
+      if(!Number.isFinite(value)||value<0){track.since=null;alertState.set(rule.key,track);continue;}
+      if(value<rule.limit){
+        track.since=null;
+        if(value<=rule.limit-5)track.latched=false;
+      }else{
+        if(track.since===null)track.since=stamp;
+        if(!track.latched&&stamp-track.since>=rule.seconds*1000&&stamp-track.lastFire>=alertCooldown){
+          track.latched=true;track.lastFire=stamp;hits.push({rule,value});
+        }
+      }
+      alertState.set(rule.key,track);
+    }
+    if(hits.length)showHealthAlerts(hits);
+  }
+  function notificationSettings(host){
+    if(!host)return;
+    const panel=el('div','','desktop-notification-settings');
+    const back=button(copy('← Back to Settings','الرجوع للإعدادات'),()=>$('#sidebar [data-view="Settings"]')?.click());
+    panel.append(back,el('h3',copy('Notification Center','مركز الإشعارات')),
+      el('p',copy('Choose which sustained hardware readings can trigger an in-app alert. Settings are saved on this PC.','حدد التنبيهات اللي تبيها عند استمرار ارتفاع القراءات. تُحفظ إعداداتك على هالجهاز.')));
+    const status=el('p','','desktop-notification-status');status.setAttribute('role','status');
+    const switches=[];
+    function add(key,title,description){
+      const row=el('label','','desktop-notification-row');
+      const text=el('span');text.append(el('strong',title),el('small',description));
+      const input=el('input');input.type='checkbox';input.checked=alertPrefs[key];input.setAttribute('role','switch');
+      input.addEventListener('change',()=>{
+        alertPrefs[key]=input.checked;
+        if(key==='enabled')resetAlertMeasurements();else alertState.delete(key);
+        if(!alertPrefs.enabled)dismissHealthAlert();
+        else if(alertDisplayed.length) {
+          const keep=alertDisplayed.filter(item=>alertPrefs[item.rule.key]);
+          dismissHealthAlert();if(keep.length)showHealthAlerts(keep);
+        }
+        try{localStorage.setItem(alertKey,JSON.stringify(alertPrefs));status.textContent=copy('Saved on this PC','تم الحفظ على هالجهاز');}
+        catch{status.textContent=copy('Applied for this session only; saving failed.','تم التطبيق للجلسة الحالية فقط؛ تعذر الحفظ.');}
+        for(const child of switches)child.disabled=!alertPrefs.enabled;
+      });
+      if(key!=='enabled'){switches.push(input);input.disabled=!alertPrefs.enabled;}
+      row.append(text,input);panel.append(row);
+    }
+    add('enabled',copy('Enable notifications','تفعيل الإشعارات'),copy('Turn all automatic hardware alerts on or off.','شغّل أو وقف كل تنبيهات العتاد التلقائية.'));
+    for(const rule of alertRules)add(rule.key,alertHeading(rule),copy(
+      'At or above '+rule.limit+rule.unit+' for '+rule.seconds+' seconds',
+      'عند '+rule.limit+rule.unit+' أو أعلى لمدة '+rule.seconds+' ثوانٍ'));
+    panel.append(status,el('p',copy('Alerts appear while BBA is visible. Missing sensor readings never trigger alerts. These are review thresholds, not device-specific safety limits.','التنبيهات تظهر إذا كان BBA ظاهر. القراءات المفقودة ما تسبب تنبيه. الحدود للمراجعة وليست حدود أمان خاصة بجهازك.'),'desktop-notification-note'));
+    host.append(panel);
+  }
+
   function settings(host) {
     const configuration = state?.recording;
     const interval = el('input');
@@ -715,7 +841,10 @@ const BbaDesktop = (() => {
           : copy('Could not save settings.','ما قدرنا نحفظ الإعدادات.');
       }
     }),outcome);
-    host.append(group);
+    const notifications=button(copy('Notification Center →','مركز الإشعارات ←'),()=>{});
+    notifications.id='desktop-open-notifications';notifications.dataset.view='Notifications';
+    const section=el('div','','desktop-settings-link');section.append(el('strong',copy('Notifications','الإشعارات')),notifications);
+    host.append(group,section);
   }
 
   function paintProcesses(){
@@ -826,6 +955,10 @@ const BbaDesktop = (() => {
       if(enteringProcesses)refreshProcesses();
     }
     if (detail.view === 'Settings') settings($('#content .fullpanel'));
+    if (detail.view === 'Notifications') {
+      const title=$('#content .dashheader h2');if(title)title.textContent=copy('Notification Center','مركز الإشعارات');
+      notificationSettings($('#desktop-notifications'));
+    }
     if (enteringRecorder) { recorderRows = null; recorderRefreshAt = 0; }
     paint();
     if (enteringRecorder) refreshRecorder();
