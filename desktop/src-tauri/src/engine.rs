@@ -264,9 +264,9 @@ fn valid_result(operation: &str, data: &Value) -> bool {
             has(data, &["timestamp", "total", "rows"])
                 && (data["timestamp"].is_null() || timestamp(&data["timestamp"]))
                 && integer(&data["total"], 0, MAX_ID)
-                && list(&data["rows"], 100, |r| {
+                && list(&data["rows"], 512, |r| {
                     has(r, &["pid", "name", "cpu", "ram_bytes"])
-                        && integer(&r["pid"], 0, u32::MAX as u64)
+                        && integer(&r["pid"], 1, u32::MAX as u64)
                         && r["name"].as_str().is_some_and(|n| !n.is_empty() && n.chars().count() <= 72 && n.chars().all(|c| !c.is_control()))
                         && pct(&r["cpu"])
                         && (r["ram_bytes"].is_null() || integer(&r["ram_bytes"], 0, MAX_ID))
