@@ -383,3 +383,28 @@ body:has(.ig-hero).workspace-open .sr-product .shell { min-block-size: calc(100s
   #l03-root #ai-panel .saker-chat-banner {max-block-size:80px;}
 }
 @media(max-height:560px){#l03-root #ai-panel .saker-chat-banner {max-block-size:65px;}}
+
+/* Theme-aware header lighting; only artwork tint changes, never the source
+   image or its dimensions. Both the web and local Windows shell share it. */
+#l03-root :is(.bba-brand-header img,.saker-brand-header,.saker-chat-banner) {
+  filter:hue-rotate(-48deg);
+  box-shadow:none;
+}
+html[data-bba-accent="amethyst"] #l03-root :is(.bba-brand-header img,.saker-brand-header,.saker-chat-banner) {
+  filter:none;
+}
+#l03-root .br-investigation-header .saker-brand-header {
+  max-inline-size: min(100%,42rem);
+  border:1px solid #a5d9f144;
+  box-shadow:0 4px 20px #59c5ed1a;
+}
+html[data-bba-accent="amethyst"] #l03-root .br-investigation-header .saker-brand-header {
+  border-color:#dbb8ff55;box-shadow:0 4px 20px #b58aef26;
+}
+#l03-root #ai-panel > .saker-chat-banner {
+  flex:0 0 auto;min-block-size:0;margin:0;
+}
+#l03-root #ai-panel > .sr-ai-content {min-block-size:0;}
+@media(forced-colors:active) {
+  #l03-root :is(.bba-brand-header img,.saker-brand-header,.saker-chat-banner) {filter:none;}
+}
