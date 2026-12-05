@@ -114,18 +114,27 @@
     return {scene,anchor};
   });
   let stackHeaderInset = 0;
+  let stackEnabled = false;
+  let stackNeedsLayout = true;
+  const canStack = CSS.supports('position','sticky') && CSS.supports('overflow','clip');
   function updateStack() {
-    const enabled = !reduced.matches && !document.body.classList.contains('workspace-open')
-      && CSS.supports('position','sticky') && CSS.supports('overflow','clip');
-    main.toggleAttribute('data-flight-stack', enabled);
-    if (!enabled) return false;
+    const enabled = canStack && !reduced.matches && !document.body.classList.contains('workspace-open');
+    if (enabled !== stackEnabled) {
+      stackEnabled = enabled;
+      main.toggleAttribute('data-flight-stack',enabled);
+      stackNeedsLayout = true;
+    }
+    if (!enabled || !stackNeedsLayout) return enabled;
+    stackNeedsLayout = false;
     const position = getComputedStyle(stackHeader).position;
     stackHeaderInset = position === 'sticky' || position === 'fixed' ? stackHeader.offsetHeight : 0;
     const viewport = Math.max(1,innerHeight-stackHeaderInset);
     main.style.setProperty('--flight-stack-viewport',viewport+'px');
-    for (const {scene} of stackScenes) {
-      const inset = stackHeaderInset + Math.min(0,viewport-scene.offsetHeight);
-      scene.style.setProperty('--flight-stack-top',inset+'px');
+    const heights = stackScenes.map(({scene})=>scene.offsetHeight);
+    for (const [index,{scene}] of stackScenes.entries()) {
+      const inset = stackHeaderInset + Math.min(0,viewport-heights[index]);
+      const value = inset+'px';
+      if (scene.style.getPropertyValue('--flight-stack-top')!==value) scene.style.setProperty('--flight-stack-top',value);
     }
     return true;
   }
@@ -389,16 +398,16 @@
     if (!pendingFrame) pendingFrame = requestAnimationFrame(paintProgress);
   }
   window.addEventListener('scroll', scheduleProgress, {passive:true});
-  window.addEventListener('resize', scheduleProgress, {passive:true});
+  window.addEventListener('resize', () => {stackNeedsLayout=true;scheduleProgress();}, {passive:true});
   reduced.addEventListener('change', scheduleProgress);
-  const observer = new ResizeObserver(scheduleProgress);
+  const observer = new ResizeObserver(() => {stackNeedsLayout=true;scheduleProgress();});
   observer.observe(main);
   for (const {node} of focusTracks) observer.observe(node);
   for (const {section} of chapters) observer.observe(section);
   observer.observe(rail);
   for (const {scene} of stackScenes) observer.observe(scene);
   observer.observe(stackHeader);
-  document.addEventListener('bba:cockpit-render', scheduleProgress);
+  document.addEventListener('bba:cockpit-render', () => {stackNeedsLayout=true;scheduleProgress();});
   new MutationObserver(scheduleProgress).observe(document.documentElement, {attributes:true, attributeFilter:['lang']});
   scheduleProgress();
   if (location.hash) revealHash();
