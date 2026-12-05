@@ -19,7 +19,7 @@ from telemetry import Collector, HardwareBridge, ProcessSampler, utc_now
 
 MAX_REQUEST = 1024
 FIELDS = {
-    "snapshot": {}, "processes": {}, "start": {}, "stop": {}, "sessions": {}, "shutdown": {},
+    "snapshot": {}, "processes": {}, "advanced_sensors_enable": {}, "advanced_sensors_disable": {}, "advanced_sensors_status": {}, "start": {}, "stop": {}, "sessions": {}, "shutdown": {},
     "export_json": {"session": (1, 2**53 - 1)}, "export_csv": {"session": (1, 2**53 - 1)}, "export_pdf": {"session": (1, 2**53 - 1)},
     "configure": {"interval_ms": (1000, 10000), "retention_hours": (1, 168)},
     "history": {"session": (1, 2**53 - 1), "before": (1, 2**53 - 1), "limit": (1, 120)},
@@ -130,6 +130,12 @@ def serve(store, engine):
                 result = snapshot(store, latest, recent, failure)
             elif op == "processes":
                 result = processes.snapshot()
+            elif op == "advanced_sensors_enable":
+                result = engine.bridge.advanced.enable()
+            elif op == "advanced_sensors_disable":
+                result = engine.bridge.advanced.disable()
+            elif op == "advanced_sensors_status":
+                result = engine.bridge.advanced.status()
             elif op == "sessions":
                 result = store.sessions()
             elif op == "history":
