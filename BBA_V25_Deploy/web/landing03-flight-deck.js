@@ -106,9 +106,9 @@
       const raw=Math.max(-1,Math.min(1,(center-vh*.52)/(vh*.58)));
       // A long real panel must stay readable throughout its entire passage.
       // If it fills the reading band, do not tilt it away from the viewer.
-      const coversReadingBand=top-y<=vh*.24&&top+height-y>=vh*.76;
+      const readingCoverage=clamp((Math.min(top+height-y,vh*.76)-Math.max(top-y,vh*.24))/(vh*.52));
       // A stable reading zone makes the chart and controls flat at rest.
-      const f=coversReadingBand?0:Math.sign(raw)*ease((Math.abs(raw)-.16)/.84);
+      const f=Math.sign(raw)*ease((Math.abs(raw)-.16)/.84)*(1-ease(readingCoverage));
       const near=1-ease(Math.abs(f));
       const turn=(f*12+2.5*(1-near));
       setStyle(pane,'--fd-plane-rx',turn.toFixed(3)+'deg');
