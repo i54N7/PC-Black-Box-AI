@@ -39,6 +39,73 @@ CREATE INDEX samples_timestamp ON samples(timestamp);
 """
 
 
+
+def write_pdf(stream, rows, session, integrity):
+    """Bounded, dependency-free PDF report of retained replay readings (English)."""
+    def literal(value):
+        value = str(value).encode("ascii", "replace").decode("ascii")
+        return "(" + value.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)").replace("\r", " ").replace("\n", " ") + ")"
+
+    def metric(value):
+        if type(value) not in (int, float):
+            return "-"
+        return f"{value:.2f}"[:12]
+
+    def line(x, y, size, value, font="F1"):
+        return f"BT /{font} {size} Tf 1 0 0 1 {x} {y} Tm {literal(value)} Tj ET\n"
+
+    page_size = 33
+    page_count = (len(rows) + page_size - 1) // page_size
+    objects = [b"<< /Type /Catalog /Pages 2 0 R >>", b"", b"<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>",
+               b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>"]
+    pages = []
+    missing = sum(1 for row in rows if any(row.get(k) is None for k in ("cpu", "ram", "gpu", "storage", "cpuTempC")))
+    gaps = sum(1 for row in rows if row.get("gap_ms"))
+    def peak(k):
+        values = [row[k] for row in rows if type(row.get(k)) in (int, float)]
+        return metric(max(values)) if values else "-"
+    for number, start in enumerate(range(0, len(rows), page_size), 1):
+        page_id = len(objects) + 1
+        pages.append(f"{page_id} 0 R")
+        commands = [
+            "0.07 0.16 0.24 rg 0 520 842 75 re f\n1 1 1 rg\n",
+            line(34, 565, 19, "BBA | PC BLACK BOX AI", "F2"),
+            line(34, 540, 11, "SAKER - Local recording report", "F2"),
+            "0.08 0.15 0.21 rg\n",
+            line(34, 500, 10, f"Session {session} | Retained samples: {len(rows)} | Page {number}/{page_count}"),
+            line(34, 485, 10, f"Source: local Windows telemetry | Source integrity: {integrity}"),
+            line(34, 470, 9, "Ordinary exported copy; not independently authenticated evidence."),
+            line(34, 455, 9, f"Gap-marked samples: {gaps} | Samples missing a metric: {missing} | '-' = unavailable"),
+            line(34, 440, 9, f"Peak CPU {peak('cpu')}% | RAM {peak('ram')}% | GPU {peak('gpu')}% | Disk {peak('storage')}% | CPU {peak('cpuTempC')} C"),
+            "0.88 0.93 0.96 rg 30 409 782 21 re f\n0.08 0.15 0.21 rg\n",
+            line(34, 416, 9, f"{'Sequence':>10}  {'Timestamp (UTC)':<31} {'CPU %':>8} {'RAM %':>8} {'GPU %':>8} {'Disk %':>8} {'CPU C':>8} {'Gap ms':>10}"),
+        ]
+        for offset, row in enumerate(rows[start:start + page_size]):
+            y = 397 - offset * 11
+            if offset % 2 == 0:
+                commands.append(f"0.95 0.97 0.98 rg 30 {y-3} 782 11 re f\n0.08 0.15 0.21 rg\n")
+            stamp = str(row.get("timestamp", "-"))[:31]
+            values = [metric(row.get(k)) for k in ("cpu", "ram", "gpu", "storage", "cpuTempC")]
+            gap = row.get("gap_ms")
+            gap = str(gap) if type(gap) is int else "-"
+            commands.append(line(34, y, 9, f"{row['sequence']:>10}  {stamp:<31} " + " ".join(f"{value:>8}" for value in values) + f" {gap:>10}"))
+        commands.append(line(34, 20, 8, "BBA | Recorded values only. A missing reading is not zero. PDF report rounds metrics to two decimals."))
+        content = "".join(commands).encode("ascii")
+        objects.append(f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents {page_id+1} 0 R >>".encode("ascii"))
+        objects.append(f"<< /Length {len(content)} >>\nstream\n".encode("ascii") + content + b"endstream")
+    objects[1] = f"<< /Type /Pages /Count {len(pages)} /Kids [{' '.join(pages)}] >>".encode("ascii")
+    stream.write(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
+    offsets = [0]
+    for number, obj in enumerate(objects, 1):
+        offsets.append(stream.tell())
+        stream.write(f"{number} 0 obj\n".encode("ascii") + obj + b"\nendobj\n")
+    xref = stream.tell()
+    stream.write(f"xref\n0 {len(offsets)}\n0000000000 65535 f \n".encode("ascii"))
+    for offset in offsets[1:]:
+        stream.write(f"{offset:010d} 00000 n \n".encode("ascii"))
+    stream.write(f"trailer\n<< /Size {len(offsets)} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode("ascii"))
+
+
 class Recording:
     def __init__(self, path, now, evidence_key=None):
         self.evidence_key = evidence_key
@@ -204,7 +271,7 @@ class Recording:
         """Export all retained replay rows; never export keys or private inventory."""
         if self.active is not None:
             raise ValueError("recording_active")
-        if format not in ("json", "csv"):
+        if format not in ("json", "csv", "pdf"):
             raise ValueError("export_failed")
         pages = []
         cursor = None
@@ -239,13 +306,17 @@ class Recording:
         # Unique temporary file; publish only a complete export.
         temporary = target.with_suffix(target.suffix + ".tmp")
         try:
-            with temporary.open("x", encoding="utf-8", newline="") as stream:
-                if format == "json":
-                    json.dump(rows, stream, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
-                else:
-                    writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
-                    writer.writeheader()
-                    writer.writerows(rows)
+            if format == "pdf":
+                with temporary.open("xb") as stream:
+                    write_pdf(stream, rows, session, integrity)
+            else:
+                with temporary.open("x", encoding="utf-8", newline="") as stream:
+                    if format == "json":
+                        json.dump(rows, stream, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+                    else:
+                        writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
+                        writer.writeheader()
+                        writer.writerows(rows)
             temporary.rename(target)
         finally:
             temporary.unlink(missing_ok=True)
