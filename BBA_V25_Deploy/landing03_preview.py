@@ -286,16 +286,26 @@ def preview_assets(archive):
     assets['workspaces.js'] = (ASSET_ROOT / 'landing03-workspaces.js').read_bytes()
     assets['download/'] = (ASSET_ROOT / 'landing03-download.html').read_bytes()
     assets['download.js'] = (ASSET_ROOT / 'landing03-download.js').read_bytes()
-    for name in ('bba-brand-banner.webp', 'bba-brand-amethyst.webp', 'saker-brand-banner.webp'):
-        artwork = ASSET_ROOT / name
-        if not artwork.is_file():
-            raise FileNotFoundError(f'Missing approved branding asset: {artwork}. Extract BBA-Brand-Headers.zip into the web directory.')
-        assets[name] = artwork.read_bytes()
-    # Keep the approved PNG originals in source; serve smaller transparent WebP art.
+    # Generate lossless WebP directly from the approved originals at full resolution.
+    # Import Pillow only during local bundle creation, not production serving.
+    from PIL import Image
+    for brand in ('bba-brand-banner', 'bba-brand-amethyst', 'saker-brand-banner', 'saker-official'):
+        source = (ASSET_ROOT / (brand + '.png')).read_bytes()
+        output = io.BytesIO()
+        with Image.open(io.BytesIO(source)) as original:
+            rgba = original.convert('RGBA')
+            rgba.save(output, 'WEBP', lossless=True, quality=100, method=6, exact=True)
+            with Image.open(io.BytesIO(output.getvalue())) as decoded:
+                if decoded.size != rgba.size or decoded.convert('RGBA').tobytes() != rgba.tobytes():
+                    raise ValueError(f'Lossless artwork verification failed: {brand}')
+        assets[brand + '.webp'] = output.getvalue()
+        print(f'{brand}: {len(source):,} -> {len(output.getvalue()):,} bytes; exact RGBA PASS')
+    assets['welcome.jpg'] = (ASSET_ROOT / 'welcome.jpg').read_bytes()
     for key, payload in list(assets.items()):
         if key in ('index.html', 'personal', 'enterprise', 'download/') or key.endswith(('.js', '.css')):
-            for brand in ('bba-brand-banner', 'bba-brand-amethyst', 'saker-brand-banner'):
+            for brand in ('bba-brand-banner', 'bba-brand-amethyst', 'saker-brand-banner', 'saker-official'):
                 payload = payload.replace((brand + '.png').encode(), (brand + '.webp').encode())
+            payload = payload.replace(b'/welcome.jpg', b'/landing-03/welcome.jpg')
             assets[key] = payload
     return assets
 
@@ -338,7 +348,7 @@ def create_app_from_assets(assets, original_app, *, production=False):
         start_response('200 OK', [
             ('Content-Type', MIME[name.rsplit('.', 1)[-1] if '.' in name else 'html']),
             ('Content-Length', str(len(data))),
-            ('Cache-Control', 'no-store'), ('X-Content-Type-Options', 'nosniff'),
+            ('Cache-Control', 'public, max-age=300' if production and (name.endswith('.webp') or name == 'welcome.jpg') else 'no-store'), ('X-Content-Type-Options', 'nosniff'),
             ('Referrer-Policy', 'no-referrer'), ('X-Frame-Options', 'DENY'),
             *([] if production else [('X-Robots-Tag', 'noindex, nofollow')]),
             ('Content-Security-Policy', PREVIEW_CSP),
