@@ -94,7 +94,7 @@ def original_public_markup(body):
     privacy = section('privacy', '<section id="identity"')
     toast = original[original.index('<aside id="alert-toast"'):original.index('<dialog id="settings-dialog"')]
     chat = original[original.index('<button id="ai-launch"'):original.index('<footer dir="ltr">')]
-    chat = replace_once(chat, '<div class="ai-head">', '<div class="sr-ai-content"><div class="ai-head">')
+    chat = replace_once(chat, '<div class="ai-head">', '<div class="sr-ai-content"><img class="saker-chat-banner" src="/landing-03/saker-brand-banner.png" width="2172" height="724" alt=""><div class="ai-head">')
     chat = replace_once(chat, '<div id="ai-form">', '</div><div id="ai-form">')
     for marker, content in {
         'original data': logs + alerts,
@@ -282,6 +282,11 @@ def preview_assets(archive):
     assets['workspaces.js'] = (ASSET_ROOT / 'landing03-workspaces.js').read_bytes()
     assets['download/'] = (ASSET_ROOT / 'landing03-download.html').read_bytes()
     assets['download.js'] = (ASSET_ROOT / 'landing03-download.js').read_bytes()
+    for name in ('bba-brand-banner.png', 'saker-brand-banner.png'):
+        artwork = ASSET_ROOT / name
+        if not artwork.is_file():
+            raise FileNotFoundError(f'Missing approved branding asset: {artwork}. Extract BBA-Brand-Headers.zip into the web directory.')
+        assets[name] = artwork.read_bytes()
     return assets
 
 
