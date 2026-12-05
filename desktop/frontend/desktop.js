@@ -169,6 +169,13 @@ const BbaDesktop = (() => {
 
   function notice() {
     const recording = state?.recording?.active_session != null;
+    const titleState=$('[data-bba-window-status]');
+    if(titleState){
+      const tone=issue ? 'error' : !state?.recording ? 'waiting' : recording ? 'recording' : 'ready';
+      const message=tone==='error'?copy('Check recorder','راجع المسجّل'):tone==='waiting'?copy('Connecting','جاري الاتصال'):tone==='recording'?copy('Recording','قيد التسجيل'):copy('Local ready','جاهز محلياً');
+      if(titleState.textContent!==message)titleState.textContent=message;
+      titleState.dataset.tone=tone;
+    }
     const line = issue === 'storage_error'
       ? copy('Storage error. Recording stopped. Existing samples remain local.', 'صار خطأ بالتخزين وتوقّف التسجيل. القراءات السابقة تبقى محلياً.')
       : issue === 'collector_unavailable'
@@ -784,6 +791,64 @@ const BbaDesktop = (() => {
     trayHidden = false;
     reconcileVisibility();
   });
+  // Only remove the native frame once the replacement controls are installed.
+  async function mountWindowChrome(){
+    const win=window.__TAURI__?.window?.getCurrentWindow?.();
+    const nav=$('.sr-header .nav');
+    const right=nav?.querySelector('.navright');
+    if(!win||!right)return;
+    const controls=[];
+    const stateLabel=el('span','','bba-window-status');
+    stateLabel.dataset.bbaWindowStatus='';
+    const version=el('span','v0.1.0','bba-window-version');
+    version.dir='ltr';
+    const drag=el('div','','bba-window-drag');
+    drag.dataset.tauriDragRegion='';
+    drag.setAttribute('aria-hidden','true');
+    function makeControls(){
+      const group=el('div','','bba-window-controls');
+      group.dir='ltr';
+      const minimize=button('−',()=>run(()=>win.minimize()));
+      const maximize=button('□',()=>run(async()=>{await win.toggleMaximize();await sync();}));
+      const close=button('×',()=>run(()=>win.close()));
+      minimize.className='bba-window-minimize';
+      maximize.className='bba-window-maximize';
+      close.className='bba-window-close';
+      group.append(minimize,maximize,close);
+      controls.push({minimize,maximize,close});
+      return group;
+    }
+    function label(node,text){node.setAttribute('aria-label',text);node.title=text;}
+    function run(fn){Promise.resolve().then(fn).catch(()=>{const status=$('#bba-window-feedback');if(status)status.textContent=copy('Window action unavailable','تعذر تنفيذ أمر النافذة');});}
+    async function sync(){
+      let maximized=false;try{maximized=await win.isMaximized();}catch{}
+      for(const {minimize,maximize,close} of controls){
+        label(minimize,copy('Minimize','تصغير'));
+        label(maximize,maximized?copy('Restore window','استعادة حجم النافذة'):copy('Maximize','تكبير'));
+        maximize.textContent=maximized?'❐':'□';
+        label(close,copy('Hide to system tray','إخفاء إلى شريط النظام'));
+      }
+    }
+    right.prepend(version,stateLabel);
+    nav.insertBefore(drag,right);
+    right.append(makeControls());
+    const feedback=el('span','','desktop-analysis-live');feedback.id='bba-window-feedback';feedback.setAttribute('role','status');right.append(feedback);
+    // Modal startup screens need their own controls because the top layer
+    // makes controls in the normal header inert.
+    for(const id of ['l03-intro','l03-welcome','desktop-entry']){
+      const dialog=document.getElementById(id);if(!dialog)continue;
+      const bar=el('div','','bba-modal-chrome');
+      const region=el('div','','bba-window-drag');region.dataset.tauriDragRegion='';region.setAttribute('aria-hidden','true');
+      bar.append(region,makeControls());dialog.prepend(bar);
+    }
+    await sync();
+    await win.setDecorations(false);
+    document.body.classList.add('bba-custom-chrome');
+    notice();
+    window.addEventListener('resize',()=>run(sync));
+    new MutationObserver(()=>{run(sync);notice();}).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+  }
+  document.addEventListener('DOMContentLoaded',()=>{mountWindowChrome().catch(()=>{});},{once:true});
   document.addEventListener('DOMContentLoaded', reconcileVisibility, {once:true});
   document.addEventListener('DOMContentLoaded', async () => {
     const intro=$('#l03-intro'),welcome=$('#l03-welcome'),entry=$('#desktop-entry');
