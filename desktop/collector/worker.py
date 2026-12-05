@@ -20,7 +20,7 @@ from telemetry import Collector, HardwareBridge, utc_now
 MAX_REQUEST = 1024
 FIELDS = {
     "snapshot": {}, "start": {}, "stop": {}, "sessions": {}, "shutdown": {},
-    "export_json": {"session": (1, 2**53 - 1)}, "export_csv": {"session": (1, 2**53 - 1)},
+    "export_json": {"session": (1, 2**53 - 1)}, "export_csv": {"session": (1, 2**53 - 1)}, "export_pdf": {"session": (1, 2**53 - 1)},
     "configure": {"interval_ms": (1000, 10000), "retention_hours": (1, 168)},
     "history": {"session": (1, 2**53 - 1), "before": (1, 2**53 - 1), "limit": (1, 120)},
 }
@@ -131,7 +131,7 @@ def serve(store, engine):
                 result = store.sessions()
             elif op == "history":
                 result = store.history(**args)
-            elif op in ("export_json", "export_csv"):
+            elif op in ("export_json", "export_csv", "export_pdf"):
                 result = store.export(args["session"], op.split("_")[1])
             elif op == "start":
                 store.start(now)
@@ -147,7 +147,7 @@ def serve(store, engine):
             if op == "shutdown":
                 return 0
         except (OSError, sqlite3.DatabaseError, ValueError) as error:
-            if op in ("export_json", "export_csv"):
+            if op in ("export_json", "export_csv", "export_pdf"):
                 code = str(error)
                 reply(request_id, error=code if code in ("recording_active", "export_unverified") else "export_failed")
             else:
