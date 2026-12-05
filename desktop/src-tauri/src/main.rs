@@ -37,7 +37,7 @@ fn main() {
                 Ok(guard) => { app.manage(guard); }
                 Err(error) if instance::already_running(&error) => {
                     instance::notify("BBA is already running. Open it from the system tray.\nBBA يعمل بالفعل. افتحه من شريط النظام.");
-                    app.exit(0);
+                    app.handle().exit(0);
                     return Ok(());
                 }
                 Err(error) => {
