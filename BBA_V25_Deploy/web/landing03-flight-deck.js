@@ -48,7 +48,8 @@
     {nodes:[origin],pose:[-19,32,-9,1.20,0,-18],name:['ORIGIN','البداية'],color:'#1b789e'},
     {nodes:[document.getElementById('story'),main.querySelector('[data-sr-tail="story"]')],pose:[8,-28,2,.94,16,6],name:['RECORDING','التسجيل'],color:'#197d9a'},
     {nodes:[document.getElementById('intelligence'),...main.querySelectorAll('.l03-original:not([data-sr-tail="story"])')],pose:[-15,-48,-6,1.13,-10,-12],name:['EVIDENCE','الأدلة'],color:'#238d85'},
-    {nodes:[document.getElementById('product-entry')],pose:[-7,12,0,1.05,0,0],name:['PRODUCT','المنتج'],color:'#246e9c'}
+    {nodes:[document.getElementById('product-entry')],pose:[-7,12,0,1.05,0,0],name:['PRODUCT','المنتج'],color:'#246e9c'},
+    {nodes:[document.getElementById('download-entry')],pose:[-10,22,-3,.94,0,0],name:['DOWNLOAD','التحميل'],color:'#267f83'}
   ].filter(g=>g.nodes[0]);
   const clamp=x=>Math.max(0,Math.min(1,x));
   const ease=x=>{x=clamp(x);return x*x*(3-2*x);};
