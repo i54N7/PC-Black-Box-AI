@@ -193,6 +193,31 @@ def desktop_assistant(script, replace):
 }
 
 """ + script[end:]
+    # Keep the existing conversation dock on the SAKER page. Elsewhere the same
+    # assistant instance is a floating launcher rather than a second transcript.
+    start = script.index('function syncAssistant(publicPage)')
+    end = script.index('function layoutFloatingAssistant()', start)
+    script = script[:start] + """function syncAssistant(publicPage) {
+  const dock = document.querySelector('#product .br-saker-dock');
+  if (dock) {
+    if (assistantPanel.parentElement !== dock) dock.append(assistantPanel);
+    assistantPanel.setAttribute('data-saker-docked','');
+    assistantPanel.setAttribute('role','region');
+    launcher.hidden=true;
+    localizeAssistantDisclosure();
+    openAssistant(false);
+    return;
+  }
+  const wasDocked=assistantPanel.hasAttribute('data-saker-docked');
+  if (assistantPanel.parentElement !== assistantHost) assistantHost.append(assistantPanel);
+  assistantPanel.removeAttribute('data-saker-docked');
+  assistantPanel.removeAttribute('role');
+  if(wasDocked){assistantPanel.hidden=true;assistantPanel.inert=true;launcher.setAttribute('aria-expanded','false');}
+  localizeAssistantDisclosure();
+  if(launcher.hidden)showAssistantLauncher();
+}
+
+""" + script[end:]
     start = script.index('function localizeAssistantDisclosure()')
     end = script.index('function localizeOriginal()', start)
     return script[:start] + """function localizeAssistantDisclosure() {
