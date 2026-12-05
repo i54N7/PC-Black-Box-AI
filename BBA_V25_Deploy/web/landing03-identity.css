@@ -556,3 +556,19 @@ html[data-bba-accent="amethyst"] #l03-root .sr-brand.bba-brand-header .bba-logo-
   filter:hue-rotate(-64deg) saturate(.65) brightness(1.08);
 }
 html[data-bba-accent="amethyst"] #l03-root :is(.fd-falcon,.saker-mark,.cinema-saker-mark,.dual-saker-logo,.ig-saker-mark img) {filter:none;}
+
+/* Approved launch artwork in both themes. Keep the existing intro timing,
+   welcome content, and privacy controls. */
+#l03-root :is(.l03-welcome-brand,.l03-intro-brand,.l03-intro-emblem) .bba-logo-ocean {display:block;}
+#l03-root :is(.l03-welcome-brand,.l03-intro-brand,.l03-intro-emblem) .bba-logo-amethyst {display:none;}
+html[data-bba-accent="amethyst"] #l03-root :is(.l03-welcome-brand,.l03-intro-brand,.l03-intro-emblem) .bba-logo-ocean {display:none;}
+html[data-bba-accent="amethyst"] #l03-root :is(.l03-welcome-brand,.l03-intro-brand,.l03-intro-emblem) .bba-logo-amethyst {display:block;}
+#l03-root :is(.l03-welcome-brand,.l03-intro-brand,.l03-intro-emblem) img {
+  block-size:auto;height:auto;aspect-ratio:3/1;border:0;border-radius:0;
+  object-fit:contain;filter:none;user-select:none;-webkit-user-drag:none;pointer-events:none;
+}
+#l03-root .l03-welcome-brand img {width:min(100%,26rem);max-width:100%;}
+#l03-root .l03-intro-brand img {width:min(82vw,48rem);max-width:100%;margin-inline:auto;}
+#l03-root .l03-intro-emblem {width:clamp(8rem,20vw,14rem);aspect-ratio:1;overflow:hidden;margin-inline:auto;}
+#l03-root .l03-intro-emblem img {width:300%;max-width:none;height:100%;object-fit:contain;}
+#l03-root #l03-intro .l03-brand-accessible {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
