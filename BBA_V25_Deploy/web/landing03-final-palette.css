@@ -6,7 +6,7 @@
 #l03-root .sr-footer nav button {font-size:inherit;color:inherit;}
 @media(max-width:700px){#l03-root .sr-header .navright {justify-content:flex-end;gap:.15rem;}}
 html[data-bba-accent="amethyst"] #l03-root {
-  --am-panel:linear-gradient(150deg,#59466fb8 0%,#382b4c99 43%,#251d37b8 100%);
+  --am-panel:linear-gradient(150deg,#59466f80 0%,#382b4c59 43%,#251d378c 100%);
   --am-inset:linear-gradient(155deg,#21182f,#30223f);
   --am-border:#ac8bd071;--am-text:#f3e9ff;--am-muted:#d6c5e8;
   --am-button:linear-gradient(180deg,#f0e0ff 0%,#d8bdf8 49%,#c7a3ed 51%,#e4ccff 100%);
@@ -77,7 +77,7 @@ html[data-bba-accent="amethyst"] #l03-root:not(.workspace-open) main .dual-data 
 /* Final glass refinement: transparency belongs to the material, never the
    text, chart, controls or camera transform. Keep the existing spatial layout. */
 #l03-root:not(.workspace-open) {
-  --bba-glass-panel:linear-gradient(150deg,#47758eaf 0%,#173b52a6 43%,#0b263bbd 100%);
+  --bba-glass-panel:linear-gradient(150deg,#47758e80 0%,#173b525c 43%,#0b263b8c 100%);
   --bba-glass-rim:#d8f5ff48;
   --bba-glass-shadow:inset 0 1px 0 #f1fcff55,inset 0 -1px 0 #a4e3ff20,0 5px 0 -2px #122b4166,0 20px 55px #030f2260;
 }
@@ -100,7 +100,7 @@ html[data-bba-accent="amethyst"] #l03-root[data-overview]:not(.workspace-open) m
    Fallback is the same translucent material, without costly nested filters. */
 @supports (backdrop-filter:blur(1px)) {
   #l03-root.fd-enabled.fd-spatial:not(.workspace-open) main :is(.ig-console,.story-content,.replay-box,.fd-download-card,.dual-product-inner,.dual-intelligence-copy) {
-    backdrop-filter:blur(16px) saturate(1.12);
+    backdrop-filter:blur(10px) saturate(1.16);
   }
 }
 #l03-root.fd-enabled:not(.workspace-open) main .l03-original .table-wrap th {
@@ -236,4 +236,32 @@ html[data-bba-accent="amethyst"] #l03-root.fd-enabled .fd-model .fd-display {
 #l03-root.fd-enabled .fd-model .fd-top-plate i {
   background:linear-gradient(135deg,rgb(var(--fd-reflection-rgb) / .7),var(--fd-metal-mid) 45%,var(--fd-metal-dark));
   border-color:color-mix(in srgb,var(--fd-metal-edge) 55%,transparent);
+}
+
+/* Clearer glass, without changing text opacity or scroll transforms.
+   The denser notification material keeps alert content readable. */
+#l03-root:not(.light) #alert-toast {
+  --toast-bg:linear-gradient(145deg,#365c74b8,#173549a6 45%,#0b2132cc);
+}
+html[data-bba-accent="amethyst"] #l03-root:not(.light) #alert-toast {
+  --toast-bg:linear-gradient(145deg,#604879b8,#38284fa6 45%,#20182fcc);
+}
+#l03-root.light #alert-toast {
+  --toast-bg:linear-gradient(145deg,#ffffffe8,#e9f6fccc 45%,#d3e8f2dc);
+}
+html[data-bba-accent="amethyst"] #l03-root.light #alert-toast {
+  --toast-bg:linear-gradient(145deg,#fffaffe8,#f2e9ffcc 45%,#e3d4f4dc);
+}
+@supports (backdrop-filter:blur(1px)) {
+  #l03-root #alert-toast.toast-visible {backdrop-filter:blur(15px) saturate(1.15);}
+}
+@media(prefers-reduced-transparency:reduce) {
+  #l03-root:not(.light) #alert-toast {--toast-bg:linear-gradient(145deg,#365c74,#173549 45%,#0b2132);}
+  html[data-bba-accent="amethyst"] #l03-root:not(.light) #alert-toast {--toast-bg:linear-gradient(145deg,#604879,#38284f 45%,#20182f);}
+  #l03-root.light #alert-toast {--toast-bg:linear-gradient(145deg,#fff,#e9f6fc 45%,#d3e8f2);}
+  html[data-bba-accent="amethyst"] #l03-root.light #alert-toast {--toast-bg:linear-gradient(145deg,#fffaff,#f2e9ff 45%,#e3d4f4);}
+  #l03-root #alert-toast.toast-visible {backdrop-filter:none;}
+}
+@media(forced-colors:active) {
+  #l03-root #alert-toast.toast-visible {backdrop-filter:none;}
 }
