@@ -805,28 +805,46 @@ const BbaDesktop = (() => {
     const drag=el('div','','bba-window-drag');
     drag.dataset.tauriDragRegion='';
     drag.setAttribute('aria-hidden','true');
-    function makeControls(){
+    function makeControls(dialog=null){
       const group=el('div','','bba-window-controls');
       group.dir='ltr';
+      const dismiss=()=>{
+        if(!dialog) return win.close();
+        if(!dialog.open) return;
+        if(dialog.id==='l03-intro') $('#l03-intro-skip').click();
+        else if(dialog.id==='l03-welcome') $('#l03-welcome-enter').click();
+        else if(dialog.id==='desktop-entry') $('#desktop-local-enter').click();
+      };
+      const close=button('×',()=>run(dismiss));
+      close.className='bba-window-close';
+      // Account entry is a dialog, not an independent OS window.
+      if(dialog?.id==='desktop-entry'){
+        group.append(close);
+        controls.push({close,dialog});
+        return group;
+      }
       const minimize=button('−',()=>run(()=>win.minimize()));
       const maximize=button('□',()=>run(async()=>{await win.toggleMaximize();await sync();}));
-      const close=button('×',()=>run(()=>win.close()));
       minimize.className='bba-window-minimize';
       maximize.className='bba-window-maximize';
-      close.className='bba-window-close';
       group.append(minimize,maximize,close);
-      controls.push({minimize,maximize,close});
+      controls.push({minimize,maximize,close,dialog});
       return group;
     }
     function label(node,text){node.setAttribute('aria-label',text);node.title=text;}
     function run(fn){Promise.resolve().then(fn).catch(()=>{const status=$('#bba-window-feedback');if(status)status.textContent=copy('Window action unavailable','تعذر تنفيذ أمر النافذة');});}
     async function sync(){
       let maximized=false;try{maximized=await win.isMaximized();}catch{}
-      for(const {minimize,maximize,close} of controls){
-        label(minimize,copy('Minimize','تصغير'));
-        label(maximize,maximized?copy('Restore window','استعادة حجم النافذة'):copy('Maximize','تكبير'));
-        maximize.textContent=maximized?'❐':'□';
-        label(close,copy('Hide to system tray','إخفاء إلى شريط النظام'));
+      for(const {minimize,maximize,close,dialog} of controls){
+        if(minimize)label(minimize,copy('Minimize','تصغير'));
+        if(maximize){
+          label(maximize,maximized?copy('Restore window','استعادة حجم النافذة'):copy('Maximize','تكبير'));
+          maximize.textContent=maximized?'❐':'□';
+        }
+        label(close,dialog?.id==='desktop-entry'?copy('Close sign-in and continue locally','إغلاق تسجيل الدخول والمتابعة محلياً'):
+          dialog?.id==='l03-intro'?copy('Skip intro','تخطي المقدمة'):
+          dialog?.id==='l03-welcome'?copy('Continue to sign-in','المتابعة لتسجيل الدخول'):
+          copy('Hide to system tray','إخفاء إلى شريط النظام'));
       }
     }
     right.prepend(version,stateLabel);
@@ -838,8 +856,10 @@ const BbaDesktop = (() => {
     for(const id of ['l03-intro','l03-welcome','desktop-entry']){
       const dialog=document.getElementById(id);if(!dialog)continue;
       const bar=el('div','','bba-modal-chrome');
-      const region=el('div','','bba-window-drag');region.dataset.tauriDragRegion='';region.setAttribute('aria-hidden','true');
-      bar.append(region,makeControls());dialog.prepend(bar);
+      const region=el('div','','bba-window-drag');
+      if(id!=='desktop-entry')region.dataset.tauriDragRegion='';
+      region.setAttribute('aria-hidden','true');
+      bar.append(region,makeControls(dialog));dialog.prepend(bar);
     }
     await sync();
     await win.setDecorations(false);
