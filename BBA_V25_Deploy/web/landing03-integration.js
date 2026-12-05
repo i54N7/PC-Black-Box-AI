@@ -51,7 +51,9 @@
     const inside = document.body.classList.contains('workspace-open');
     signIn.textContent = signedIn ? (ar ? 'حسابي' : 'My account') : (ar ? 'سجّل دخولك' : 'Sign in');
     download.textContent = ar ? 'تحميل Windows' : 'Windows download';
-    download.href = 'download/' + (ar ? '?lang=ar' : '');
+    download.href = document.body.hasAttribute('data-overview') ? 'download/' + (ar ? '?lang=ar' : '') : '#download-entry';
+    const finalDownload = byId('fd-download-link');
+    if (finalDownload) finalDownload.href = 'download/' + (ar ? '?lang=ar' : '');
     importButton.disabled = !signedIn || byId('shell').dataset.mode === 'enterprise';
     importButton.title = signedIn ? '' : (ar ? 'سجّل دخولك لاستيراد ملف محلي' : 'Sign in to import a local file');
     notice.hidden = !inside;
