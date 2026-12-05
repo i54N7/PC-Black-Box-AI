@@ -294,3 +294,19 @@ html[data-bba-accent="amethyst"] #l03-root.bba-desktop.workspace-open.light .sr-
 @media(forced-colors:active) {
   #l03-root.bba-desktop.workspace-open :is(.desktop-analysis-toast,.desktop-sensor-card,.desktop-export-box,#desktop-recorder-panel) {background:Canvas;color:CanvasText;border-color:CanvasText;box-shadow:none;backdrop-filter:none;}
 }
+
+/* Single primary SAKER identity; keep the chat's own compact banner. */
+#l03-root.bba-desktop .br-investigation-header {
+  grid-template-columns:minmax(0,1fr) auto;
+}
+#l03-root.bba-desktop .br-investigation-header .saker-brand-header {
+  grid-column:1/-1;inline-size:min(100%,22rem);max-inline-size:100%;
+  background:transparent;border:0;box-shadow:none;
+}
+#l03-root.bba-desktop .br-investigation-header :is(.cinema-saker-mark,.saker-mark) {display:none;}
+#l03-root.bba-desktop .br-investigation :is(.br-evidence,.br-evidence-context) {
+  background:transparent;box-shadow:none;border-radius:0;
+}
+#l03-root.bba-desktop .br-investigation .br-evidence-context {
+  border:0;border-block-start:1px solid var(--system-line);
+}
