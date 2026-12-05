@@ -187,6 +187,8 @@ def integrate_design(original):
         raise ValueError('The verified baseline is missing its symbols or script')
     body = (ASSET_ROOT / 'landing03-signalroom.html').read_text(encoding='utf-8')
     body = original_public_markup(body)
+    # Brand art is not a draggable attachment: prevent the browser's ghost image.
+    body = re.sub(r'<img\\b[^>]*>', lambda match: match.group(0).replace('<img ', '<img draggable="false" ', 1) if ('brand-banner.png' in match.group(0) or 'brand-amethyst.png' in match.group(0) or 'saker-official.' in match.group(0)) and 'draggable=' not in match.group(0) else match.group(0), body)
     body = replace_once(body, '<!-- BBA symbols -->', symbols.group(0))
     body = replace_once(body, '<!-- BBA account dialog -->', account_markup())
 
@@ -239,7 +241,7 @@ def preview_assets(archive):
         read = lambda name: zipfile.read(f'BBA-Landing-03/{name}')
         html, script, css = integrate_design(read('index.html').decode('utf-8'))
         assets = {'index.html': html.encode(), 'design.js': script.encode(), 'design.css': css.encode(),
-                  'saker-official.jpg': read('saker-official.jpg'), 'night-flight.jpg': read('night-flight.jpg')}
+                  'saker-official.jpg': (ASSET_ROOT / 'saker-official.jpg').read_bytes(), 'night-flight.jpg': read('night-flight.jpg')}
     for edition in ('personal', 'enterprise'):
         page = replace_once(html, '<body id="l03-root">',
                             f'<body id="l03-root" class="l03-overview-page" data-overview="{edition}">')
