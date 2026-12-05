@@ -209,7 +209,11 @@ def prepare(archive, deploy):
     start = original.index('      <div class="navlinks">')
     end = original.index('        <button id="lang"', start)
     original = original[:start] + '      <div class="navright">\n' + original[end:]
-    original = replace_once(original, 'href="/landing-03/" data-home', 'href="#product" data-home')
+    original = replace_once(original, '<a class="sr-brand" href="/landing-03/" data-home><img src="/favicon.svg" width="44" height="44" alt="BBA"><span>PC BLACK<br>BOX AI</span></a>',
+        '<a class="sr-brand bba-brand-header" href="#product" data-home draggable="false">'
+        '<img class="bba-logo-ocean" src="/landing-03/bba-brand-banner.png" width="2172" height="724" alt="PC Black Box AI" draggable="false">'
+        '<img class="bba-logo-amethyst" src="/landing-03/bba-brand-amethyst.png" width="2172" height="724" alt="PC Black Box AI" draggable="false"></a>')
+    original = replace_once(original, '        <button id="lang"', '        <button type="button" class="outline bba-theme-control" data-bba-accent-switch aria-pressed="false">Amethyst theme</button>\n        <button id="lang"')
     original = replace_once(original, 'href="#story" data-en="Skip to the experience" data-ar="انتقل للتجربة">Skip to the experience',
                             'href="#product" data-en="Skip to workspace" data-ar="انتقل لمساحة العمل">Skip to workspace')
     original = replace_once(original, '<link rel="stylesheet" href="dual.css">',
@@ -230,8 +234,15 @@ def prepare(archive, deploy):
         files[name] = (ROOT / "frontend" / name).read_bytes()
     # The shared SAKER evidence renderer references this approved path.
     files["landing-03/saker-official.jpg"] = files["saker-official.jpg"]
-    for name in ("bba-brand-banner.png", "saker-brand-banner.png"):
-        files["landing-03/" + name] = files[name]
+    for name in ("bba-brand-banner.png", "bba-brand-amethyst.png", "saker-brand-banner.png", "saker-official.png"):
+        artwork = (deploy / "web" / name).read_bytes()
+        files["landing-03/" + name] = artwork
+        files[name] = artwork
+    # Use the new approved emblem across the local shell; no network requests.
+    for name, data in list(files.items()):
+        if name == "index.html" or name.endswith((".js", ".css")):
+            files[name] = data.replace(b'/saker-official.jpg', b'/landing-03/saker-official.png').replace(
+                b'/landing-03/landing-03/saker-official.png', b'/landing-03/saker-official.png')
     target = ROOT / "dist"
     (target / "workspaces.js").unlink(missing_ok=True)
     for name, data in files.items():
