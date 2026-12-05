@@ -188,6 +188,29 @@ $('log-record').addEventListener('click', () => {
 });
 
 layoutFloatingAssistant();
+/* Keep chat controls inside the phone's visual viewport, including keyboard. */
+const phoneChat=matchMedia('(max-width:700px)');
+const chatSuggestions=assistantPanel.querySelector('.ai-suggestions');
+const chatDisclosure=assistantPanel.querySelector('.ai-disclosure');
+function sizePhoneChat(){
+  if(phoneChat.matches&&!assistantPanel.hasAttribute('data-saker-docked')){
+    if(chatDisclosure.parentElement!==conversation)conversation.append(chatSuggestions,chatDisclosure);
+    const vv=window.visualViewport;
+    assistantPanel.style.setProperty('--bba-vv-top',Math.round(vv?.offsetTop||0)+'px');
+    assistantPanel.style.setProperty('--bba-vv-height',Math.round(vv?.height||innerHeight)+'px');
+  }else{
+    if(chatDisclosure.parentElement===conversation)$('ai-form').before(chatSuggestions,chatDisclosure);
+    assistantPanel.style.removeProperty('--bba-vv-top');
+    assistantPanel.style.removeProperty('--bba-vv-height');
+  }
+}
+phoneChat.addEventListener('change',sizePhoneChat);
+window.visualViewport?.addEventListener('resize',sizePhoneChat,{passive:true});
+window.visualViewport?.addEventListener('scroll',sizePhoneChat,{passive:true});
+window.addEventListener('resize',sizePhoneChat,{passive:true});
+new MutationObserver(sizePhoneChat).observe(assistantPanel,{attributes:true,attributeFilter:['data-saker-docked','hidden']});
+sizePhoneChat();
+
 localizeOriginal();
 syncOriginal();
 window.BbaPublicOriginal = Object.freeze({selectedIncident});
