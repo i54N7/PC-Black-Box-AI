@@ -106,7 +106,9 @@ def serve(store, engine):
             deadline = clock + store.interval_ms / 1000
             latest = engine.collect()
             view = {field: latest[field] for field in ("timestamp", "cpu", "ram", "gpu", "storage")}
-            recent.append({**view, "cpuTempC": latest["cpu_detail"]["temperature_c"]})
+            temperatures = [g["temperature_c"] for g in latest["gpus"] if g.get("temperature_c") is not None]
+            recent.append({**view, "cpuTempC": latest["cpu_detail"]["temperature_c"],
+                           "gpuTempC": max(temperatures, default=None)})
             try:
                 store.save(latest, clock)
             except (sqlite3.DatabaseError, ValueError):
