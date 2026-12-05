@@ -121,7 +121,8 @@
   function configure(){
     const next=!body.classList.contains('workspace-open')&&!body.hasAttribute('data-overview');
     body.classList.toggle('fd-enabled',next);
-    spatial=next&&wide.matches&&!reduce.matches;
+    spatial=next&&!reduce.matches;
+    body.classList.toggle('fd-mobile',next&&!wide.matches);
     body.classList.toggle('fd-spatial',spatial);
     const parent=spatial?main:origin;
     if(stage.parentNode!==parent)parent.append(stage);
@@ -146,10 +147,11 @@
     if(dirty)measure();
     const y=scrollY,vh=innerHeight;
     const motion=spatial;
+    const mobile=!wide.matches;
     const ar=document.documentElement.lang==='ar';
     const sign=ar?-1:1;
     const purple=document.documentElement.dataset.bbaAccent==='amethyst';
-    const stamp=[y,vh,ar,motion,purple].join(':');
+    const stamp=[y,vh,ar,motion,purple,mobile].join(':');
     if(stamp===last)return;last=stamp;
     // The real interactive panes share the scene camera. Offset geometry is
     // independent of transforms, so reversing scroll restores the same pose.
@@ -162,11 +164,11 @@
       // A stable reading zone makes the chart and controls flat at rest.
       const f=Math.sign(raw)*ease((Math.abs(raw)-.16)/.84)*(1-ease(readingCoverage));
       const near=1-ease(Math.abs(f));
-      const turn=(f*12+2.5*(1-near));
+      const turn=mobile?f*4:(f*12+2.5*(1-near));
       setStyle(pane,'--fd-plane-rx',turn.toFixed(3)+'deg');
-      setStyle(pane,'--fd-plane-ry',(sign*f*5.5).toFixed(3)+'deg');
-      setStyle(pane,'--fd-plane-z',(-110*Math.abs(f)).toFixed(2)+'px');
-      setStyle(pane,'--fd-plane-y',(f*24).toFixed(2)+'px');
+      setStyle(pane,'--fd-plane-ry',(sign*f*(mobile?1.8:5.5)).toFixed(3)+'deg');
+      setStyle(pane,'--fd-plane-z',(-(mobile?22:110)*Math.abs(f)).toFixed(2)+'px');
+      setStyle(pane,'--fd-plane-y',(f*(mobile?7:24)).toFixed(2)+'px');
       setStyle(pane,'--fd-plane-light',(0.25+near*.7).toFixed(3));
     }
     let i=0;
@@ -184,9 +186,9 @@
     // its live glass panel as that panel approaches the reading position.
     // Continuous envelopes around all chapter anchors avoid jumps at seams.
     const reveal=motion?Math.max(...stops.map(stop=>1-ease(Math.abs(y-stop.at)/(vh*.72)))):0;
-    const modelY=motion?(-vh*.28+vh*.07*reveal+dy):dy;
+    const modelY=motion?(mobile?(-vh*.23+vh*.035*reveal+dy*.45):(-vh*.28+vh*.07*reveal+dy)):dy;
     const modelX=motion?x*.5:0;
-    const depthScale=motion?scale*(.73+.27*reveal):scale;
+    const depthScale=motion?scale*(mobile?(.68+.32*reveal):(.73+.27*reveal)):scale;
     for(const [key,val] of Object.entries({'--fd-rx':rx+'deg','--fd-ry':ry+'deg','--fd-rz':rz+'deg','--fd-scale':depthScale,'--fd-x':modelX+'px','--fd-y':modelY+'px'}))setStyle(model,key,typeof val==='number'?val.toFixed(4):String(val));
     paintModelLighting(rx,ry,rz,reveal);
     setStyle(stage,'--fd-opacity',opacity.toFixed(3));
