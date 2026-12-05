@@ -98,6 +98,78 @@
   });
   const main = document.querySelector('main');
   const environment = main.querySelector('.sr-environment');
+  // Keep a neutral layout anchor for each original scene. The actual scene
+  // sticks at its bottom edge (or top for a viewport-sized scene), while the
+  // next opaque scene naturally scrolls over it. No wheel interception.
+  const stackHeader = document.querySelector('.sr-header');
+  const stackScenes = [...main.children].filter(node =>
+    node.matches('#origin,#story,#intelligence,#product-entry,.l03-original.sr-public')
+  ).map((scene,index) => {
+    const anchor = document.createElement('div');
+    anchor.className = 'flight-stack-anchor';
+    anchor.setAttribute('aria-hidden','true');
+    scene.before(anchor);
+    scene.classList.add('flight-stack-scene');
+    scene.style.setProperty('--flight-stack-order',String(index+1));
+    return {scene,anchor};
+  });
+  let stackHeaderInset = 0;
+  function updateStack() {
+    const enabled = !reduced.matches && !document.body.classList.contains('workspace-open')
+      && CSS.supports('position','sticky') && CSS.supports('overflow','clip');
+    main.toggleAttribute('data-flight-stack', enabled);
+    if (!enabled) return false;
+    const position = getComputedStyle(stackHeader).position;
+    stackHeaderInset = position === 'sticky' || position === 'fixed' ? stackHeader.offsetHeight : 0;
+    const viewport = Math.max(1,innerHeight-stackHeaderInset);
+    main.style.setProperty('--flight-stack-viewport',viewport+'px');
+    for (const {scene} of stackScenes) {
+      const inset = stackHeaderInset + Math.min(0,viewport-scene.offsetHeight);
+      scene.style.setProperty('--flight-stack-top',inset+'px');
+    }
+    return true;
+  }
+  function stackPosition(target) {
+    const item = stackScenes.find(({scene}) => scene.contains(target));
+    if (!item || !item.scene.offsetHeight) return null;
+    const local = target.getBoundingClientRect().top-item.scene.getBoundingClientRect().top;
+    return scrollY+item.anchor.getBoundingClientRect().top+local-stackHeaderInset-12;
+  }
+  function revealStackTarget(target) {
+    if (!main.hasAttribute('data-flight-stack')) return;
+    const top = stackPosition(target);
+    if (top !== null) window.scrollTo({top:Math.max(0,top),behavior:'instant'});
+  }
+  // Native anchor jumps to a previously pinned section must go to its
+  // original place in the document, not to its covered sticky position.
+  document.addEventListener('click', event => {
+    const link=event.target.closest('a[href^="#"]');
+    if (!link || link.hasAttribute('data-cinema-entry') || event.defaultPrevented ||
+        event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const target=document.getElementById(link.hash.slice(1));
+    if (!target || !main.hasAttribute('data-flight-stack') || stackPosition(target)===null) return;
+    event.preventDefault();
+    if (location.hash!==link.hash) history.pushState(history.state,'',link.hash);
+    revealStackTarget(target);
+    if (target.hasAttribute('tabindex')) target.focus({preventScroll:true});
+  });
+  function revealHash() {
+    const target=document.getElementById(location.hash.slice(1));
+    if (target) requestAnimationFrame(()=>revealStackTarget(target));
+  }
+  window.addEventListener('hashchange',revealHash);
+  window.addEventListener('popstate',revealHash);
+  document.addEventListener('focusin', event => {
+    const target=event.target;
+    if (!main.hasAttribute('data-flight-stack') || !stackScenes.some(({scene})=>scene.contains(target))) return;
+    const box=target.getBoundingClientRect();
+    if (!box.width || !box.height) return;
+    const x=Math.min(innerWidth-1,Math.max(0,box.left+box.width/2));
+    const y=box.top+Math.min(box.height/2,24);
+    const hit=y>=stackHeaderInset && y<innerHeight ? document.elementFromPoint(x,y) : null;
+    if (!hit || !(target.contains(hit) || hit.contains(target))) revealStackTarget(target);
+  });
+
   let environmentGeometry = '';
   const clamp = value => Math.min(1, Math.max(0, value));
   const smooth = value => {
@@ -274,6 +346,7 @@
 
   function paintProgress() {
     pendingFrame = 0;
+    const stacked = updateStack();
     if (document.body.classList.contains('workspace-open')) {
       main.removeAttribute('data-sr-focus-live');
       clearHandoff();
@@ -282,14 +355,14 @@
     const focusLine = innerHeight * .47;
     const scrollRange = document.documentElement.scrollHeight - innerHeight;
     const y = scrollY;
-    const bounds = chapters.map(item => item.section.getBoundingClientRect());
+    const bounds = chapters.map(item => stacked ? stackScenes.find(({scene})=>scene===item.section).anchor.getBoundingClientRect() : item.section.getBoundingClientRect());
     const canvas = main.getBoundingClientRect();
     alignEnvironment(bounds, canvas);
     const fraction = scrollRange > 0 ? clamp(y / scrollRange) : 0;
     progress.value = fraction * progress.max;
     rail.style.setProperty('--sr-progress-position', `${fraction * 100}%`);
     const moving = !reduced.matches && document.body.classList.contains('sr-motion');
-    if (moving && !document.body.hasAttribute('data-overview')) paintHandoff(bounds, scrollRange, y);
+    if (moving && !stacked && !document.body.hasAttribute('data-overview')) paintHandoff(bounds, scrollRange, y);
     else clearHandoff();
     main.toggleAttribute('data-sr-focus-live', moving);
     if (moving) paintFocus(y, scrollRange, canvas);
@@ -297,7 +370,7 @@
     // It stays with that chapter while its subsections pass through the viewport.
     let active = chapters[0];
     for (const item of chapters.slice(1)) {
-      if (item.heading.getBoundingClientRect().top <= focusLine) active = item;
+      if ((stacked ? stackScenes.find(({scene})=>scene===item.section).anchor.getBoundingClientRect().top : item.heading.getBoundingClientRect().top) <= focusLine) active = item;
     }
     // The last title may never reach the reading line before the footer.
     const last = chapters.at(-1);
@@ -323,9 +396,12 @@
   for (const {node} of focusTracks) observer.observe(node);
   for (const {section} of chapters) observer.observe(section);
   observer.observe(rail);
+  for (const {scene} of stackScenes) observer.observe(scene);
+  observer.observe(stackHeader);
   document.addEventListener('bba:cockpit-render', scheduleProgress);
   new MutationObserver(scheduleProgress).observe(document.documentElement, {attributes:true, attributeFilter:['lang']});
   scheduleProgress();
+  if (location.hash) revealHash();
 
   const menus = [...document.querySelectorAll('details.sr-menu')];
   document.addEventListener('click', event => {
