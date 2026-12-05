@@ -110,6 +110,10 @@
     anchor.setAttribute('aria-hidden','true');
     scene.before(anchor);
     scene.classList.add('flight-stack-scene');
+    const optics=document.createElement('div');
+    optics.className='flight-transition-optics';
+    optics.setAttribute('aria-hidden','true');
+    scene.append(optics);
     scene.style.setProperty('--flight-stack-order',String(index+1));
     return {scene,anchor};
   });
@@ -138,6 +142,47 @@
     }
     return true;
   }
+  // One reversible handoff at a time. Geometry is taken from neutral anchors,
+  // never from the pinned or transformed scene itself.
+  let flightPair = [];
+  let flightSignature = '';
+  function clearFlightMotion() {
+    for (const scene of flightPair) scene.removeAttribute('data-flight-phase');
+    flightPair = [];
+    flightSignature = '';
+  }
+  function paintFlightMotion(stacked) {
+    if (!stacked || document.hidden) { clearFlightMotion(); return; }
+    const height = Math.max(1,innerHeight-stackHeaderInset);
+    const visible = stackScenes.filter(({scene})=>scene.offsetHeight>0);
+    let boundary = -1;
+    let raw = 0;
+    for (let i=1;i<visible.length;i++) {
+      const top = visible[i].anchor.getBoundingClientRect().top-stackHeaderInset;
+      if (top>0 && top<height) {boundary=i;raw=1-top/height;break;}
+    }
+    if (boundary<1) {clearFlightMotion();return;}
+    const outgoing=visible[boundary-1].scene;
+    const incoming=visible[boundary].scene;
+    const t=raw*raw*(3-2*raw);
+    const key=[stackScenes.indexOf(visible[boundary-1]),stackScenes.indexOf(visible[boundary]),t.toFixed(4)].join(':');
+    if (flightSignature===key) return;
+    if (flightPair[0]!==outgoing || flightPair[1]!==incoming) {
+      clearFlightMotion();
+      flightPair=[outgoing,incoming];
+      outgoing.dataset.flightPhase='depart';
+      incoming.dataset.flightPhase='arrive';
+    }
+    flightSignature=key;
+    const tall=scene=>scene.offsetHeight>height*1.12;
+    outgoing.style.setProperty('--flight-content-y',(-Math.min(height*.095,tall(outgoing)?26:82)*t).toFixed(2)+'px');
+    outgoing.style.setProperty('--flight-content-scale',(1-(tall(outgoing)?.018:.065)*t).toFixed(4));
+    outgoing.style.setProperty('--flight-veil',(.62*t).toFixed(4));
+    incoming.style.setProperty('--flight-content-y',(-Math.min(height*.27,tall(incoming)?36:200)*(1-t)).toFixed(2)+'px');
+    incoming.style.setProperty('--flight-content-scale',(1-(tall(incoming)?.012:.045)*(1-t)).toFixed(4));
+    incoming.style.setProperty('--flight-edge',(.85*Math.sin(Math.PI*raw)).toFixed(4));
+  }
+
   function stackPosition(target) {
     const item = stackScenes.find(({scene}) => scene.contains(target));
     if (!item || !item.scene.offsetHeight) return null;
@@ -356,6 +401,7 @@
   function paintProgress() {
     pendingFrame = 0;
     const stacked = updateStack();
+    paintFlightMotion(stacked);
     if (document.body.classList.contains('workspace-open')) {
       main.removeAttribute('data-sr-focus-live');
       clearHandoff();
@@ -373,8 +419,8 @@
     const moving = !reduced.matches && document.body.classList.contains('sr-motion');
     if (moving && !stacked && !document.body.hasAttribute('data-overview')) paintHandoff(bounds, scrollRange, y);
     else clearHandoff();
-    main.toggleAttribute('data-sr-focus-live', moving);
-    if (moving) paintFocus(y, scrollRange, canvas);
+    main.toggleAttribute('data-sr-focus-live', moving && !stacked);
+    if (moving && !stacked) paintFocus(y, scrollRange, canvas);
     // The active label follows the on-screen title after the handoff transform.
     // It stays with that chapter while its subsections pass through the viewport.
     let active = chapters[0];
