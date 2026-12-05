@@ -2,6 +2,7 @@
 
 mod engine;
 mod supervisor;
+mod instance;
 
 use engine::Request;
 use supervisor::Supervisor;
@@ -30,6 +31,20 @@ fn main() {
         .invoke_handler(tauri::generate_handler![recorder])
         .setup(|app| {
             let local_data = app.path().app_local_data_dir()?;
+            // Acquire before creating a window, watchdog or collector.
+            // Keep the handle in managed state until application shutdown.
+            match instance::InstanceGuard::acquire(&local_data) {
+                Ok(guard) => { app.manage(guard); }
+                Err(error) if instance::already_running(&error) => {
+                    instance::notify("BBA is already running. Open it from the system tray.\nBBA يعمل بالفعل. افتحه من شريط النظام.");
+                    app.exit(0);
+                    return Ok(());
+                }
+                Err(error) => {
+                    instance::notify("BBA could not lock its local data. Check the data folder permissions.\nتعذر تأمين مجلد بيانات BBA. تحقق من صلاحيات المجلد.");
+                    return Err(error.into());
+                }
+            }
             let executable = std::env::current_exe()?;
             let recorder = Arc::new(Mutex::new(Supervisor::new(
                 executable.parent().expect("application directory").to_path_buf(),
