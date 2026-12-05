@@ -786,7 +786,7 @@ async function strictCorrections(browser,backend,mobile) {
         const next=to==='product-entry'?null:document.getElementById(to==='story'?'intelligence':'product-entry');
         const upper=chapterY-(scrollY+previous.getBoundingClientRect().top);
         const lower=next?scrollY+next.getBoundingClientRect().top-chapterY:Infinity;
-        const half=Math.min(innerHeight*.28,upper*.46,lower*.46);
+        const half=Math.min(innerHeight*.4,upper*.47,lower*.47);
         const center=innerHeight*.59;
         const start=from==='origin'?Math.min(center+half,chapterY-8):center+half;
         const maxScroll=document.documentElement.scrollHeight-innerHeight;
@@ -823,13 +823,13 @@ async function strictCorrections(browser,backend,mobile) {
         return {early,middle,paused,late,reversed,cleared,expectedSurface};
       },[from,to]);
       const {early,middle,paused,late,reversed,cleared,expectedSurface}=result;
-      assert(middle.enters&&middle.exits&&middle.front<0&&middle.textGap>=12,JSON.stringify(result));
+      assert(middle.enters&&middle.exits&&early.front>0&&middle.front<0&&middle.textGap>=12,JSON.stringify(result));
       assert.equal(middle.underlying,expectedSurface);
       assert.equal(middle.pointer,'none');
       assert.equal(middle.clipping,'visible');
       assert(middle.mask.includes('gradient')&&early.leadY>middle.leadY&&middle.leadY>late.leadY);
       assert(early.front>middle.front && early.leadY-middle.leadY>early.sectionY-middle.sectionY);
-      if (from!=='origin') assert(middle.back>0&&parseFloat(middle.scale)<1);
+      if (from!=='origin') assert(early.back>0&&middle.back<0&&parseFloat(middle.scale)<1);
       for (const {rail,expectedRail,pageWidth} of [early,middle,late,reversed]) {
         assert(Math.abs(rail-expectedRail)<1);
         assert.equal(pageWidth,viewport.width);
@@ -852,49 +852,59 @@ async function strictCorrections(browser,backend,mobile) {
       return gaps;
     });
     assert(replayClearance.every(gap=>gap>=0),JSON.stringify(replayClearance));
-    const motionRoles=[
-      ['.ig-story-heading h2','sr-title-arrive'],['#logs .story-intro p','sr-content-arrive'],
-      ['.sr-trace [data-trace="cpu"]','sr-trace-arrive'],['#log-gauges .gauge svg','sr-instrument-arrive'],
-      ['.sr-readout output','sr-value-arrive'],['#incident-replay h2','sr-title-arrive'],
-      ['#fields > div','sr-content-arrive'],['#dual-intelligence-title','sr-title-arrive'],['#dual-product-title','sr-title-arrive'],
-    ];
-    for (const [selector,animation] of motionRoles) {
-      assert.equal(await page.locator(selector).first().evaluate(node=>getComputedStyle(node).animationName),animation,selector);
-    }
-    assert.equal(await page.locator('#logs .table-wrap').evaluate(node=>getComputedStyle(node).animationName),'none');
+    const focusTracks=['origin','data','trace','record','replay-tab','investigate','logs','readings','log-table',
+      'alerts','alert-status','intelligence','incident','replay-record','report','report-tools','diagnostics','diagnostic-reading',
+      'privacy','fields','field-readings','boundaries','product','footer'];
+    for (const name of focusTracks) assert.equal(await page.locator('[data-sr-focus-track="'+name+'"]').count(),1,name);
     assert.equal(await page.locator('#logs .table-wrap').getAttribute('tabindex'),'0');
     assert.equal(await page.locator('#logs .table-wrap').evaluate(node=>getComputedStyle(node).overscrollBehaviorY),'auto');
 
     const report=await page.evaluate(async ()=>{
-      const chart=document.querySelector('.sr-trace-wrap');
-      const traces=[...chart.querySelectorAll('[data-trace]')];
-      const target=scrollY+chart.getBoundingClientRect().top;
+      const log=document.querySelector('[data-sr-focus-track="logs"]');
+      const top=scrollY+log.getBoundingClientRect().top;
+      const frame=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      const phases=node=>['heading','copy','visual','values','focus','departure']
+        .map(name=>Number(node.style.getPropertyValue('--sr-'+name)));
       const capture=async fraction=>{
-        scrollTo({top:Math.round(target-innerHeight*fraction),behavior:'instant'});
-        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-        return traces.map(el=>{const css=getComputedStyle(el);return [css.maskPosition,Number(css.opacity)];});
+        scrollTo({top:Math.round(top-innerHeight*fraction),behavior:'instant'});
+        await frame();
+        return phases(log);
       };
-      const first=await capture(.83);
-      const middle=await capture(.58);
-      const last=await capture(.3);
-      const reverse=await capture(.58);
-      return {first,middle,last,reverse};
+      const first=await capture(.87);
+      const middle=await capture(.72);
+      const last=await capture(.38);
+      const reverse=await capture(.72);
+      const settledStyle=getComputedStyle(log.querySelector('h3')).opacity;
+      const trace=document.querySelector('.sr-trace-wrap');
+      const masks=async fraction=>{
+        const anchor=scrollY+trace.getBoundingClientRect().top;
+        scrollTo({top:Math.round(anchor-innerHeight*fraction),behavior:'instant'});
+        await frame();
+        return [...trace.querySelectorAll('[data-trace]')].map(path=>getComputedStyle(path).maskPosition);
+      };
+      const chartFirst=await masks(.88);
+      const chartLast=await masks(.32);
+      return {first,middle,last,reverse,settledStyle,chartFirst,chartLast};
     });
-    assert.notDeepEqual(report.first,report.middle);
-    assert.notDeepEqual(report.middle,report.last);
+    assert(report.first[0]>report.first[1]&&report.first[2]===0,JSON.stringify(report));
+    assert(report.middle[0]>report.middle[1]&&report.middle[1]>report.middle[2],JSON.stringify(report));
+    assert.deepEqual(report.last.slice(0,4),[1,1,1,1]);
     assert.deepEqual(report.middle,report.reverse);
-    assert(report.middle.some(([position,alpha])=>alpha>.76 && position!=='100% 50%'),JSON.stringify(report));
+    assert.equal(report.settledStyle,'1');
+    assert.notDeepEqual(report.chartFirst,report.chartLast);
+    console.log(`PASS section focus ${label}: phased heading, description and readings, stable completion and reverse order`);
 
     await page.emulateMedia({reducedMotion:'reduce'});
     await page.waitForFunction(()=>!document.body.classList.contains('sr-motion'));
-    assert.equal(await page.locator('#log-gauges .gauge svg').first().evaluate(node=>getComputedStyle(node).animationName),'none');
+    assert.equal(await page.locator('main[data-sr-focus-live]').count(),0);
+    assert.equal(await page.locator('#log-gauges .gauge svg').first().evaluate(node=>getComputedStyle(node).scale),'none');
     await page.evaluate(async ()=>{
       const target=document.getElementById('story');
       scrollTo({top:scrollY+target.getBoundingClientRect().top-innerHeight*.59,behavior:'instant'});
       await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     });
     assert.equal(await page.locator('.sr-scene-enter,.sr-scene-exit,.sr-scene-trailing').count(),0);
-    assert.equal(await page.locator('#story .ig-story-heading').evaluate(node=>getComputedStyle(node).translate),'none');
+    assert.equal(await page.locator('#ig-story-title').evaluate(node=>getComputedStyle(node).translate),'none');
     assert(await button(page,'log-record').isEnabled());
     console.log(`PASS B ${label}: reversible scene layers, phased content motion and readable reduced-motion controls`);
 

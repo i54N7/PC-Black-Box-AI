@@ -297,89 +297,61 @@ body:not([data-overview]) .dual-intelligence { border-block-start-color: transpa
 .sr-motion:not(.workspace-open) .sr-scene-trailing { z-index: 1; translate: 0 var(--sr-trailing-shift); }
 .sr-motion:not(.workspace-open) .l03-original[data-sr-tail] > .sr-scene-trailing {
   transform-origin: center bottom;
-  scale: calc(1 - .027 * var(--sr-recede));
+  scale: calc(1 - .043 * var(--sr-recede));
 }
 .sr-motion:not(.workspace-open) .sr-scene-trailing :is(.intro,.ig-story-heading,.story-intro,.story-content) {
-  opacity: calc(1 - .12 * var(--sr-recede,0));
+  opacity: calc(1 - .055 * var(--sr-recede,0));
 }
 .sr-motion:not(.workspace-open) .dual-origin.sr-scene-exit .ig-hero-light {
   z-index: 0; translate: 0 var(--sr-scene-lag);
   opacity: calc(1 - .12 * var(--sr-recede));
   mask-image: linear-gradient(#000 calc(100% - 18% * var(--sr-recede)),transparent);
 }
-/* Native view timelines drive the contents independently of chapter handoffs. */
+/* One scroll sequence per reading block. Text stays at its normal contrast and
+   controls stay in flow while their associated readings move into focus. */
 @media (prefers-reduced-motion: no-preference) {
-  @supports (animation-timeline: view()) {
-    .sr-motion:not(.workspace-open) :is(
-      .ig-story-heading h2, .ig-chapter-copy h3, .dual-intelligence-copy h2, .dual-product-inner h2,
-      .l03-original :is(.story-intro h3,.replay-box > h2)
-    ) {
-      animation: sr-title-arrive linear both;
-      animation-timeline: view(block 5% 12%); animation-range: entry 0% cover 36%;
-    }
-    .sr-motion:not(.workspace-open) :is(
-      .ig-story-heading p, .ig-chapter-copy p, .dual-intelligence-copy > p, .dual-product-inner > p,
-      .l03-original :is(.story-intro > p,.story-intro > ul,.section-note,#fields > div,#alert-list li)
-    ) {
-      animation: sr-content-arrive linear both;
-      animation-timeline: view(block 5% 11%); animation-range: entry 12% cover 44%;
-    }
-    .sr-motion:not(.workspace-open) :is(.sr-trace-wrap,.l03-original .replay-chart) {
-      view-timeline: --trace block;
-    }
-    .sr-motion:not(.workspace-open) :is(.sr-trace [data-trace],.l03-original .replay-chart svg) {
-      mask-image: linear-gradient(90deg,#000 56%,#0006 65%);
-      mask-size: 200% 100%; mask-repeat: no-repeat;
-      animation: sr-trace-arrive linear both;
-      animation-timeline: --trace; animation-range: entry 8% cover 52%;
-    }
-    .sr-motion:not(.workspace-open) .sr-trace [data-trace="gpu"] { animation-range: entry 17% cover 55%; }
-    .sr-motion:not(.workspace-open) .sr-trace [data-trace="ram"] { animation-range: entry 25% cover 58%; }
-    .sr-motion:not(.workspace-open) .dual-product-entry { view-timeline: --product-arrival block; }
-    .sr-motion:not(.workspace-open) .dual-product-inner :is(h2,p) {
-      animation-timeline: --product-arrival; animation-range: entry 8% entry 78%;
-    }
-
-    .sr-motion:not(.workspace-open) :is(.l03-original #log-gauges .gauge svg,.ig-dial-orbit,.ig-dial-scale) {
-      animation: sr-instrument-arrive linear both;
-      animation-timeline: view(block 5% 9%); animation-range: entry 7% cover 39%;
-    }
-    .sr-motion:not(.workspace-open) :is(
-      .sr-readout output,.ig-replay-dial output,.l03-original :is(.gauge strong,.replay-metrics > div)
-    ) {
-      animation: sr-value-arrive linear both;
-      animation-timeline: view(block 5% 10%); animation-range: entry 19% cover 48%;
-    }
+  body:not(.workspace-open) main[data-sr-focus-live] {
+    --sr-inline: 1;
+    --sr-heading-travel: clamp(.58rem,1.15vw,1.55rem);
   }
+  :root[dir="rtl"] body:not(.workspace-open) main[data-sr-focus-live] { --sr-inline: -1; }
+  main[data-sr-focus-live] [data-sr-focus-role="heading"] {
+    translate: calc(var(--sr-inline) * var(--sr-heading-travel) * (1 - var(--sr-heading,1) - .32 * var(--sr-departure,0))) 0;
+  }
+  main[data-sr-focus-live] [data-sr-focus-role="copy"] {
+    translate: calc(var(--sr-inline) * .58rem * (1 - var(--sr-copy,1))) calc(.27rem * (1 - var(--sr-copy,1)));
+  }
+  main[data-sr-focus-live] :is([data-sr-focus-role="visual"],[data-sr-focus-role="values"]) {
+    --sr-arrival: var(--sr-visual,1);
+    translate: 0 calc(.4rem * (1 - var(--sr-arrival)));
+  }
+  main[data-sr-focus-live] [data-sr-focus-role="values"] { --sr-arrival: var(--sr-values,1); }
+  main[data-sr-focus-live] :is(#alert-list,#diagnostic,#fields,.table-wrap thead)[data-sr-focus-role] {
+    translate: none;
+  }
+  main[data-sr-focus-live] :is(.ig-dial-scale,.ig-dial-orbit,.log-gauges svg,.dual-saker-logo,.ig-saker-mark img) {
+    scale: calc(.88 + .12 * var(--sr-visual,1));
+    opacity: calc(.8 + .2 * var(--sr-focus,1));
+  }
+  main[data-sr-focus-live] :is(.sr-trace [data-trace],.replay-chart svg) {
+    --sr-trace-phase: var(--sr-visual,1);
+    translate: none;
+    mask-image: linear-gradient(90deg,#000 54%,#0009 66%);
+    mask-size: 200% 100%; mask-repeat: no-repeat;
+    mask-position: calc((1 - var(--sr-trace-phase)) * 100%) center;
+  }
+  main[data-sr-focus-live] .sr-trace [data-trace="gpu"] { --sr-trace-phase: calc(var(--sr-visual,1) * var(--sr-visual,1)); }
+  main[data-sr-focus-live] .sr-trace [data-trace="ram"] { --sr-trace-phase: calc(var(--sr-visual,1) * var(--sr-visual,1) * var(--sr-visual,1)); }
+  main[data-sr-focus-live] .sr-trace-grid { translate: none; opacity: calc(.72 + .28 * var(--sr-focus,1)); }
+  main[data-sr-focus-live] :is(.dual-index,.field-list > div,.table-wrap th,.replay-actions button) {
+    border-color: color-mix(in srgb,var(--line,var(--bba-line)) 85%,var(--bba-accent) calc(var(--sr-focus,0) * 15%));
+  }
+  main[data-sr-focus-live] :is(#diagnostic,#alert-list)[data-sr-focus-role] > p {
+    translate: 0 calc(.35rem * (1 - var(--sr-values,1)));
+  }
+  main[data-sr-focus-live] [data-sr-focus-track]:focus-within :is(.sr-trace [data-trace],.replay-chart svg) { mask-image: none; }
+  main[data-sr-focus-live] [data-sr-focus-track]:focus-within [data-sr-focus-role] { translate: none; }
 }
-/* These copy pairs have tighter type spacing than a scene-sized heading. */
-.sr-motion:not(.workspace-open) :is(.dual-intelligence-copy,.dual-product-inner) {
-  --sr-title-shift: .75rem; --sr-copy-shift: .7rem;
-}
-.sr-motion:not(.workspace-open) :is(.ig-chapter-copy,.l03-original .replay-box) {
-  --sr-title-shift: .4rem; --sr-copy-shift: .62rem;
-}
-@keyframes sr-title-arrive {
-  from { opacity: .54; transform: translateY(var(--sr-title-shift,clamp(1.35rem,4.25svh,2.9rem))); }
-  to { opacity: 1; transform: none; }
-}
-@keyframes sr-content-arrive {
-  from { opacity: .57; transform: translateY(var(--sr-copy-shift,clamp(.85rem,2.9svh,1.9rem))); }
-  to { opacity: 1; transform: none; }
-}
-@keyframes sr-trace-arrive {
-  from { opacity: .76; mask-position: right center; }
-  to { opacity: 1; mask-position: left center; }
-}
-@keyframes sr-instrument-arrive {
-  from { opacity: .51; scale: .76; }
-  to { opacity: 1; scale: 1; }
-}
-@keyframes sr-value-arrive {
-  from { opacity: .64; transform: translateY(.9rem); }
-  to { opacity: 1; transform: none; }
-}
-
 /* The document owns vertical scrolling in both the public site and workspace. */
 html:has(body.workspace-open) { scroll-padding-block-start: calc(var(--workspace-header-height,4.2rem) + .5rem); }
 @media (min-width: 60rem) and (min-height: 52rem) {

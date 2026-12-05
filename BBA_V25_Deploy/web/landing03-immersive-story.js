@@ -40,11 +40,9 @@
   };
   let selected = 0;
   let renderState = {};
-  let chapterAnimation;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
   function show(index, focus = false) {
-    const changed = selected !== index;
     selected = index;
     for (const [position, tab] of tabs.entries()) {
       const active = index === position;
@@ -54,13 +52,6 @@
     }
     story.dataset.chapter = String(index);
     if (focus) tabs[index].focus({preventScroll:true});
-    if (changed && document.body.classList.contains('sr-motion')) {
-      chapterAnimation?.cancel();
-      chapterAnimation = panels[index].animate([
-        { transform:'translateY(12px)', clipPath:'inset(0 0 13% 0)' },
-        { transform:'none', clipPath:'inset(0)' },
-      ], {duration:390, easing:'cubic-bezier(.2,.8,.2,1)'});
-    }
   }
 
   for (const [index, tab] of tabs.entries()) {
@@ -97,13 +88,14 @@
     const section = document.querySelector(link.hash);
     const frame = section.querySelector(':scope > .sr-frame');
     const tail = document.querySelector('[data-sr-tail="' + section.id + '"]');
-    return {
-      link, section, frame, tail,
-      lead: frame.firstElementChild.classList.contains('dual-product-lines') ? frame.querySelector('.dual-overline') : frame.firstElementChild,
-      lastPart: tail?.lastElementChild,
-    };
+    return {link, section, frame, tail, lastPart:tail?.lastElementChild};
   });
+  const main = document.querySelector('main');
   const clamp = value => Math.min(1, Math.max(0, value));
+  const smooth = value => {
+    const t = clamp(value);
+    return t * t * (3 - 2 * t);
+  };
   let pendingFrame = 0;
   let handoff;
 
@@ -115,94 +107,149 @@
     handoff = undefined;
   }
 
-  function paintHandoff(bounds, scrollRange) {
-    // Only the original scene contents move. Sections remain stable document anchors
-    // for native scrolling, the chapter rail, and view timelines inside each scene.
+  function paintHandoff(bounds, scrollRange, y) {
+    // A bounded runway around each neutral section anchor. The normal flow
+    // supplies the whole runway; there is no pinned content or spacer.
     const height = innerHeight;
     const center = height * .59;
     for (let index = 1; index < bounds.length; index++) {
       const top = bounds[index].top;
-      const availableBefore = top - bounds[index - 1].top;
-      const availableAfter = index + 1 < bounds.length ? bounds[index + 1].top - top : Infinity;
-      const half = Math.min(height * .28, availableBefore * .46, availableAfter * .46);
-      const start = index === 1 ? Math.min(center + half, top + scrollY - 8) : center + half;
-      const end = index === bounds.length - 1 ? Math.max(center - half, top + scrollY - scrollRange + 24) : center - half;
-      if (top < start && top > end) {
-        paintBoundary(index, (start - top) / (start - end), start - end, bounds[index - 1]);
-        return;
-      }
+      const before = top - bounds[index - 1].top;
+      const after = index + 1 < bounds.length ? bounds[index + 1].top - top : Infinity;
+      const half = Math.min(height * .4, before * .47, after * .47);
+      const start = index === 1 ? Math.min(center + half, top + y - 8) : center + half;
+      const end = index === bounds.length - 1 ? Math.max(center - half, top + y - scrollRange + 24) : center - half;
+      const distance = start - end;
+      if (top >= start || top <= end) continue;
+      scrubBoundary(index, (start - top) / distance, distance, bounds[index - 1].top);
+      return;
     }
     clearHandoff();
   }
 
-  function flowTop(node) {
-    // offset geometry excludes both the handoff transform and local view animations.
-    let top = 0;
-    for (let element = node; element; element = element.offsetParent) {
-      top += element.offsetTop + (element.offsetParent?.clientTop ?? 0);
-    }
-    return top;
-  }
-
-  function paintBoundary(index, phase, distance, previous) {
+  function scrubBoundary(index, phase, distance, previousTop) {
     const incoming = chapters[index];
     const outgoing = chapters[index - 1];
-    const tailVisible = outgoing.lastPart && !outgoing.tail.hidden;
-    const outgoingFrame = tailVisible ? outgoing.lastPart : outgoing.frame;
+    const outgoingFrame = outgoing.lastPart && !outgoing.tail.hidden ? outgoing.lastPart : outgoing.frame;
     if (handoff?.incoming !== incoming || handoff.outgoingFrame !== outgoingFrame) {
       clearHandoff();
-      handoff = {
-        incoming, outgoing, outgoingFrame,
-        visibleEnd: tailVisible
-          ? [...outgoingFrame.children]
-          : outgoing.section.id === 'origin' ? [outgoing.lead] : [outgoing.frame],
-      };
+      handoff = {incoming, outgoing, outgoingFrame};
+      incoming.section.classList.add('sr-scene-enter');
+      outgoing.section.classList.add('sr-scene-exit');
+      outgoingFrame.classList.add('sr-scene-trailing');
     }
 
-    const first = flowTop(incoming.lead);
-    const last = Math.max(...handoff.visibleEnd.map(node => flowTop(node) + node.offsetHeight));
-    const mix = Math.sin(Math.PI * phase);
-    // Reserve clearance for the real content. Early entry uses the unused space
-    // below the seam, then the leading composition moves ahead of native scroll.
-    const travel = Math.min(distance * .19, innerWidth * .155, Math.max(0, (first - last - 20) / 1.46));
-    const approach = distance * .075 * Math.max(0, Math.sin(phase * 2 * Math.PI));
-    const lead = approach - travel * mix;
-    const trailing = travel * mix * .46;
-    const lag = index === 1 ? Math.min(trailing, Math.max(0, -previous.top)) : trailing;
+    // Both live compositions share an eased trajectory: first hold, then release.
+    // Their separation is always nonnegative, so their original reading order
+    // is preserved even when an instrument or a translated title is taller.
+    const clock = phase + .15 * Math.sin(Math.PI * phase);
+    const envelope = Math.sin(Math.PI * phase);
+    const eased = Math.sin(Math.PI * clock);
+    const drift = distance * .14 * eased * Math.sin(2 * Math.PI * clock);
+    const separation = distance * .045 * eased ** 2;
+    const leadingY = drift + separation * .64;
+    const trailingY = drift - separation * .36;
+    const imageY = index === 1 ? Math.min(trailingY, Math.max(0, -previousTop)) : trailingY;
+    incoming.section.style.setProperty('--sr-entry-shift', leadingY + 'px');
+    incoming.section.style.setProperty('--sr-seam-feather', (Math.max(0, leadingY) + distance * .24 * envelope) + 'px');
+    incoming.section.style.setProperty('--sr-surface-extend', Math.max(0, -leadingY) + 'px');
+    outgoing.section.style.setProperty('--sr-recede', envelope);
+    outgoing.section.style.setProperty('--sr-scene-lag', imageY + 'px');
+    outgoing.section.style.setProperty('--sr-outgoing-feather', distance * .15 * envelope + 'px');
+    outgoingFrame.style.setProperty('--sr-trailing-shift', trailingY + 'px');
+    outgoingFrame.style.setProperty('--sr-recede', envelope);
+  }
 
-    incoming.section.style.setProperty('--sr-entry-shift', lead + 'px');
-    incoming.section.style.setProperty('--sr-seam-feather', Math.max(0,approach + distance * .22 * mix) + 'px');
-    incoming.section.style.setProperty('--sr-surface-extend', Math.max(0,-lead) + 'px');
-    outgoing.section.style.setProperty('--sr-recede', mix);
-    outgoingFrame.style.setProperty('--sr-trailing-shift', lag + 'px');
-    outgoingFrame.style.setProperty('--sr-recede', mix);
-    outgoing.section.style.setProperty('--sr-scene-lag', lag + 'px');
-    outgoing.section.style.setProperty('--sr-outgoing-feather', distance * .13 * mix + 'px');
-    incoming.section.classList.add('sr-scene-enter');
-    outgoing.section.classList.add('sr-scene-exit');
-    outgoingFrame.classList.add('sr-scene-trailing');
+  // Each row attaches phases to existing elements, without creating another
+  // scene, changing reading order, or moving any form control independently.
+  const focusTracks = [
+    ['origin','#origin .intro','h1','[data-hero="summary"]','.eyebrow',''],
+    ['data','#story .ig-story-heading','h2',':scope > p','.dual-overline',''],
+    ['trace','#ig-record .sr-instrument','[data-instrument="title"]','[data-instrument="source"]','.sr-trace [data-trace],.sr-trace-grid','.sr-readout output'],
+    ['record','#ig-record .ig-chapter-copy','h3','p','',''],
+    ['replay-tab','#ig-replay','h3','.ig-chapter-copy p','.ig-dial-scale,.ig-dial-orbit','output'],
+    ['investigate','#ig-evidence','h3','.ig-chapter-copy p','.ig-saker-mark img',''],
+    ['logs','#logs .story-intro','h3','.section-explain','.explain-list','.section-note'],
+    ['readings','#logs .story-content','h2','.log-live .sub','.log-gauges svg','.log-gauges strong'],
+    ['log-table','#logs .table-wrap','','','',''],
+    ['alerts','#alerts .story-intro','h3','.section-explain','.explain-list','.section-note'],
+    ['alert-status','#alerts .story-content','h2','.section-note','','#alert-list'],
+    ['intelligence','#intelligence .dual-intelligence-copy','h2','p:not(.dual-overline)','.dual-saker-logo,.dual-overline',''],
+    ['incident','#incident-replay',':scope > h2','.sub[data-key="replayHint"]','.eyebrow','#replay-storage'],
+    ['replay-record','#replay-detail','#replay-source','','.replay-chart svg','.replay-metrics,#replay-time'],
+    ['report','#replay-detail .readout','h3','[data-key="replayEvidence"]','','#replay-analysis,#replay-point-analysis'],
+    ['report-tools','#replay-detail .replay-actions','','','',''],
+    ['diagnostics','#assistant .story-intro','h3','.section-explain','.explain-list','.section-note'],
+    ['diagnostic-reading','#assistant .story-content','[data-key="scenarioLabel"]','[data-key="rulesNote"]','','#diagnostic'],
+    ['privacy','#privacy .story-intro','h3','.section-explain','.explain-list','.section-note'],
+    ['fields','#privacy .story-content',':scope > h2','','',''],
+    ['field-readings','#fields','','','',''],
+    ['boundaries','#privacy .story-content .readout','h2','p','',''],
+    ['product','#product-entry .dual-product-inner','h2','p:not(.dual-overline)','.dual-overline',''],
+    ['footer','.sr-footer','strong','p','',''],
+  ].flatMap(([name, selector, heading, copy, visual, values]) => {
+    const node = document.querySelector(selector);
+    if (!node) return [];
+    node.dataset.srFocusTrack = name;
+    for (const [role, match] of Object.entries({heading, copy, visual, values})) {
+      if (!match) continue;
+      for (const element of node.querySelectorAll(match)) element.dataset.srFocusRole = role;
+    }
+    return [{node, previous:''}];
+  });
+
+  function paintFocus(y, scrollRange) {
+    const height = innerHeight;
+    const remaining = scrollRange - y;
+    // Read all live positions before applying phase styles to child visuals.
+    const boxes = focusTracks.map(({node}) => node.getBoundingClientRect());
+    for (const [index, track] of focusTracks.entries()) {
+      const {top, bottom, height:span} = boxes[index];
+      if (!span) continue;
+      const finalTop = top - remaining;
+      const start = Math.max(height * .965, finalTop + height * .12);
+      const settle = Math.max(start - Math.min(height * .53, Math.max(height * .29, span * .76)), finalTop + 2);
+      const arrival = clamp((start - top) / (start - settle));
+      const departure = smooth((height * .29 - bottom) / (height * .26));
+      const phases = [
+        smooth(arrival / .55),
+        smooth((arrival - .19) / .59),
+        smooth((arrival - .39) / .61),
+        smooth((arrival - .54) / .46),
+        arrival * (1 - departure),
+        departure,
+      ].map(value => value.toFixed(3));
+      const key = phases.join(',');
+      if (track.previous === key) continue;
+      track.previous = key;
+      for (const [phase, value] of ['heading','copy','visual','values','focus','departure'].map((name, i) => [name, phases[i]])) {
+        track.node.style.setProperty('--sr-' + phase, value);
+      }
+    }
   }
 
   function paintProgress() {
     pendingFrame = 0;
     if (document.body.classList.contains('workspace-open')) {
+      main.removeAttribute('data-sr-focus-live');
       clearHandoff();
       return;
     }
-    const threshold = Math.min(innerHeight * .24, 192);
+    const focusLine = Math.min(innerHeight * .24,192);
     const scrollRange = document.documentElement.scrollHeight - innerHeight;
+    const y = scrollY;
     const bounds = chapters.map(item => item.section.getBoundingClientRect());
-    const fraction = scrollRange > 0 ? clamp(scrollY / scrollRange) : 0;
+    const fraction = scrollRange > 0 ? clamp(y / scrollRange) : 0;
     progress.value = fraction * progress.max;
     rail.style.setProperty('--sr-progress-position', `${fraction * 100}%`);
-    if (!reduced.matches && document.body.classList.contains('sr-motion') && !document.body.hasAttribute('data-overview')) {
-      paintHandoff(bounds, scrollRange);
-    } else {
-      clearHandoff();
-    }
+    const moving = !reduced.matches && document.body.classList.contains('sr-motion');
+    if (moving && !document.body.hasAttribute('data-overview')) paintHandoff(bounds, scrollRange, y);
+    else clearHandoff();
+    main.toggleAttribute('data-sr-focus-live', moving);
+    if (moving) paintFocus(y, scrollRange);
     let active = chapters[0];
     for (const [index, item] of chapters.entries()) {
-      if (bounds[index].top <= threshold) active = item;
+      if (bounds[index].top <= focusLine) active = item;
     }
     if (scrollRange > 0 && scrollY >= scrollRange - 2) active = chapters.at(-1);
     if (active.link.getAttribute('aria-current') !== 'location') {
@@ -221,7 +268,8 @@
   window.addEventListener('resize', scheduleProgress, {passive:true});
   reduced.addEventListener('change', scheduleProgress);
   const observer = new ResizeObserver(scheduleProgress);
-  observer.observe(document.querySelector('main'));
+  observer.observe(main);
+  for (const {node} of focusTracks) observer.observe(node);
   for (const {section} of chapters) observer.observe(section);
   observer.observe(rail);
   document.addEventListener('bba:cockpit-render', scheduleProgress);
@@ -278,7 +326,6 @@
     renderState = detail;
     localize();
   });
-  reduced.addEventListener('change', () => { if (reduced.matches) chapterAnimation?.cancel(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) chapterAnimation?.cancel(); });
+  document.addEventListener('visibilitychange', scheduleProgress);
   localize();
 })();
