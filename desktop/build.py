@@ -9,7 +9,7 @@ import subprocess
 import sys
 from zipfile import ZipFile
 
-from build_frontend import ROOT, prepare, write_icon
+from build_frontend import ROOT, prepare, write_brand_icon
 
 
 PYTHON_SHA256 = "76f238f606250c87c6beac75dccd35ee99070a13490555936abb6cb64ecce3d0"
@@ -21,7 +21,7 @@ def package(archive, embedded, deploy, output, cargo, dotnet):
     if output.exists() and any(output.iterdir()):
         raise ValueError("Build into an empty output directory")
     prepare(archive, deploy)
-    write_icon(ROOT / "frontend" / "bba-icon.png", ROOT / "src-tauri" / "icons" / "icon.ico")
+    write_brand_icon(deploy, ROOT / "src-tauri" / "icons" / "icon.ico")
     cargo_home = Path(os.environ.get("CARGO_HOME", Path.home() / ".cargo")).resolve()
     rust_flags = [f"--remap-path-prefix={ROOT}=bba-desktop",
                   f"--remap-path-prefix={cargo_home}=cargo-cache"]
