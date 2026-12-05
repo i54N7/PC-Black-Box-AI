@@ -9,6 +9,7 @@
     <DebugSymbols Condition="'$(Configuration)' == 'Release'">false</DebugSymbols>
   </PropertyGroup>
   <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.StartupHookProvider.IsSupported" Value="false" />
     <PackageReference Include="LibreHardwareMonitorLib" Version="[0.9.6]" />
     <PackageReference Include="System.Management" Version="[10.0.13]" />
   </ItemGroup>
