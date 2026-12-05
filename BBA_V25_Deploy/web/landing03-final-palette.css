@@ -174,3 +174,65 @@ html[data-bba-accent="amethyst"] #l03-root:not(.workspace-open) {
   #l03-root:not(.workspace-open) {--bba-glass-shadow:none;}
   html[data-bba-accent="amethyst"] #l03-root:not(.workspace-open) {--bba-glass-shadow:none;}
 }
+
+/* Recorder material: camera-space lighting from Flight Deck, not a baked
+   texture. Keep the original ten-face geometry and falcon artwork intact. */
+#l03-root.fd-enabled .fd-model {
+  --fd-metal-dark:#111e2a;--fd-metal-mid:#4c6575;
+  --fd-metal-edge:#a3d7e4;--fd-reflection-rgb:225 249 255;
+  --fd-tint-rgb:102 218 243;--fd-glass-dark:#04121d;--fd-glass-mid:#204e63;
+}
+html[data-bba-accent="amethyst"] #l03-root.fd-enabled .fd-model {
+  --fd-metal-dark:#1b1428;--fd-metal-mid:#645279;
+  --fd-metal-edge:#d7b9f8;--fd-reflection-rgb:250 233 255;
+  --fd-tint-rgb:192 143 250;--fd-glass-dark:#140e20;--fd-glass-mid:#4b326b;
+}
+#l03-root.fd-enabled .fd-model .fd-face,
+html[data-bba-accent="amethyst"] #l03-root.fd-enabled .fd-model .fd-face {
+  background:
+    radial-gradient(ellipse 75% 95% at var(--fd-spec-x,34%) var(--fd-spec-y,24%),
+      rgb(var(--fd-reflection-rgb) / calc(var(--fd-spec,.25)*.65)),transparent 78%),
+    linear-gradient(var(--fd-light-angle,135deg),
+      rgb(var(--fd-reflection-rgb) / .12),transparent 40%,
+      rgb(0 0 0 / .18) 68%,rgb(var(--fd-tint-rgb) / calc(var(--fd-rim,.25)*.27))),
+    color-mix(in srgb,var(--fd-metal-mid) var(--fd-lit,48%),var(--fd-metal-dark));
+  border-color:color-mix(in srgb,var(--fd-metal-edge) 48%,transparent);
+  box-shadow:inset 0 1px 1px rgb(var(--fd-reflection-rgb) / calc(.14 + var(--fd-rim,.25)*.55)),
+    inset 1px 0 1px rgb(var(--fd-reflection-rgb) / .14),
+    inset 0 -3px 7px #0006,inset -1px 0 1px #0008;
+}
+#l03-root.fd-enabled .fd-model .fd-face:is(.fd-bevel-tr,.fd-bevel-br,.fd-bevel-bl,.fd-bevel-tl) {
+  background:
+    linear-gradient(90deg,rgb(var(--fd-reflection-rgb) / calc(.18 + var(--fd-rim,.25)*.57)) 0%,transparent 13%,
+      rgb(var(--fd-reflection-rgb) / var(--fd-spec,.25)) 45%,transparent 86%,rgb(var(--fd-tint-rgb) / .3) 100%),
+    color-mix(in srgb,var(--fd-metal-mid) var(--fd-lit,48%),var(--fd-metal-dark));
+}
+#l03-root.fd-enabled .fd-model .fd-display,
+html[data-bba-accent="amethyst"] #l03-root.fd-enabled .fd-model .fd-display {
+  position:relative;isolation:isolate;overflow:hidden;
+  border-color:color-mix(in srgb,var(--fd-metal-edge) 70%,transparent);
+  background:radial-gradient(ellipse at 50% 34%,var(--fd-glass-mid),var(--fd-glass-dark) 75%);
+  box-shadow:inset 0 0 0 3px #030711bb,inset 0 1px 2px rgb(var(--fd-reflection-rgb) / .6),
+    inset 0 -1px 3px rgb(var(--fd-tint-rgb) / .45),inset 0 0 20px rgb(var(--fd-tint-rgb) / .14);
+}
+#l03-root.fd-enabled .fd-model .fd-display::after {
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:
+    radial-gradient(ellipse 70% 55% at var(--fd-glass-x,35%) var(--fd-glass-y,24%),
+      rgb(var(--fd-reflection-rgb) / .55),transparent 75%),
+    linear-gradient(var(--fd-glass-angle,145deg),rgb(var(--fd-reflection-rgb) / .55) 0%,
+      rgb(var(--fd-reflection-rgb) / .1) 31%,transparent 34%,transparent 68%,
+      rgb(var(--fd-tint-rgb) / .22) 100%);
+  opacity:var(--fd-glass-spec,.2);
+}
+#l03-root.fd-enabled .fd-model .fd-falcon {
+  box-shadow:0 0 0 1px rgb(var(--fd-tint-rgb) / .45),0 0 18px rgb(var(--fd-tint-rgb) / calc(var(--fd-emissive,.8)*.5));
+}
+#l03-root.fd-enabled .fd-model .fd-vents i {
+  background:linear-gradient(180deg,#03080ebf,#080a12);
+  box-shadow:inset 0 2px 3px #000b,0 1px rgb(var(--fd-reflection-rgb) / .18);
+}
+#l03-root.fd-enabled .fd-model .fd-top-plate i {
+  background:linear-gradient(135deg,rgb(var(--fd-reflection-rgb) / .7),var(--fd-metal-mid) 45%,var(--fd-metal-dark));
+  border-color:color-mix(in srgb,var(--fd-metal-edge) 55%,transparent);
+}
