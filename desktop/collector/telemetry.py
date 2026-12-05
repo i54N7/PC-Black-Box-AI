@@ -223,3 +223,72 @@ class Collector:
                        "sensor_bridge": "available" if supplemental else "unavailable",
                        "latency_ms": round((time.perf_counter() - tick) * 1000, 2)},
         }
+
+
+class ProcessSampler:
+    """Demand-driven, read-only process snapshots; never stored in the archive."""
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._running = False
+        self._last_start = -100.0
+        self._previous = {}
+        self._result = {"timestamp": None, "total": 0, "rows": []}
+
+    def snapshot(self):
+        with self._lock:
+            now = time.monotonic()
+            if not self._running and now - self._last_start >= 2.0:
+                self._running = True
+                self._last_start = now
+                threading.Thread(target=self._scan, daemon=True).start()
+            return self._result
+
+    def _scan(self):
+        try:
+            now = time.monotonic()
+            logical = psutil.cpu_count() or 1
+            previous, current, rows = self._previous, {}, []
+            # Fresh process objects avoid reuse of a cached PID after exit.
+            psutil.process_iter.cache_clear()
+            for proc in psutil.process_iter(["pid", "name", "create_time", "cpu_times", "memory_info"], ad_value=None):
+                try:
+                    data = proc.info
+                    pid = data["pid"]
+                    name = label(data["name"])
+                    if name is None or not 0 <= pid <= 0xffffffff:
+                        continue
+                    name = name[:72]
+                    key = (pid, data["create_time"])
+                    times = data["cpu_times"]
+                    cpu = None
+                    if times is not None and key[1] is not None:
+                        total = times.user + times.system
+                        current[key] = (now, total)
+                        prior = previous.get(key)
+                        if prior and .5 <= now - prior[0] <= 12 and total >= prior[1]:
+                            cpu = round(min(100.0, (total - prior[1]) * 100 / ((now - prior[0]) * logical)), 2)
+                    memory = data["memory_info"]
+                    ram = memory.rss if memory is not None else None
+                    rows.append({"pid": pid, "name": name, "cpu": cpu, "ram_bytes": ram})
+                except (psutil.Error, OSError, ValueError, TypeError, AttributeError):
+                    continue
+            self._previous = current
+            # Limit the IPC response, prioritizing both busy and memory-heavy processes.
+            ranked = sorted(rows, key=lambda r: (-(r["cpu"] or 0), -(r["ram_bytes"] or 0), r["pid"]))
+            memory_ranked = sorted(rows, key=lambda r: (-(r["ram_bytes"] or 0), r["pid"]))
+            chosen = {}
+            for a, b in zip(ranked, memory_ranked):
+                for row in (a, b):
+                    if len(chosen) < 100:
+                        chosen[row["pid"]] = row
+                if len(chosen) >= 100:
+                    break
+            result = {"timestamp": utc_now(), "total": len(rows), "rows": list(chosen.values())}
+            with self._lock:
+                self._result = result
+        except (psutil.Error, OSError, RuntimeError, ValueError, AttributeError):
+            with self._lock:
+                self._result = {"timestamp": None, "total": 0, "rows": []}
+        finally:
+            with self._lock:
+                self._running = False
