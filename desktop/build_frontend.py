@@ -230,6 +230,8 @@ def prepare(archive, deploy):
         files[name] = (ROOT / "frontend" / name).read_bytes()
     # The shared SAKER evidence renderer references this approved path.
     files["landing-03/saker-official.jpg"] = files["saker-official.jpg"]
+    for name in ("bba-brand-banner.png", "saker-brand-banner.png"):
+        files["landing-03/" + name] = files[name]
     target = ROOT / "dist"
     (target / "workspaces.js").unlink(missing_ok=True)
     for name, data in files.items():
