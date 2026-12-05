@@ -65,3 +65,26 @@ def application(env, start):
     except Exception:
         return reply('503 Service Unavailable',{'error':'model unavailable'},extra=session_headers)
     finally: SLOTS.release()
+
+
+# The approved public bundle is generated separately from the private design archive.
+# Keep existing API routes and legacy behavior unchanged when no release is installed.
+legacy_application = application
+RELEASE_BUNDLE = Path(__file__).with_name('landing03-release.zip')
+
+from functools import lru_cache
+
+
+@lru_cache(maxsize=1)
+def release_application():
+    from web_release import production_app
+    return production_app(legacy_application)
+
+
+def application(env, start):
+    path = env.get('PATH_INFO', '')
+    if (env.get('REQUEST_METHOD') in ('GET', 'HEAD')
+            and (path in ('/', '/index.html', '/landing-03') or path.startswith('/landing-03/'))
+            and RELEASE_BUNDLE.is_file()):
+        return release_application()(env, start)
+    return legacy_application(env, start)
