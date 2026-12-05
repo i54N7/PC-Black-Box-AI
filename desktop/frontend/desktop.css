@@ -13,6 +13,54 @@
 .bba-desktop .desktop-gauges .bba-gauge .bba-gauge-readout b {
   font-size: clamp(.875rem,19cqi,1.9rem); white-space: nowrap;
 }
+
+/* Desktop instruments use the workspace palette. The shared dial owns geometry and motion. */
+.bba-desktop .bba-gauge {
+  --gauge-surface: var(--surface,var(--bba-surface));
+  --gauge-raised: var(--raised,var(--bba-raised));
+  --gauge-recess: var(--bg,var(--bba-canvas));
+  --gauge-line: var(--line,var(--bba-line));
+  --gauge-value: var(--ink,var(--bba-ink));
+  --gauge-label: var(--muted,var(--bba-muted));
+  --gauge-theme-accent: var(--accent,var(--bba-accent));
+  --gauge-accent: var(--gauge-status-accent,var(--gauge-metric-accent,var(--gauge-theme-accent)));
+  --gauge-warning: var(--warning,#f2be65);
+  --gauge-critical: #ef8189;
+  --gauge-glow-strength: 58%;
+  --gauge-rim: color-mix(in srgb,var(--gauge-theme-accent) 36%,var(--gauge-line));
+  --gauge-tick: color-mix(in srgb,var(--gauge-label) 79%,var(--gauge-raised));
+  --gauge-glow: color-mix(in srgb,var(--gauge-accent) var(--gauge-glow-strength),transparent);
+  --gauge-face:
+    radial-gradient(ellipse at 48% 24%,color-mix(in srgb,var(--gauge-theme-accent) 14%,transparent),transparent 64%),
+    radial-gradient(circle,var(--gauge-surface) 49%,var(--gauge-rim) 51%,var(--gauge-recess) 52%,
+      var(--gauge-raised) 67%,var(--gauge-rim) 68.5%,var(--gauge-recess) 70%,transparent 72%);
+}
+.bba-desktop.light .bba-gauge {
+  --gauge-warning: var(--warning,#79500a);
+  --gauge-critical: #a43044;
+  --gauge-glow-strength: 18%;
+}
+.bba-desktop .bba-gauge[data-gauge-metric="ram"] {
+  --gauge-metric-accent: color-mix(in srgb,var(--gauge-theme-accent) 68%,var(--gauge-value));
+}
+.bba-desktop .bba-gauge[data-gauge-metric="gpu"] {
+  --gauge-metric-accent: color-mix(in srgb,var(--gauge-theme-accent) 55%,var(--gauge-label));
+}
+.bba-desktop .bba-gauge[data-severity="warning"] { --gauge-status-accent: var(--gauge-warning); }
+.bba-desktop .bba-gauge[data-severity="critical"] { --gauge-status-accent: var(--gauge-critical); }
+.bba-desktop .bba-gauge .bba-gauge-bezel { stroke: var(--gauge-rim); }
+.bba-desktop .bba-gauge-track { stroke: color-mix(in srgb,var(--gauge-label) 55%,var(--gauge-raised)); }
+.bba-desktop .bba-gauge-ticks { stroke: var(--gauge-tick); }
+.bba-desktop .bba-gauge-ticks-major { stroke: var(--gauge-label); }
+.bba-desktop .bba-gauge-ticks-rest { stroke: var(--gauge-line); }
+.bba-desktop .bba-gauge-fill { filter: drop-shadow(0 0 2px var(--gauge-glow)); }
+.bba-desktop .bba-gauge-pointer {
+  stroke: color-mix(in srgb,var(--gauge-value) 75%,var(--gauge-accent));
+  filter: drop-shadow(0 0 4px var(--gauge-glow));
+}
+.bba-desktop .bba-gauge-readout :is(b,strong,#ig-replay-value) { color: var(--gauge-value); }
+.bba-desktop .bba-gauge-readout :is(small,#ig-replay-time) { color: var(--gauge-label); }
+
 .bba-desktop .desktop-replay-controls :is(select,input) {
   max-inline-size: 100%; font: inherit;
   border: 1px solid var(--line); border-radius: .65rem;
