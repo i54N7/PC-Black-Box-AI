@@ -402,15 +402,18 @@ const BbaDesktop = (() => {
       const settingsLink = button(copy('Recording settings','إعدادات التسجيل'), () => $('#sidebar [data-view="Settings"]')?.click());
       controls.append(settingsLink);
       facts = el('dl','','desktop-sensor-list desktop-recorder-facts');
-      host.append(controls,facts,el('p',copy('Recordings stay on this PC. Closing the window keeps recording in the system tray.',
+      host.append(facts,controls,el('p',copy('Recordings stay on this PC. Closing the window keeps recording in the system tray.',
         'التسجيلات تبقى على هالجهاز. إغلاق النافذة ما يوقف التسجيل في شريط النظام.'),'desktop-sensor-note'));
     }
     const config = state?.recording;
     const id = config?.active_session;
     const active = id != null ? recorderRows?.find(item=>item.id===id) : null;
+    const collectorAvailable = Boolean(state?.latest && issue !== 'collector_unavailable');
+    const recordingState = !config || !collectorAvailable || issue === 'storage_error' ? 'unavailable' : id != null ? 'recording' : 'stopped';
+    host.dataset.recorderState = recordingState;
     const items = [];
-    const add = (label, value, direction='auto') => {
-      const row = el('div','','desktop-sensor-row');
+    const add = (label, value, direction='auto', kind='') => {
+      const row = el('div','','desktop-sensor-row' + (kind ? ' desktop-recorder-' + kind : ''));
       const amount = el('bdi',value);
       amount.dir = direction;
       const dd = el('dd');
@@ -418,14 +421,13 @@ const BbaDesktop = (() => {
       row.append(el('dt',label),dd);
       items.push(row);
     };
-    add(copy('Recording status','حالة التسجيل'), !config ? unavailable() : id != null
-      ? copy('Recording','قيد التسجيل') : copy('Stopped','متوقف'));
-    add(copy('Collector','محرك القراءات'), state?.latest && issue !== 'collector_unavailable'
-      ? copy('Available','متاح') : unavailable());
+    add(copy('Recording status','حالة التسجيل'), issue === 'storage_error' ? copy('Storage error','خطأ تخزين') : recordingState === 'unavailable' ? unavailable() : recordingState === 'recording'
+      ? copy('Recording','قيد التسجيل') : copy('Stopped','متوقف'),'auto','status');
     add(copy('Elapsed recording time','مدة التسجيل الحالية'),
-      active && state?.latest?.timestamp ? duration(active.started_at,state.latest.timestamp) : '—','ltr');
+      recordingState === 'recording' && active && state?.latest?.timestamp ? duration(active.started_at,state.latest.timestamp) : '—','ltr','timer');
+    add(copy('Collector','محرك القراءات'), collectorAvailable ? copy('Available','متاح') : unavailable());
     add(copy('Saved samples in current recording','العينات المحفوظة في التسجيل الحالي'),
-      active ? String(active.samples) : '—','ltr');
+      recordingState === 'recording' && active ? String(active.samples) : '—','ltr');
     add(copy('Sample interval','الفاصل بين القراءات'),config ? metric(config.interval_ms/1000,' s') : '—','ltr');
     add(copy('Retention period','مدة الاحتفاظ'),config ? metric(config.retention_hours,' h') : '—','ltr');
     add(copy('Recent recordings (up to 40)','التسجيلات الأخيرة (حتى 40)'),recorderRows ? String(recorderRows.length) : '—','ltr');
