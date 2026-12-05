@@ -892,6 +892,48 @@ const BbaDesktop = (() => {
     host.append(panel);
   }
 
+  let advancedSensorTimer;
+  function mountAdvancedSensors(host){
+    const section=el('section','','desktop-advanced-sensors desktop-settings-link');
+    const info=el('div');
+    info.append(el('strong',copy('Advanced Hardware Sensors','الحساسات المتقدمة للعتاد')),
+      el('p',copy('Read CPU temperature and package power through a separate local helper. Windows will ask for administrator approval. The rest of BBA stays unprivileged.','قراءة حرارة المعالج وطاقته من جسر محلي مستقل. ويندوز بيطلب موافقة المسؤول؛ باقي BBA يشتغل بصلاحيات عادية.')));
+    const status=el('p');status.setAttribute('role','status');
+    const actions=el('div','','desktop-replay-controls');
+    const enable=button(copy('Enable advanced sensors','تفعيل الحساسات المتقدمة'),async()=>{
+      if(!confirm(copy('Allow the installed CPU sensor helper to request administrator privileges?','توافق على طلب صلاحيات المسؤول لجسر حساسات المعالج المثبت؟')))return;
+      enable.disabled=true;
+      try{paintStatus(await request('advanced_sensors_enable'));}catch{paintStatus({state:'failed'});}
+    });
+    const disable=button(copy('Disable','إيقاف'),async()=>{
+      try{paintStatus(await request('advanced_sensors_disable'));}catch{paintStatus({state:'failed'});}
+    });
+    function paintStatus(data){
+      if(!section.isConnected)return;
+      const labels={
+        off:copy('Off','متوقف'),starting:copy('Waiting for Windows approval or sensor readings…','بانتظار موافقة ويندوز أو قراءة الحساسات…'),
+        active:copy('Active — hardware readings received','شغال — وصلت قراءات الحساسات'),
+        unavailable:copy('Helper connected, sensor reading unavailable','الجسر متصل، لكن القراءة غير متاحة'),
+        not_installed:copy('Protected sensor helper is not installed. Use the official installer.','جسر الحساسات المحمي غير مثبت. استخدم المثبت الرسمي.'),
+        unprotected:copy('Helper files are not protected. Elevation blocked.','ملفات الجسر غير محمية؛ تم منع رفع الصلاحيات.'),
+        denied:copy('Administrator approval declined.','تم رفض صلاحيات المسؤول.'),
+        failed:copy('Sensor helper unavailable. Retry if needed.','جسر الحساسات غير متاح؛ جرّب مرة ثانية.')
+      };
+      status.textContent=labels[data?.state]??labels.failed;
+      enable.disabled=['starting','active','unavailable'].includes(data?.state);
+      disable.disabled=!['starting','active','unavailable'].includes(data?.state);
+    }
+    actions.append(enable,disable);section.append(info,status,actions);host.append(section);
+    paintStatus({state:'off'});
+    clearInterval(advancedSensorTimer);
+    const refresh=async()=>{
+      if(!section.isConnected){clearInterval(advancedSensorTimer);return;}
+      if(!visible())return;
+      try{paintStatus(await request('advanced_sensors_status'));}catch{}
+    };
+    refresh();advancedSensorTimer=setInterval(refresh,2000);
+  }
+
   function settings(host) {
     const configuration = state?.recording;
     const interval = el('input');
@@ -924,6 +966,7 @@ const BbaDesktop = (() => {
     notifications.id='desktop-open-notifications';notifications.dataset.view='Notifications';
     const section=el('div','','desktop-settings-link');section.append(el('strong',copy('Notifications','الإشعارات')),notifications);
     host.append(group,section);
+    mountAdvancedSensors(host);
   }
 
   let groupProcesses=true;
