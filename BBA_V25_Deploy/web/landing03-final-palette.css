@@ -119,3 +119,58 @@ html[data-bba-accent="amethyst"] #l03-root .l03-original #ai-panel:not([hidden])
   html[data-bba-accent="amethyst"] #l03-root:not(.workspace-open) {--bba-glass-panel:linear-gradient(150deg,#55436b,#382b4c,#251d37);}
   #l03-root.fd-enabled.fd-spatial:not(.workspace-open) main :is(.ig-console,.story-content,.replay-box,.fd-download-card,.dual-product-inner,.dual-intelligence-copy) {backdrop-filter:none;}
 }
+
+/* Specular edge: a thin, curved highlight, not a neon outline.
+   Reuse the existing camera's light value; no additional animation loop. */
+#l03-root:not(.workspace-open) {
+  --bba-edge-white:#f4fdff;
+  --bba-edge-tint:#a8ecff;
+  --bba-edge-shadow:inset 0 1px 1px #f1fcff9c,inset 1px 0 1px #d7f8ff38,inset 0 -1px 1px #91dbff4d,0 0 1px 1px #b7efff30,0 5px 0 -2px #122b4166,0 20px 55px #030f2260;
+}
+html[data-bba-accent="amethyst"] #l03-root:not(.workspace-open) {
+  --bba-edge-white:#fff5ff;
+  --bba-edge-tint:#dcbfff;
+  --bba-edge-shadow:inset 0 1px 1px #fff0ffad,inset 1px 0 1px #e9ceff40,inset 0 -1px 1px #cfb0ff55,0 0 1px 1px #e4cbff30,0 5px 0 -2px #281d3b66,0 20px 55px #10091f60;
+}
+#l03-root:not(.workspace-open) {
+  --bba-glass-shadow:var(--bba-edge-shadow);
+  --bba-glass-rim:color-mix(in srgb,var(--bba-edge-tint) 43%,transparent);
+}
+html[data-bba-accent="amethyst"] #l03-root:not(.workspace-open) {
+  --bba-glass-shadow:var(--bba-edge-shadow);
+  --bba-glass-rim:color-mix(in srgb,var(--bba-edge-tint) 45%,transparent);
+}
+/* Reflections are restricted to the outer 2px ring so the interior remains
+   transparent and every real control continues to receive pointer events. */
+#l03-root:not(.workspace-open) main :is(.ig-console,.story-content,.replay-box,.fd-download-card,.dual-product-inner,.dual-intelligence-copy) {
+  position:relative;
+}
+@supports (mask-composite:exclude) {
+  #l03-root:not(.workspace-open) main :is(.ig-console,.story-content,.replay-box,.fd-download-card,.dual-product-inner,.dual-intelligence-copy)::after {
+    content:"";position:absolute;inset:0;border-radius:inherit;padding:2px;
+    box-sizing:border-box;pointer-events:none;z-index:2;
+    background:conic-gradient(from -42deg at 50% 50%,
+      var(--bba-edge-white) 0deg,
+      color-mix(in srgb,var(--bba-edge-white) 85%,transparent) 24deg,
+      color-mix(in srgb,var(--bba-edge-tint) 44%,transparent) 72deg,
+      transparent 125deg,
+      color-mix(in srgb,var(--bba-edge-tint) 16%,transparent) 158deg,
+      color-mix(in srgb,var(--bba-edge-white) 80%,transparent) 184deg,
+      color-mix(in srgb,var(--bba-edge-tint) 48%,transparent) 215deg,
+      transparent 268deg,
+      color-mix(in srgb,var(--bba-edge-tint) 40%,transparent) 316deg,
+      var(--bba-edge-white) 360deg);
+    mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+    mask-composite:exclude;
+    opacity:calc(.58 + .42 * var(--fd-plane-light,.85));
+  }
+}
+/* The notification retains its semantic amber leading edge. */
+#l03-root #alert-toast {
+  box-shadow:inset 0 1px 1px #ffffffa0,inset 0 -1px 1px #ffffff28,0 0 1px 1px var(--toast-rim),0 5px 0 -2px #0d233a,0 18px 52px #020b1e88;
+}
+@media(forced-colors:active) {
+  #l03-root:not(.workspace-open) main :is(.ig-console,.story-content,.replay-box,.fd-download-card,.dual-product-inner,.dual-intelligence-copy)::after {display:none;}
+  #l03-root:not(.workspace-open) {--bba-glass-shadow:none;}
+  html[data-bba-accent="amethyst"] #l03-root:not(.workspace-open) {--bba-glass-shadow:none;}
+}
