@@ -98,3 +98,24 @@ def verify(key, session, started_at, ended_at, reason, rows, seal):
                 and hmac.compare_digest(seal["tag"], expected["tag"]))
     except (ValueError, TypeError, OverflowError, UnicodeError, RecursionError):
         return False
+
+
+def sample_tag(key, session, started_at, sequence, timestamp, gap_ms, payload):
+    """Authenticate a retained row independently of retention and page boundaries."""
+    if not isinstance(key, bytes) or len(key) != 32:
+        raise ValueError("invalid_key")
+    if gap_ms is not None:
+        _integer(gap_ms)
+    if not isinstance(payload, str) or len(payload.encode("utf-8")) > MAX_PAYLOAD_BYTES:
+        raise ValueError("invalid_payload")
+    return _mac(key, b"retained-row", [
+        _integer(session), _stamp(started_at), _integer(sequence),
+        _stamp(timestamp), gap_ms, hashlib.sha256(payload.encode("utf-8")).hexdigest()])
+
+
+def verify_sample(key, tag, *fields):
+    try:
+        return (isinstance(tag, str) and len(tag) == 64
+                and hmac.compare_digest(tag, sample_tag(key, *fields)))
+    except (ValueError, TypeError, UnicodeError, OverflowError):
+        return False

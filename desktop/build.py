@@ -59,7 +59,7 @@ def package(archive, embedded, deploy, output, cargo, dotnet):
     ], cwd=ROOT, check=True)
     workers = output / "engine" / "collector"
     workers.mkdir()
-    for worker in ("worker.py", "recording.py", "telemetry.py", "request_json.py"):
+    for worker in ("worker.py", "recording.py", "telemetry.py", "request_json.py", "evidence.py", "evidence_key.py"):
         copyfile(ROOT / "collector" / worker, workers / worker)
     target = ROOT / os.environ.get("CARGO_TARGET_DIR", "src-tauri/target") / "release"
     copyfile(target / "bba-desktop.exe", output / "bba-desktop.exe")

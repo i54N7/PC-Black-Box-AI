@@ -12,6 +12,7 @@ import threading
 import time
 
 from recording import Recording
+from evidence_key import load_for_archive
 from request_json import decode_object
 from telemetry import Collector, HardwareBridge, utc_now
 
@@ -72,7 +73,12 @@ def run(data, bridge_path):
             msvcrt.locking(guard.fileno(), msvcrt.LK_NBLCK, 1)
         except OSError:
             return 2
-        store = Recording(data / "recordings.sqlite3", utc_now())
+        try:
+            evidence_key = load_for_archive(data)
+        except (OSError, ValueError, sqlite3.DatabaseError):
+            # Leave the archive untouched when key material cannot be opened.
+            return 3
+        store = Recording(data / "recordings.sqlite3", utc_now(), evidence_key)
         bridge = HardwareBridge(bridge_path)
         try:
             engine = Collector(bridge)

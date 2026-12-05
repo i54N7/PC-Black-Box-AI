@@ -3,12 +3,14 @@
 import json
 import sqlite3
 
+from evidence import sample_tag, verify_sample
+
 
 MAX_SAMPLES = 16_000
 MAX_PAYLOAD_BYTES = 48_000
 DEFAULT_INTERVAL_MS = 1000
 DEFAULT_RETENTION_HOURS = 2
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 SCHEMA = """
 CREATE TABLE settings (
   id INTEGER PRIMARY KEY CHECK(id = 1),
@@ -35,7 +37,8 @@ CREATE INDEX samples_timestamp ON samples(timestamp);
 
 
 class Recording:
-    def __init__(self, path, now):
+    def __init__(self, path, now, evidence_key=None):
+        self.evidence_key = evidence_key
         self.db = sqlite3.connect(path, timeout=3, isolation_level="IMMEDIATE")
         self.active = None
         self.last_clock = None
@@ -44,10 +47,18 @@ class Recording:
             if self.db.execute("PRAGMA quick_check(1)").fetchone()[0] != "ok":
                 raise sqlite3.DatabaseError("integrity")
             version = self.db.execute("PRAGMA user_version").fetchone()[0]
-            if version not in (0, SCHEMA_VERSION):
+            if version not in (0, 1, SCHEMA_VERSION):
                 raise sqlite3.DatabaseError("schema")
             if version == 0:
                 self.db.executescript("BEGIN IMMEDIATE;\n" + SCHEMA + "\nPRAGMA user_version=1;\nCOMMIT;")
+                version = 1
+            if version == 1:
+                # Add metadata only. Never certify any existing readings.
+                self.db.executescript(
+                    "BEGIN IMMEDIATE;"
+                    "ALTER TABLE sessions ADD COLUMN evidence_version INTEGER NOT NULL DEFAULT 0;"
+                    "ALTER TABLE samples ADD COLUMN evidence_tag TEXT;"
+                    "PRAGMA user_version=2;COMMIT;")
             self.db.execute("PRAGMA foreign_keys = ON")
             self.db.execute("PRAGMA journal_mode = WAL")
             self.db.execute("PRAGMA synchronous = FULL")
@@ -79,8 +90,12 @@ class Recording:
 
     def start(self, now):
         if self.active is None:
+            if not isinstance(self.evidence_key, bytes) or len(self.evidence_key) != 32:
+                raise ValueError("evidence_key_unavailable")
             with self.db:
-                session = self.db.execute("INSERT INTO sessions(started_at) VALUES (?)", (now,)).lastrowid
+                session = self.db.execute(
+                    "INSERT INTO sessions(started_at,evidence_version) VALUES (?,1)", (now,)).lastrowid
+            self.started_at = now
             self.active = session
             self.last_clock = None
         return self.active
@@ -103,8 +118,12 @@ class Recording:
         if len(payload.encode("utf-8")) > MAX_PAYLOAD_BYTES:
             raise ValueError("sample_too_large")
         with self.db:
-            self.db.execute("INSERT INTO samples(session,timestamp,gap_ms,payload) VALUES (?,?,?,?)",
-                            (self.active, sample["timestamp"], gap, payload))
+            sequence = self.db.execute(
+                "INSERT INTO samples(session,timestamp,gap_ms,payload) VALUES (?,?,?,?)",
+                (self.active, sample["timestamp"], gap, payload)).lastrowid
+            tag = sample_tag(self.evidence_key, self.active, self.started_at,
+                             sequence, sample["timestamp"], gap, payload)
+            self.db.execute("UPDATE samples SET evidence_tag=? WHERE sequence=?", (tag, sequence))
             if clock - self.last_prune >= 10:
                 self.prune(sample["timestamp"], self.retention_hours)
         if clock - self.last_prune >= 10:
@@ -142,18 +161,40 @@ class Recording:
 
     def history(self, session, before=None, limit=60):
         # Send only the replay series and its evidence, independent of detailed sensor inventory.
+        meta = self.db.execute(
+            "SELECT started_at,evidence_version FROM sessions WHERE id=?", (session,)).fetchone()
+        def blocked(status):
+            return {"samples": [], "before": None, "integrity": status}
+        if meta is None:
+            return blocked("empty")
+        started_at, version = meta
+        if version not in (0, 1):
+            return blocked("mismatch")
+        if version == 1 and self.evidence_key is None:
+            return blocked("key_unavailable")
         rows = list(self.db.execute(
-            """SELECT sequence, timestamp, gap_ms, payload FROM samples
+            """SELECT sequence, timestamp, gap_ms, payload, evidence_tag FROM samples
                WHERE session=? AND sequence < ? ORDER BY sequence DESC LIMIT ?""",
             (session, before if before is not None else 2**63 - 1, limit + 1),
         ))
+        if not rows:
+            return blocked("empty")
         result = []
-        for seq, stamp, gap, payload in reversed(rows[:limit]):
-            sample = json.loads(payload)
-            result.append({"sequence": seq, "timestamp": stamp, "gap_ms": gap,
-                           "cpuTempC": sample.get("cpu_detail", {}).get("temperature_c"),
-                           **{field: sample[field] for field in ("cpu", "ram", "gpu", "storage")}})
-        return {"samples": result, "before": result[0]["sequence"] if len(rows) > limit else None}
+        for seq, stamp, gap, payload, tag in reversed(rows[:limit]):
+            if version == 1 and not verify_sample(
+                    self.evidence_key, tag, session, started_at, seq, stamp, gap, payload):
+                return blocked("mismatch")
+            if version == 0 and tag is not None:
+                return blocked("mismatch")
+            try:
+                sample = json.loads(payload)
+                result.append({"sequence": seq, "timestamp": stamp, "gap_ms": gap,
+                               "cpuTempC": sample.get("cpu_detail", {}).get("temperature_c"),
+                               **{field: sample[field] for field in ("cpu", "ram", "gpu", "storage")}})
+            except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
+                return blocked("mismatch")
+        return {"samples": result, "before": result[0]["sequence"] if len(rows) > limit else None,
+                "integrity": "authenticated_rows" if version == 1 else "legacy_unverified"}
 
     def close(self):
         try:

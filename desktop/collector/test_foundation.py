@@ -30,7 +30,7 @@ class RecordingTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.path = Path(self.tmp.name) / "recordings.sqlite3"
-        self.store = Recording(self.path,T0)
+        self.store = Recording(self.path,T0,bytes(range(32)))
         self.addCleanup(lambda: self.store.close())
 
     def test_explicit_lifecycle_and_gap(self):
@@ -52,7 +52,7 @@ class RecordingTests(unittest.TestCase):
         ident = self.store.start(T0)
         self.store.save(fixture(T1),1)
         self.store.close()
-        self.store = Recording(self.path,T2)
+        self.store = Recording(self.path,T2,bytes(range(32)))
         self.assertIsNone(self.store.active)
         self.assertEqual(self.store.sessions(),[
             dict(id=ident,started_at=T0,ended_at=T1,end_reason="interrupted",samples=1),
@@ -78,7 +78,7 @@ class RecordingTests(unittest.TestCase):
         self.store.save(fixture(T1),1)
         self.store.stop(END,"user")
         self.store.close()
-        self.store = Recording(self.path,"2026-12-05T08:06:00.000Z")
+        self.store = Recording(self.path,"2026-12-05T08:06:00.000Z",bytes(range(32)))
         self.assertEqual(self.store.status(),dict(active_session=None,interval_ms=2000,retention_hours=1))
         self.assertEqual(self.store.history(ident)["samples"],[])
         self.assertEqual(self.store.sessions(),[])

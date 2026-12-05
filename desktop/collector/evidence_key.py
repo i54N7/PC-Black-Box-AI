@@ -4,6 +4,7 @@ from ctypes import wintypes
 import os
 from pathlib import Path
 import secrets
+import sqlite3
 import tempfile
 
 
@@ -89,3 +90,20 @@ class EvidenceKeyStore:
             if temporary is not None:
                 temporary.unlink(missing_ok=True)
         return key
+
+
+def load_for_archive(directory, protector=None):
+    """Only provision for a new/v1 archive. Missing v2 key is never replaced."""
+    directory = Path(directory)
+    store = EvidenceKeyStore(directory, protector)
+    try:
+        return store.load()
+    except FileNotFoundError:
+        path = directory / "recordings.sqlite3"
+        if path.exists():
+            from contextlib import closing
+            with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+                version = db.execute("PRAGMA user_version").fetchone()[0]
+                if version not in (0, 1):
+                    raise ValueError("evidence_key_missing")
+        return store.create_new()
