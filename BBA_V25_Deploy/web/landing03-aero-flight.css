@@ -237,3 +237,32 @@
     min-block-size:max(24rem,var(--flight-viewport));
   }
 }
+
+/* Actual cover transition: each original scene stays at the viewport edge
+   until the following full-width opaque scene scrolls over it. */
+.flight-stack-anchor { display:block; block-size:0; inline-size:100%; margin:0; padding:0; border:0; pointer-events:none; }
+@media(prefers-reduced-motion:no-preference) {
+  #l03-root:not(.workspace-open) main[data-flight-stack] {
+    overflow:clip visible;
+    isolation:isolate;
+  }
+  #l03-root:not(.workspace-open) main[data-flight-stack] > :is(#origin,#story,#intelligence,#product-entry,.l03-original.sr-public).flight-stack-scene {
+    position:sticky;
+    inset-block-start:var(--flight-stack-top,0px);
+    z-index:var(--flight-stack-order,1);
+    min-block-size:var(--flight-stack-viewport,100svh);
+    inline-size:100%;
+    max-inline-size:none;
+    margin:0;
+    border-radius:0;
+    isolation:isolate;
+    overflow:clip;
+  }
+  #l03-root:not(.workspace-open) main[data-flight-stack] > .flight-stack-scene[hidden] {
+    display:none!important;
+  }
+  /* Opaque edge and no sideways reveal; the glass treatment stays inside. */
+  #l03-root:not(.workspace-open) main[data-flight-stack] > .flight-stack-scene {
+    box-shadow:0 -1px 0 #79d4e33b;
+  }
+}
