@@ -113,6 +113,11 @@ function layoutFloatingAssistant() {
   });
 }
 
+let workspaceDemoTelemetry = null;
+function chatTelemetry() {
+  if (publicDemo()) return {current:[...values],samples:samples.slice(-12).map(x=>x.values),recording};
+  return workspaceDemoTelemetry ?? {current:[null,null,null],samples:[],recording:false};
+}
 function publicDemo() {
   const body = document.body;
   return !originalSignedIn && !body.hasAttribute('data-account-pending') && !body.classList.contains('workspace-open');
@@ -131,7 +136,7 @@ function localizeAssistantDisclosure() {
   const disclosure = assistantPanel.querySelector('.ai-disclosure');
   disclosure.textContent = assistantPanel.hasAttribute('data-saker-docked')
     ? say('?? ???? ?????? ?????. ??? ???????? ???? ?????? ????? ????? ???????? ?????? ??? ???? ??????? ?Groq. ?????? ????? ????? ?? ????? ?????????.',
-      'Do not enter personal data. When connected, your question and recent chat context go to the assistant server and Groq. Workspace readings are not attached to chat.')
+      'Do not enter personal data. When connected, your question and recent chat context go to the assistant server and Groq. Only labeled demo samples may accompany chat; imported readings are never attached.')
     : tr('chatDisclosure');
 }
 
@@ -149,6 +154,7 @@ function localizeOriginal() {
 }
 
 document.addEventListener('bba:account-context-changed', () => {
+  workspaceDemoTelemetry = null;
   transcripts.clear();
   dockScroll = null;
   if (assistantPanel.hasAttribute('data-saker-docked')) openAssistant(false);
@@ -158,7 +164,15 @@ document.addEventListener('bba:landing-session', ({detail}) => {
   syncOriginal();
 });
 document.addEventListener('bba:landing-session-ready', syncOriginal);
-document.addEventListener('bba:cockpit-render', syncOriginal);
+document.addEventListener('bba:cockpit-render', ({detail}) => {
+  workspaceDemoTelemetry = null;
+  if (detail.workspace && detail.demo && detail.mode === 'personal' && detail.rows.length) {
+    const triplet = row => ['cpu','ram','gpu'].map(key => Number.isFinite(row[key]) && row[key]>=0 && row[key]<=100 ? row[key] : null);
+    const samples = detail.rows.slice(-12).map(triplet);
+    workspaceDemoTelemetry = {current:samples[samples.length-1],samples,recording:false};
+  }
+  syncOriginal();
+});
 new MutationObserver(localizeOriginal).observe(document.documentElement, {attributes:true, attributeFilter:['lang']});
 
 const demoVisibility = new IntersectionObserver(([entry]) => {
