@@ -6,7 +6,7 @@
 #l03-root .sr-footer nav button {font-size:inherit;color:inherit;}
 @media(max-width:700px){#l03-root .sr-header .navright {justify-content:flex-end;gap:.15rem;}}
 html[data-bba-accent="amethyst"] #l03-root {
-  --am-panel:linear-gradient(150deg,#55436b 0%,#382b4c 43%,#251d37 100%);
+  --am-panel:linear-gradient(150deg,#59466fb8 0%,#382b4c99 43%,#251d37b8 100%);
   --am-inset:linear-gradient(155deg,#21182f,#30223f);
   --am-border:#ac8bd071;--am-text:#f3e9ff;--am-muted:#d6c5e8;
   --am-button:linear-gradient(180deg,#f0e0ff 0%,#d8bdf8 49%,#c7a3ed 51%,#e4ccff 100%);
@@ -73,3 +73,49 @@ html[data-bba-accent="amethyst"] #l03-root:not(.workspace-open) main .l03-origin
 html[data-bba-accent="amethyst"] #l03-root.workspace-open.light .sr-header .bba-theme-control {color:#362648;background:#e9ddf5;border-color:#b39bcf;}
 html[data-bba-accent="amethyst"] #l03-root:not(.workspace-open) main .dual-data .ig-steps {border-color:var(--am-border);}
 html[data-bba-accent="amethyst"] #l03-root:not(.workspace-open) main .dual-data .ig-steps button[aria-selected="true"] {background:linear-gradient(#c6a4f135,#8e65bb26);border-block-end-color:#d0b4ff;}
+
+/* Final glass refinement: transparency belongs to the material, never the
+   text, chart, controls or camera transform. Keep the existing spatial layout. */
+#l03-root:not(.workspace-open) {
+  --bba-glass-panel:linear-gradient(150deg,#47758eaf 0%,#173b52a6 43%,#0b263bbd 100%);
+  --bba-glass-rim:#d8f5ff48;
+  --bba-glass-shadow:inset 0 1px 0 #f1fcff55,inset 0 -1px 0 #a4e3ff20,0 5px 0 -2px #122b4166,0 20px 55px #030f2260;
+}
+html[data-bba-accent="amethyst"] #l03-root:not(.workspace-open) {
+  --bba-glass-panel:var(--am-panel);
+  --bba-glass-rim:#ead9ff54;
+  --bba-glass-shadow:inset 0 1px 0 #f7ebff55,inset 0 -1px 0 #ddbcff22,0 5px 0 -2px #281d3b66,0 20px 55px #10091f60;
+}
+#l03-root.fd-enabled.fd-spatial:not(.workspace-open) main :is(.ig-console,.story-content,.replay-box,.fd-download-card,.dual-product-inner,.dual-intelligence-copy),
+#l03-root.fd-enabled:not(.workspace-open) main :is(.dual-data .ig-console,.l03-original .story-content,.l03-original .replay-box,.dual-intelligence-copy,.dual-product-inner,.fd-download-card),
+#l03-root[data-overview]:not(.workspace-open) main :is(.dual-data .ig-console,.l03-original .story-content,.l03-original .replay-box,.dual-intelligence-copy,.dual-product-inner,.fd-download-card) {
+  background:var(--bba-glass-panel);border-color:var(--bba-glass-rim);box-shadow:var(--bba-glass-shadow);
+}
+html[data-bba-accent="amethyst"] #l03-root.fd-enabled.fd-spatial:not(.workspace-open) main :is(.ig-console,.story-content,.replay-box,.fd-download-card,.dual-product-inner,.dual-intelligence-copy),
+html[data-bba-accent="amethyst"] #l03-root.fd-enabled:not(.workspace-open) main :is(.dual-data .ig-console,.l03-original .story-content,.l03-original .replay-box,.dual-intelligence-copy,.dual-product-inner,.fd-download-card),
+html[data-bba-accent="amethyst"] #l03-root[data-overview]:not(.workspace-open) main :is(.dual-data .ig-console,.l03-original .story-content,.l03-original .replay-box,.dual-intelligence-copy,.dual-product-inner,.fd-download-card) {
+  background:var(--bba-glass-panel);border-color:var(--bba-glass-rim);box-shadow:var(--bba-glass-shadow);
+}
+/* One frosted surface per panel, only on desktop when the camera is active.
+   Fallback is the same translucent material, without costly nested filters. */
+@supports (backdrop-filter:blur(1px)) {
+  #l03-root.fd-enabled.fd-spatial:not(.workspace-open) main :is(.ig-console,.story-content,.replay-box,.fd-download-card,.dual-product-inner,.dual-intelligence-copy) {
+    backdrop-filter:blur(16px) saturate(1.12);
+  }
+}
+#l03-root.fd-enabled:not(.workspace-open) main .l03-original .table-wrap th {
+  background:#19384a;color:var(--bba-ink);
+}
+html[data-bba-accent="amethyst"] #l03-root.fd-enabled:not(.workspace-open) main .l03-original .table-wrap th,
+html[data-bba-accent="amethyst"] #l03-root[data-overview]:not(.workspace-open) main .l03-original .table-wrap th {
+  background:#302440;color:var(--am-text);
+}
+/* Chat and alerts need stronger contrast than marketing panes. */
+html[data-bba-accent="amethyst"] #l03-root .l03-original #ai-panel:not([hidden]) {
+  background:linear-gradient(150deg,#55436bef,#382b4cf5 43%,#251d37fa);
+}
+@media(prefers-reduced-transparency:reduce),(forced-colors:active) {
+  #l03-root:not(.workspace-open) {--bba-glass-panel:linear-gradient(150deg,#31546c,#17384f,#0c263a);}
+  html[data-bba-accent="amethyst"] #l03-root:not(.workspace-open) {--bba-glass-panel:linear-gradient(150deg,#55436b,#382b4c,#251d37);}
+  #l03-root.fd-enabled.fd-spatial:not(.workspace-open) main :is(.ig-console,.story-content,.replay-box,.fd-download-card,.dual-product-inner,.dual-intelligence-copy) {backdrop-filter:none;}
+}
