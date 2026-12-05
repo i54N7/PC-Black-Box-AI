@@ -4,7 +4,7 @@ const BbaDesktop = (() => {
   const $ = selector => document.querySelector(selector);
   const copy = (en, ar) => document.documentElement.lang === 'ar' ? ar : en;
   const unavailable = () => copy('Unavailable', 'غير متاح');
-  const metric = (value, unit) => Number.isFinite(value) ? `${value}${unit}` : '—';
+  const metric = (value, unit) => Number.isFinite(value) ? `${Number(value.toFixed(2))}${unit}` : '—';
   const bytes = (value, unit = '') => Number.isFinite(value)
     ? `${(value / 1024 ** (unit ? 2 : 3)).toFixed(2)} ${unit || 'GiB'}` : '—';
   const timestamp = value => value ? new Date(value).toISOString().replace('T', ' ').replace('Z', ' UTC') : '—';
@@ -213,6 +213,63 @@ const BbaDesktop = (() => {
   }
 
   function displaySensors(host, s) {
+    // Keep the disclosure itself mounted so live updates don't close it or steal focus.
+    let summary = host.querySelector('.desktop-sensor-summary');
+    let details = host.querySelector('.desktop-sensor-details');
+    if (!summary || !details) {
+      summary = el('div', '', 'desktop-sensor-summary');
+      details = el('details', '', 'desktop-sensor-details');
+      details.append(el('summary'), el('div', '', 'desktop-sensor-advanced'));
+      host.replaceChildren(summary, details);
+    }
+    details.querySelector('summary').textContent = copy('Advanced technical details','التفاصيل التقنية المتقدمة');
+    const cards = [];
+    const card = (name, reading, description, status, tone = 'neutral') => {
+      const item = el('section', '', 'desktop-sensor-card');
+      const value = el('bdi', reading, 'desktop-sensor-value');
+      value.dir = reading === unavailable() ? 'auto' : 'ltr';
+      const state = el('p', status, 'desktop-sensor-state');
+      state.dataset.tone = tone;
+      const note = el('p', description, 'desktop-sensor-note');
+      note.dir = 'auto';
+      item.append(el('h3',name), value, state, note);
+      cards.push(item);
+    };
+    const usage = (value, high = 80) => !Number.isFinite(value)
+      ? [unavailable(), 'neutral'] : value >= high
+        ? [copy('High usage','استخدام مرتفع'), 'warning']
+        : [copy('Below review threshold','أقل من حد المراجعة'), 'neutral'];
+    const reading = (value, unit) => Number.isFinite(value) ? metric(value,unit) : unavailable();
+    if (s) {
+      const p = s.cpu_detail, m = s.memory;
+      card(copy('Processor','المعالج'), reading(s.cpu,'%'), p.model ?? unavailable(), ...usage(s.cpu));
+      card(copy('CPU temperature','حرارة المعالج'), reading(p.temperature_c,' °C'),
+        Number.isFinite(p.temperature_c)
+          ? copy('Measured by the hardware sensor','قراءة من حساس المعالج')
+          : copy('Sensor reading unavailable. Check hardware sensor access.','قراءة الحساس غير متاحة. تحقق من إمكانية الوصول لحساسات الجهاز.'),
+        Number.isFinite(p.temperature_c) ? copy('Live sensor reading','قراءة مباشرة') : unavailable());
+      card(copy('Memory','الذاكرة'), reading(s.ram,'%'),
+        copy('Available: ','المتاح: ') + bytes(m.available_bytes) + ' / ' + bytes(m.capacity_bytes), ...usage(s.ram));
+      card(copy('Graphics card','كرت الشاشة'), reading(s.gpu,'%'),
+        s.gpus.map(g => g.model).filter(Boolean).join(' / ') || unavailable(), ...usage(s.gpu));
+      for (const drive of s.storage_detail.volumes) {
+        const low = Number.isFinite(drive.utilization_pct) && drive.utilization_pct >= 90;
+        card(copy('Storage','التخزين') + ' ' + drive.drive, reading(drive.utilization_pct,'%'),
+          copy('Available: ','المتاح: ') + bytes(drive.available_bytes) + ' / ' + bytes(drive.capacity_bytes),
+          low ? copy('Low free space','مساحة متبقية قليلة') : Number.isFinite(drive.utilization_pct)
+            ? copy('Free space available','توجد مساحة متاحة') : unavailable(), low ? 'warning' : 'neutral');
+      }
+      if (!s.storage_detail.volumes.length) card(copy('Storage','التخزين'), unavailable(), '', unavailable());
+      const links = s.network.filter(a => !/loopback/i.test(a.adapter ?? ''));
+      const connected = links.some(a => a.connected);
+      card(copy('Network','الشبكة'), connected ? copy('Link active','اتصال محلي نشط') :
+        links.length ? copy('Disconnected','غير متصل') : unavailable(),
+        copy('Adapter status, not an internet test','حالة المحولات، وليست اختباراً للإنترنت'),
+        connected ? copy('Connected','متصل') : links.length ? copy('No active adapter','لا يوجد محول نشط') : unavailable());
+    } else {
+      cards.push(el('p',copy('No local reading yet','ما فيه قراءة محلية للحين')));
+    }
+    summary.replaceChildren(...cards);
     const list = el('dl', '', 'desktop-sensor-list');
     if (s) {
       const add = (name, value, status = null) => {
@@ -284,7 +341,7 @@ const BbaDesktop = (() => {
       empty.append(el('dt',copy('No local reading yet','ما فيه قراءة محلية للحين')),el('dd','—'));
       list.append(empty);
     }
-    host.replaceChildren(list);
+    details.querySelector('.desktop-sensor-advanced').replaceChildren(list);
   }
 
   function paint() {

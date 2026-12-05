@@ -44,7 +44,7 @@ internal static class Program
                     cpu = cpu.Select(h => new
                     {
                         temperature_c = Read(h, SensorType.Temperature, 130, CpuTemperature, minimum: 1),
-                        package_w = Read(h, SensorType.Power, 2000, n => Match(n, "package")),
+                        package_w = Read(h, SensorType.Power, 2000, n => Match(n, "package"), minimum: 0.001),
                     }),
                     gpus = gpus.Select(h => new
                     {

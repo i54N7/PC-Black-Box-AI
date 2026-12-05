@@ -143,3 +143,19 @@
     from { opacity: 0; transform: translateY(.35rem); }
   }
 }
+
+/* Simplified Sensors view; reuse the approved theme tokens and gauges. */
+.bba-desktop .desktop-sensor-summary {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: .75rem; margin-block: 1rem;
+}
+.bba-desktop .desktop-sensor-card {
+  min-inline-size: 0; padding: .85rem 1rem; border: 1px solid var(--line);
+  border-radius: .75rem; text-align: start; overflow-wrap: anywhere;
+}
+.bba-desktop .desktop-sensor-card h3 { font-size: .9rem; margin: 0 0 .45rem; }
+.bba-desktop .desktop-sensor-value { display: block; font-weight: 650; font-size: 1.25rem; font-variant-numeric: tabular-nums; text-align: start; }
+.bba-desktop .desktop-sensor-state, .bba-desktop .desktop-sensor-note { font-size: .82rem; margin: .35rem 0 0; color: var(--muted); }
+.bba-desktop .desktop-sensor-state[data-tone="warning"] { color: var(--warning); }
+.bba-desktop .desktop-sensor-details { border-block-start: 1px solid var(--line); padding-block: .75rem; }
+.bba-desktop .desktop-sensor-details > summary { cursor: pointer; font-weight: 600; padding-block: .4rem; }
