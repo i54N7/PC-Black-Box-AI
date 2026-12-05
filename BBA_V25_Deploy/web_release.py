@@ -43,7 +43,13 @@ def load():
             raise ValueError("Unexpected release bundle contents")
         if sum(info.file_size for info in z.infolist()) > 32 * 1024 * 1024:
             raise ValueError("Release bundle exceeds size limit")
-        return {name: z.read(member(name)) for name in NAMES}
+        assets = {name: z.read(member(name)) for name in NAMES}
+    # The download document is maintained independently of the frozen artwork bundle.
+    download = (Path(__file__).parent / "web" / "landing03-download.html").read_bytes()
+    for brand in ("bba-brand-banner", "bba-brand-amethyst", "saker-brand-banner", "saker-official"):
+        download = download.replace((brand + ".png").encode(), (brand + ".webp").encode())
+    assets["download/"] = download
+    return assets
 
 
 def production_app(original_app):
@@ -96,6 +102,11 @@ def check():
         status, headers, image = request(landing.PREFIX + name)
         if status != "200 OK" or headers.get("Content-Type") != "image/webp" or image[:4] != b"RIFF" or image[8:12] != b"WEBP":
             raise RuntimeError(f"Invalid optimized artwork: {name}")
+    _, _, download = request(landing.PREFIX + "download/")
+    installer = b"https://github.com/i54N7/PC-Black-Box-AI/releases/download/v0.1.0-rc17/BBA-Setup-0.1.0-x64.exe"
+    if download.count(installer) != 2:
+        raise RuntimeError("Bilingual installer links missing")
+    print("Windows installer links: PASS")
     print("Public artwork and isolated image cache: PASS")
     # Release-specific smoke checks: verify bundled assets, not just HTTP 200.
     from struct import unpack
