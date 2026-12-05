@@ -964,6 +964,28 @@ const BbaDesktop = (() => {
     if (enteringRecorder) refreshRecorder();
   }
 
+  async function cloudAnswer(question, signal) {
+    const sample=state?.latest;
+    const fresh=sample && Math.abs(Date.now()-Date.parse(sample.timestamp)) <= Math.max(15000,(state?.recording?.interval_ms??1000)*3);
+    const reading=(v,max)=>Number.isFinite(v)&&v>=0&&v<=max?v:null;
+    const gpus=fresh?(sample.gpus??[]).map(g=>reading(g.temperature_c,130)).filter(v=>v!==null):[];
+    const telemetry={
+      cpu:reading(fresh?sample.cpu:null,100),ram:reading(fresh?sample.ram:null,100),
+      gpu:reading(fresh?sample.gpu:null,100),storage:reading(fresh?sample.storage:null,100),
+      cpu_temperature_c:reading(fresh?sample.cpu_detail?.temperature_c:null,130),
+      gpu_temperature_c:gpus.length?Math.max(...gpus):null
+    };
+    const response=await fetch('https://bbasaker.com/api/desktop/chat',{
+      method:'POST',mode:'cors',credentials:'omit',cache:'no-store',redirect:'error',
+      headers:{'Content-Type':'application/json'},signal,
+      body:JSON.stringify({question,language:document.documentElement.lang==='ar'?'ar':'en',consent:true,telemetry})
+    });
+    if(!response.ok)throw Error('model_unavailable');
+    const data=await response.json();
+    if(typeof data.answer!=='string'||!data.answer.trim()||data.answer.length>3500)throw Error('model_unavailable');
+    return data.answer;
+  }
+
   function answer(question) {
     if (/privacy|access|security|خصوص|ملف|صلاح/i.test(question)) {
       return copy('The recorder reads hardware counters on this PC. It does not send recordings or this conversation anywhere.',
@@ -973,6 +995,9 @@ const BbaDesktop = (() => {
     const s = state.latest;
     return copy('Local reading','قراءة محلية') + ` · ${timestamp(s.timestamp)}\n` +
       keys.map(([key,label])=>`${label}: ${metric(s[key],'%')}`).join(' · ') + '\n' +
+      copy('CPU temperature: ','حرارة المعالج: ')+metric(s.cpu_detail?.temperature_c,' °C')+' · '+
+      copy('GPU temperature: ','حرارة كرت الشاشة: ')+
+      metric((s.gpus??[]).map(g=>g.temperature_c).filter(Number.isFinite).reduce((a,b)=>Math.max(a,b),-Infinity),' °C')+'\n' +
       copy('This reading can help you investigate. It does not establish the cause of an incident.',
         'القراءة تساعدك في المراجعة، والسبب يحتاج أدلة إضافية.');
   }
@@ -1096,5 +1121,5 @@ const BbaDesktop = (() => {
     if(matchMedia('(prefers-reduced-motion: reduce)').matches)finish();
     else timer=setTimeout(finish,4600);
   },{once:true});
-  return Object.freeze({copy, rows, answer, showAnalysis});
+  return Object.freeze({copy, rows, answer, cloudAnswer, showAnalysis});
 })();
