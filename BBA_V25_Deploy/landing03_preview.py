@@ -187,6 +187,7 @@ def integrate_design(original):
     body = original_public_markup(body)
     body = replace_once(body, '<!-- BBA symbols -->', symbols.group(0))
     body = replace_once(body, '<!-- BBA account dialog -->', account_markup())
+    body = body.replace('src="/saker-official.jpg"', 'src="/landing-03/saker-official.png"')
 
     js = replace_once(script.group(1),
                       "const data=()=>imported&&mode!=='enterprise'?imported:workspace?[]:mode==='enterprise'?[]:demo;const isDemo=()=>!workspace&&!imported;",
@@ -239,6 +240,7 @@ def preview_assets(archive):
         html, script, css = integrate_design(read('index.html').decode('utf-8'))
         assets = {'index.html': html.encode(), 'design.js': script.encode(), 'design.css': css.encode(),
                   'saker-official.jpg': read('saker-official.jpg'), 'night-flight.jpg': read('night-flight.jpg')}
+    assets['saker-official.png'] = (ASSET_ROOT / 'saker-official.png').read_bytes()
     for edition in ('personal', 'enterprise'):
         page = replace_once(html, '<body id="l03-root">',
                             f'<body id="l03-root" class="l03-overview-page" data-overview="{edition}">')
