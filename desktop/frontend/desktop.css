@@ -259,3 +259,38 @@ html[data-bba-accent="amethyst"] #l03-root.bba-desktop:not(.light) {--desktop-gl
 .bba-desktop .desktop-export-box {display:flex;flex-wrap:wrap;align-items:center;gap:.55rem;inline-size:100%;min-inline-size:0;padding:.85rem;border:1px solid var(--line);border-radius:var(--aero-radius);background:var(--aero-pane);}
 .bba-desktop .desktop-export-box :is(p,code) {flex-basis:100%;margin:0;overflow-wrap:anywhere;}
 .bba-desktop .desktop-export-box code {font-size:.83rem;color:var(--muted);user-select:all;}
+
+/* Match the native workspace material to the shared System Memory palette.
+   Native-only views and notifications must not fall back to the old teal theme. */
+#l03-root.bba-desktop {
+  --ink:var(--system-ink);--muted:var(--system-muted);--surface:var(--system-surface);
+  --line:var(--system-line);--accent:var(--system-accent);--raised:var(--system-raised);
+  --bg:var(--system-bg);--hover:var(--system-raised);
+  color:var(--system-ink);background:var(--system-bg);
+}
+#l03-root.bba-desktop.workspace-open :is(.sr-product,.sr-product .shell,.detail),
+html[data-bba-accent="amethyst"] #l03-root.bba-desktop.workspace-open :is(.sr-product,.sr-product .shell,.detail),
+html[data-bba-accent="amethyst"] #l03-root.bba-desktop.workspace-open.light :is(.sr-product,.sr-product .shell,.detail) {
+  --bg:var(--system-bg);--surface:var(--system-surface);--raised:var(--system-raised);
+  --ink:var(--system-ink);--muted:var(--system-muted);--line:var(--system-line);
+  --accent:var(--system-accent);--highlight:var(--system-accent);--hover:var(--system-raised);
+  --nav-surface:var(--system-inset);
+}
+#l03-root.bba-desktop.workspace-open :is(.sr-header,.desktop-analysis-toast,.desktop-sensor-card,.desktop-export-box,#desktop-recorder-panel),
+html[data-bba-accent="amethyst"] #l03-root.bba-desktop.workspace-open :is(.sr-header,.desktop-analysis-toast,.desktop-sensor-card,.desktop-export-box,#desktop-recorder-panel) {
+  color:var(--system-ink);background:var(--system-glass);
+  border-color:var(--system-line);box-shadow:var(--system-shadow);
+}
+#l03-root.bba-desktop.workspace-open .sr-header {background:var(--system-head);}
+html[data-bba-accent="amethyst"] #l03-root.bba-desktop.workspace-open.light .sr-header {background:var(--system-head);color:var(--system-ink);border-color:var(--system-line);}
+#l03-root.bba-desktop :is(.desktop-replay-controls select,.desktop-replay-controls input:not([type="range"]),.desktop-analysis-controls button) {
+  background:var(--system-inset);color:var(--system-ink);border-color:var(--system-line);
+}
+#l03-root.bba-desktop :is(.sr-product .saker img,.saker-account-brand img,.cinema-saker-mark) {filter:var(--system-mark-filter);border-radius:20%;object-fit:contain;}
+#l03-root.bba-desktop .desktop-gauges {grid-template-columns:repeat(auto-fit,minmax(min(100%,5.5rem),1fr));}
+@media(prefers-reduced-transparency:reduce) {
+  #l03-root.bba-desktop.workspace-open :is(.desktop-analysis-toast,.desktop-sensor-card,.desktop-export-box,#desktop-recorder-panel) {background:var(--system-surface);backdrop-filter:none;}
+}
+@media(forced-colors:active) {
+  #l03-root.bba-desktop.workspace-open :is(.desktop-analysis-toast,.desktop-sensor-card,.desktop-export-box,#desktop-recorder-panel) {background:Canvas;color:CanvasText;border-color:CanvasText;box-shadow:none;backdrop-filter:none;}
+}
