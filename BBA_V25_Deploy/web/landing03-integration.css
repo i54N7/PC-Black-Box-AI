@@ -81,3 +81,16 @@ html[dir=rtl] .l03-welcome-copy { direction:rtl; }
 }
 
 #l03-root :is(.l03-welcome-brand img,.dual-saker-logo,.cinema-saker-mark,.saker-mark,.saker-account-brand img) { border-radius:50%; object-fit:cover; aspect-ratio:1; image-rendering:auto; }
+
+/* Prevent the uninitialized landing page from flashing before the intro.
+   A CSS-only fail-open deadline preserves access even if initialization fails. */
+#l03-boot-cover {display:none;}
+@media (scripting:enabled) {
+  #l03-root:not([data-overview]) > #l03-boot-cover {
+    display:grid;place-items:center;position:fixed;inset:0;z-index:2147483000;
+    background:#07141e;color:#c1e9f6;font-size:clamp(.9rem,2vw,1.25rem);
+    letter-spacing:.14em;animation:l03-boot-fail-open 1ms steps(1,end) 8s forwards;
+  }
+  html[data-bba-accent="amethyst"] #l03-root:not([data-overview]) > #l03-boot-cover {background:#191326;color:#e4d1f9;}
+}
+@keyframes l03-boot-fail-open {to {visibility:hidden;pointer-events:none;}}
