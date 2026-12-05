@@ -191,7 +191,7 @@ def integrate_design(original):
     js = replace_once(script.group(1),
                       "const data=()=>imported&&mode!=='enterprise'?imported:workspace?[]:mode==='enterprise'?[]:demo;const isDemo=()=>!workspace&&!imported;",
                       "let l03SignedIn=false,l03SessionVersion=0,l03ContextChanged=false,l03ExplicitDemo=false;"
-                      "const isDemo=()=>!imported&&(!l03SignedIn||l03ExplicitDemo)&&!document.body.hasAttribute('data-account-pending');"
+                      "const isDemo=()=>!imported&&(!l03SignedIn||(l03ExplicitDemo&&mode!=='enterprise'))&&!document.body.hasAttribute('data-account-pending');"
                       "const data=()=>imported&&mode!=='enterprise'?imported:isDemo()&&mode!=='enterprise'?demo:[];"
                       "function clearLandingReadings(){l03SessionVersion++;imported=null;l03ExplicitDemo=false;$('#detail').hidden=true}"
                       "document.addEventListener('bba:account-context-changed',()=>{l03ContextChanged=true;clearLandingReadings()});"
