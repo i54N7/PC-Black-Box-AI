@@ -28,7 +28,7 @@ UninstallDisplayIcon={app}\Desktop\bba-desktop.exe
 CloseApplications=no
 RestartApplications=no
 SetupIconFile=..\src-tauri\icons\icon.ico
-InfoBeforeFile=permissions.txt
+InfoBeforeFile=permissions.rtf
 
 [Files]
 Source: "{#Payload}\bba-desktop.exe"; DestDir: "{app}\Desktop"; Flags: ignoreversion
