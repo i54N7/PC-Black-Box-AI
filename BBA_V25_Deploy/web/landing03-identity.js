@@ -120,6 +120,7 @@ const BbaIdentity = (() => {
     const banner=node('img','saker-brand-header');
     banner.src='/landing-03/saker-brand-banner.png';
     banner.alt='';
+    banner.draggable=false;
     banner.width=2172;banner.height=724;
     heading.prepend(banner);
     heading.querySelector('p').textContent=locale(lang,'Review recorded evidence and examine its context.',
