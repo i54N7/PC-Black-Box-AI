@@ -159,7 +159,10 @@ class ElevatedCpuBridge:
             ]
 
         execute = api(shell, "ShellExecuteExW", B, [ctypes.POINTER(ExecuteInfo)])
+        co_init = api(ole, "CoInitializeEx", ctypes.c_long, [P, D])
+        co_uninit = api(ole, "CoUninitialize", None, [])
         pipe = process = None
+        initialized = False
         terminal = "failed"
 
         def protected(path):
@@ -224,6 +227,9 @@ class ElevatedCpuBridge:
             info.lpParameters = "--cpu-pipe " + name
             info.lpDirectory = str(directory)
             info.nShow = 0
+            if co_init(None, 6) not in (0, 1):
+                return
+            initialized = True
             if not execute(ctypes.byref(info)):
                 terminal = "denied" if ctypes.get_last_error() == 1223 else "failed"
                 return
@@ -280,6 +286,8 @@ class ElevatedCpuBridge:
                 close(pipe)
             if process:
                 close(process)
+            if initialized:
+                co_uninit()
             self._set(stop, terminal)
 
 
