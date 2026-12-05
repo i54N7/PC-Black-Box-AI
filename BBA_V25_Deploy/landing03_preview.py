@@ -141,7 +141,7 @@ def original_public_script():
     source = replace_once(source, 'let autoStarted=false;\n', '')
     source = replace_once(source, "for(const id of ['language','welcome-language','settings-language'])$(id).addEventListener('click',aiMode);", '')
     source = replace_once(source, 'telemetry:{current:[...values],samples:samples.slice(-12).map(x=>x.values),recording}',
-                          'telemetry:publicDemo()?{current:[...values],samples:samples.slice(-12).map(x=>x.values),recording}:{current:[null,null,null],samples:[],recording:false}')
+                          'telemetry:chatTelemetry()')
     source = replace_once(source, 'consent:true,current:[...values]', 'consent:true,current:publicDemo()?[...values]:[null,null,null]')
     bridge = (ASSET_ROOT / 'landing03-public-original.js').read_text(encoding='utf-8')
     return ('(() => {\n' + source + '\n' + bridge + '\n})();').encode()
@@ -210,7 +210,7 @@ def integrate_design(original):
     js = replace_once(js, "$('#content').innerHTML=head+inner;bindChart()", "$('#content').innerHTML=head+inner;"
                       "BbaLandingMvp.render({lang,mode,view,workspace,rows:data(),demo:isDemo(),imported:!!imported,signedIn:l03SignedIn});"
                       "BbaLandingWorkspaces.render({lang,mode,view,workspace,demo:isDemo(),signedIn:l03SignedIn});"
-                      "document.dispatchEvent(new CustomEvent('bba:cockpit-render',{detail:{lang,mode,view,period,point,workspace,rows:data(),"
+                      "document.dispatchEvent(new CustomEvent('bba:cockpit-render',{detail:{lang,mode,view,period,point,workspace,demo:isDemo(),rows:data(),"
                       "sample:demo,endpoints:ep}}))")
     js = replace_once(js, "function openWorkspace(){workspace=true;document.body.classList.add('workspace-open');$('#back').hidden=false;render();window.scrollTo(0,0)}"
                       "function closeWorkspace(){workspace=false;document.body.classList.remove('workspace-open');$('#back').hidden=true;render();window.scrollTo(0,0)}",
