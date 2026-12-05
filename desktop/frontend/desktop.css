@@ -554,3 +554,16 @@ html:has(#l03-root.bba-desktop)::-webkit-scrollbar-thumb:hover,
 @media(forced-colors:active){
   html:has(#l03-root.bba-desktop),#l03-root.bba-desktop,#l03-root.bba-desktop * {scrollbar-color:auto;}
 }
+
+/* The public wrapper is hidden by workspace mode; retain only the assistant
+   overlay in desktop. The original launcher and panel manage their own hidden state. */
+#l03-root.bba-desktop.workspace-open > .sr-original-overlays {display:contents;}
+#l03-root.bba-desktop #ai-launch:not([hidden]) {left:auto;right:1.25rem;bottom:1.25rem;top:auto;}
+#l03-root.bba-desktop #ai-panel:not([hidden]):not([data-saker-docked]) {left:auto;right:1.25rem;bottom:5.1rem;top:auto;}
+html[dir="rtl"] #l03-root.bba-desktop #ai-launch:not([hidden]),
+html[dir="rtl"] #l03-root.bba-desktop #ai-panel:not([hidden]):not([data-saker-docked]) {left:1.25rem;right:auto;}
+/* Native window coordinates and sidebar stay stable across languages. */
+#l03-root.bba-desktop :is(.sr-header .nav,.sr-header .navright,.bba-modal-chrome,.sr-product .shell) {direction:ltr;}
+html[dir="rtl"] #l03-root.bba-desktop :is(#sidebar,#content,.appbar,.sr-header .navright button:not(.bba-window-controls button)) {direction:rtl;}
+#l03-root.bba-desktop.bba-custom-chrome .sr-header {background:var(--system-bg);backdrop-filter:none;}
+#l03-root.bba-desktop .sr-product .shell {min-inline-size:0;}
