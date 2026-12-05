@@ -169,12 +169,36 @@ def desktop_assistant(script, replace):
     script = replace(script, 'const AI_PREVIEW=false;', 'const AI_PREVIEW=true;')
     start, end = script.index('function offlineAnswer(q)'), script.index('async function askAssistant(')
     script = script[:start] + 'function offlineAnswer(q){return BbaDesktop.answer(q);}\n' + script[end:]
+    start = script.index('async function askAssistant(')
+    end = script.index('async function askAgent(', start)
+    script = script[:start] + """async function askAssistant(q){
+  q=q.trim();if(!q||aiBusy)return;
+  if(q.length>500){aiMessage('assistant',say('اختصر سؤالك إلى 500 حرف.','Please limit your question to 500 characters.'));return;}
+  const connected=confirm(say('توافق على إرسال سؤالك وآخر قراءات رقمية للمعالج والرام وكرت الشاشة والتخزين والحرارة إلى خادم BBA وGroq؟ إلغاء = رد محلي فقط.','Send your question and latest numeric CPU, RAM, GPU, storage and temperature readings to BBA and Groq? Cancel = local help only.'));
+  aiBusy=true;const epoch=aiEpoch;
+  $('ai-send').disabled=true;$('ai-input').value='';aiMessage('user',q);
+  const pending=aiMessage('assistant',connected?say('جاري تحليل القراءات…','Analyzing readings…'):say('جاري تجهيز الرد المحلي','Preparing local response'));
+  pending.classList.add('ai-pending');
+  let answer,mode='offline',timer;
+  try{
+    if(connected){
+      aiController=new AbortController();timer=setTimeout(()=>aiController?.abort(),28000);
+      try{answer=await BbaDesktop.cloudAnswer(q,aiController.signal);mode='model';}
+      catch{answer=say('تعذر الاتصال بالحُرّ. هذا رد محلي بدون نموذج ذكاء اصطناعي.','SAKER connection unavailable. This is local help, not a model response.')+'\\n\\n'+offlineAnswer(q);}
+    }else answer=offlineAnswer(q);
+    if(epoch!==aiEpoch||!pending.isConnected)return;
+    await aiRevealAnswer(pending,answer,epoch);
+    if(epoch===aiEpoch&&pending.isConnected)$('ai-mode').textContent=mode==='model'?say('الحُرّ — نموذج متصل','SAKER — connected model'):say('مساعدة محلية — النموذج غير متصل','Local help — model disconnected');
+  }finally{clearTimeout(timer);if(epoch===aiEpoch){aiBusy=false;aiController=null;$('ai-send').disabled=false;}}
+}
+
+""" + script[end:]
     start = script.index('function localizeAssistantDisclosure()')
     end = script.index('function localizeOriginal()', start)
     return script[:start] + """function localizeAssistantDisclosure() {
   assistantPanel.querySelector('.ai-disclosure').textContent = BbaDesktop.copy(
-    'Local help. Your message and readings stay on this PC.',
-    'مساعدة محلية. رسالتك وقراءاتك تبقى على هالجهاز.'
+    'Choose local help or explicitly send your question and numeric readings to BBA and Groq.',
+    'اختر المساعدة المحلية أو وافق على إرسال سؤالك والقراءات الرقمية إلى BBA وGroq.'
   );
 }
 
