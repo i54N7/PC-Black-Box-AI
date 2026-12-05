@@ -13,20 +13,29 @@
   let introEntry = false;
   let introTimer;
   const intro = byId('l03-intro');
+  const welcome = byId('l03-welcome');
+  const welcomeLang = byId('l03-welcome-lang');
+  function finishWelcome() {
+    if (!welcome.open) return;
+    welcome.close();
+    if (!signedIn) {introEntry = true;byId('enter-app').click();}
+  }
+  byId('l03-welcome-enter').addEventListener('click', finishWelcome);
+  welcome.addEventListener('cancel', event => {event.preventDefault();finishWelcome();});
+  welcomeLang.addEventListener('click', () => byId('lang').click());
   const googleReturn = ['success','failed'].includes(new URLSearchParams(location.search).get('google'));
   let introSeen = false;
-  try { introSeen = sessionStorage.getItem('bba-l03-intro') === '1'; } catch (_) {}
+  try { introSeen = sessionStorage.getItem('bba-l03-welcome-v2') === '1'; } catch (_) {}
   function finishIntro() {
     if (!intro.open) return;
     clearTimeout(introTimer);
     intro.close();
-    introEntry = true;
-    byId('enter-app').click();
+    if (!signedIn) welcome.showModal();
   }
   function startIntro() {
     if (introSeen || googleReturn || signedIn || document.body.dataset.overview || document.body.hasAttribute('data-account-pending') || byId('bba-account').open) return;
     introSeen = true;
-    try { sessionStorage.setItem('bba-l03-intro', '1'); } catch (_) {}
+    try { sessionStorage.setItem('bba-l03-welcome-v2', '1'); } catch (_) {}
     intro.showModal();
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) finishIntro();
     else introTimer = setTimeout(finishIntro, 4600);
@@ -38,6 +47,7 @@
 
   function updateEntry() {
     const ar = root.lang === 'ar';
+    welcomeLang.textContent = ar ? 'English' : 'العربية';
     const inside = document.body.classList.contains('workspace-open');
     signIn.textContent = signedIn ? (ar ? 'حسابي' : 'My account') : (ar ? 'سجّل دخولك' : 'Sign in');
     download.textContent = ar ? 'تحميل Windows' : 'Windows download';
