@@ -1,38 +1,25 @@
-/* BBA Flight Deck: one conceptual recorder, three continuous camera chapters. */
-.fd-runway {display:none;}
-#l03-root.fd-enabled:not(.workspace-open) main {overflow-x:clip;overflow-y:visible;}
-#l03-root.fd-enabled:not(.workspace-open) main > .fd-runway {
-  display:block;position:relative;inline-size:100%;min-block-size:145svh;
-  background:#071c2c;isolation:isolate;overflow:visible;
+/* Flight Deck 2. The recorder occupies one persistent viewport rail.
+   Real sections are the narrative, not inserted interstitial pages. */
+.fd-persistent {display:none;}
+#l03-root.fd-enabled:not(.workspace-open) {
+  --fd-rail:37%;
+  --fd-gutter:clamp(1.5rem,4.5vw,5rem);
+  --fd-content-width:calc(100% - var(--fd-rail) - var(--fd-gutter) - 1.3rem);
 }
-#l03-root.fd-enabled:not(.workspace-open) .fd-stage {
-  position:sticky;inset-block-start:0;inline-size:100%;block-size:100svh;
-  display:grid;grid-template-columns:minmax(0,.78fr) minmax(0,1.22fr);
-  align-items:center;gap:clamp(1rem,3vw,4rem);padding:clamp(1.5rem,7vw,8rem);
-  box-sizing:border-box;overflow:clip;isolation:isolate;color:#edfcff;
-  background:
-    radial-gradient(ellipse at 68% 45%,color-mix(in srgb,var(--fd-color) 82%,#051a2b) 0%,transparent 60%),
-    radial-gradient(ellipse at 20% 95%,#175d5e75,transparent 58%),
-    linear-gradient(140deg,#051827,#0c3147 60%,#071c2c);
+#l03-root.fd-enabled:not(.workspace-open) .fd-persistent:not([hidden]) {
+  display:grid;place-items:center;box-sizing:border-box;pointer-events:none;
+  position:fixed;inset-block-start:var(--fd-header,0px);inset-block-end:0;
+  inset-inline-end:0;inline-size:var(--fd-rail);z-index:4;overflow:clip;
+  opacity:var(--fd-opacity,1);
+  background:radial-gradient(ellipse at 50% 48%,color-mix(in srgb,var(--fd-color,#1b789e) 36%,transparent),transparent 65%);
 }
-.fd-grid {position:absolute;inset:0;z-index:-1;pointer-events:none;
-  background:linear-gradient(#9ee8f91a 1px,transparent 1px),linear-gradient(90deg,#9ee8f91a 1px,transparent 1px);
-  background-size:clamp(35px,5vw,86px) clamp(35px,5vw,86px);
-  mask-image:radial-gradient(ellipse at center,#000,transparent 72%);
-}
-.fd-copy {position:relative;z-index:2;display:flex;flex-direction:column;gap:clamp(.7rem,1.4vw,1.6rem);min-inline-size:0;
-  transform:translate3d(0,var(--fd-copy-y,0px),0);opacity:var(--fd-reveal,1);}
-.fd-kicker {font-size:clamp(.7rem,1vw,.95rem);font-weight:700;letter-spacing:.17em;color:#a6f1f2;}
-.fd-title {font-size:clamp(2.3rem,5.7vw,6.4rem);line-height:1.07;font-weight:720;letter-spacing:-.045em;text-wrap:balance;text-shadow:0 8px 40px #00132280;}
-.fd-description {font-size:clamp(1rem,1.55vw,1.6rem);line-height:1.65;color:#c5e8f4;max-inline-size:30ch;}
-html[dir=rtl] .fd-kicker,html[dir=rtl] .fd-title {letter-spacing:0;}
-.fd-socket {position:relative;min-inline-size:0;block-size:min(68vh,700px);display:grid;place-items:center;perspective:1100px;perspective-origin:50% 43%;direction:ltr;}
-.fd-orbit {position:absolute;border:1px solid #9cecf143;border-radius:50%;inline-size:min(90%,630px);aspect-ratio:1;pointer-events:none;transform:rotateX(12deg);opacity:var(--fd-light,.6);}
-.fd-orbit-b {inline-size:min(71%,480px);border-color:#a6f4df35;box-shadow:0 0 45px #6bf6df18,inset 0 0 30px #60bfe515;}
-.fd-shadow {position:absolute;inline-size:65%;block-size:12%;bottom:5%;background:radial-gradient(ellipse,#000b,transparent 72%);filter:blur(8px);}
+.fd-socket {position:relative;min-inline-size:0;inline-size:100%;block-size:min(72vh,760px);display:grid;place-items:center;perspective:1200px;perspective-origin:50% 43%;direction:ltr;}
+.fd-orbit {position:absolute;border:1px solid #9cecf12d;border-radius:50%;inline-size:90%;max-inline-size:650px;aspect-ratio:1;pointer-events:none;transform:rotateX(12deg);}
+.fd-orbit-b {inline-size:72%;max-inline-size:520px;border-color:#a6f4df35;box-shadow:0 0 45px #6bf6df18,inset 0 0 30px #60bfe515;}
+.fd-shadow {position:absolute;inline-size:72%;block-size:10%;top:78%;background:radial-gradient(ellipse,#0009,transparent 72%);filter:blur(8px);}
 .fd-model {--fd-w:clamp(180px,23vw,345px);--fd-h:calc(var(--fd-w)*.88);--fd-d:calc(var(--fd-w)*.37);
   width:var(--fd-w);height:var(--fd-h);position:relative;transform-style:preserve-3d;
-  transform:translate3d(0,var(--fd-y,0px),0) rotateX(var(--fd-rx,-18deg)) rotateY(var(--fd-ry,30deg)) rotateZ(var(--fd-rz,-5deg)) scale(var(--fd-scale,1));
+  transform:translate3d(var(--fd-x,0px),var(--fd-y,0px),0) rotateX(var(--fd-rx,-18deg)) rotateY(var(--fd-ry,30deg)) rotateZ(var(--fd-rz,-5deg)) scale(var(--fd-scale,1));
   will-change:transform;pointer-events:none;}
 .fd-box {position:absolute;inset:0;transform-style:preserve-3d;}
 .fd-face {position:absolute;display:flex;flex-direction:column;box-sizing:border-box;backface-visibility:hidden;
@@ -62,16 +49,89 @@ html[dir=rtl] .fd-kicker,html[dir=rtl] .fd-title {letter-spacing:0;}
 .fd-engraving,.fd-side-label {color:#a2bfc9;font-size:clamp(6px,.65vw,10px);font-weight:700;letter-spacing:.11em;margin-top:6%;}
 .fd-vents {display:flex;flex-direction:column;gap:6%;width:64%;height:54%;}
 .fd-vents i {flex:1;border-radius:99px;background:#040f17;box-shadow:inset 0 1px 2px #000,inset 0 -1px #63828d55;}
-.fd-hud {position:absolute;inset:auto clamp(1.5rem,7vw,8rem) 3rem;display:flex;justify-content:space-between;direction:ltr;color:#a9d9e3;font-size:.73rem;font-weight:700;letter-spacing:.14em;}
-.fd-progress {position:absolute;inset:auto clamp(1.5rem,7vw,8rem) 2rem;height:2px;background:#b6e7ed2b;}
+
+.fd-hud {position:absolute;inset:auto 10% 3rem;display:flex;justify-content:space-between;direction:ltr;color:#b2dfe6;font-size:.72rem;font-weight:700;letter-spacing:.13em;}
+.fd-progress {position:absolute;inset:auto 10% 2rem;height:2px;background:#b6e7ed2b;}
 .fd-progress i {display:block;height:100%;background:linear-gradient(90deg,#72eafa,#a4f8cc);transform-origin:left;transform:scaleX(var(--fd-progress,0));}
-@media(max-width:760px) {
- #l03-root.fd-enabled:not(.workspace-open) main>.fd-runway{min-block-size:120svh;}
- #l03-root.fd-enabled:not(.workspace-open) .fd-stage{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);gap:.5rem;padding:clamp(1.25rem,5vw,3rem);align-content:center;}
- .fd-copy{padding-top:4vh;gap:.7rem;} .fd-title{font-size:clamp(2rem,8vw,3.6rem);}
- .fd-socket{block-size:100%;min-block-size:0;perspective:850px;}
- .fd-model{--fd-w:clamp(140px,45vw,250px);}
- .fd-orbit{inline-size:min(72%,350px);} .fd-orbit-b{inline-size:min(55%,280px);}
+/* The model never covers the real controls. Each chapter reserves its rail. */
+@media(min-width:1100px) and (min-height:560px) {
+  #l03-root.fd-enabled:not(.workspace-open) .fd-model {--fd-w:clamp(210px,23vw,410px);}
+  #l03-root.fd-enabled:not(.workspace-open) main > :is(#origin,#story,#intelligence,#product-entry) {
+    min-block-size:max(32rem,calc(100svh - 4rem));
+    padding-block:clamp(2rem,5vh,5.5rem);
+  }
+  #l03-root.fd-enabled:not(.workspace-open) main > :is(#origin,#story,#intelligence,#product-entry) > .sr-frame {
+    inline-size:var(--fd-content-width);max-inline-size:none;
+    margin-inline-start:var(--fd-gutter);margin-inline-end:auto;
+    box-sizing:border-box;min-inline-size:0;
+  }
+  #l03-root.fd-enabled:not(.workspace-open) main .dual-origin .ig-hero-layout {
+    grid-template-columns:minmax(0,1fr);min-block-size:0;padding-block:0;
+  }
+  #l03-root.fd-enabled:not(.workspace-open) main .dual-origin .intro {
+    justify-self:start;align-self:center;inline-size:100%;max-inline-size:42rem;margin-block:0;
+  }
+  #l03-root.fd-enabled:not(.workspace-open) main .dual-origin .intro h1 {
+    font-size:clamp(3rem,5.1vw,6.1rem);line-height:1.06;
+  }
+  #l03-root.fd-enabled:not(.workspace-open) main .dual-origin .ig-hero-light {
+    background:linear-gradient(90deg,#041625db,#05283b75 65%,#05273b85),url('night-flight.jpg') center 54% / cover no-repeat;
+  }
+  html[dir=rtl] #l03-root.fd-enabled:not(.workspace-open) main .dual-origin .ig-hero-light {
+    background:linear-gradient(270deg,#041625db,#05283b75 65%,#05273b85),url('night-flight.jpg') center 54% / cover no-repeat;
+  }
+  #l03-root.fd-enabled:not(.workspace-open) main .dual-data .ig-story-heading {
+    display:grid;grid-template-columns:minmax(0,1fr);gap:.8rem;
+  }
+  #l03-root.fd-enabled:not(.workspace-open) main .dual-data .ig-record .ig-chapter-copy {
+    grid-template-columns:minmax(0,1fr);justify-items:start;gap:.8rem;
+  }
+  #l03-root.fd-enabled:not(.workspace-open) main .ig-chapter.ig-replay,
+  #l03-root.fd-enabled:not(.workspace-open) main .ig-chapter.ig-evidence {
+    grid-template-columns:minmax(0,1fr) minmax(0,.7fr);
+  }
+  #l03-root.fd-enabled:not(.workspace-open) main .ig-record .sr-trace {
+    block-size:clamp(11rem,27vh,20rem);
+  }
+  #l03-root.fd-enabled:not(.workspace-open) main > .l03-original.sr-public {
+    padding-inline-start:var(--fd-gutter);padding-inline-end:calc(var(--fd-rail) + 1.3rem);
+    padding-block:clamp(1.5rem,4vh,4rem);
+  }
+  #l03-root.fd-enabled:not(.workspace-open) main > .l03-original.sr-public > :is(.story-section,.replay-box) {
+    inline-size:100%;max-inline-size:100%;min-inline-size:0;margin-inline:0;
+  }
+  #l03-root.fd-enabled:not(.workspace-open) main .l03-original .story-section {
+    display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(1rem,2.5vh,2rem);
+  }
+  #l03-root.fd-enabled:not(.workspace-open) main .l03-original .story-section[hidden] {display:none!important;}
+  #l03-root.fd-enabled:not(.workspace-open) main .l03-original .table-wrap {max-inline-size:100%;overflow:auto;}
+  #l03-root.fd-enabled:not(.workspace-open) main .dual-intelligence-layout {
+    justify-items:start;
+  }
+  #l03-root.fd-enabled:not(.workspace-open) main .dual-intelligence-copy {
+    text-align:start;max-inline-size:100%;
+  }
+  #l03-root.fd-enabled:not(.workspace-open) main .dual-intelligence-copy .dual-overline {justify-content:start;}
+  #l03-root.fd-enabled:not(.workspace-open) main .dual-intelligence-copy > p:not(.dual-overline) {margin-inline:0;}
+  #l03-root.fd-enabled:not(.workspace-open) main .dual-saker-logo {margin-inline:0;}
+  #l03-root.fd-enabled:not(.workspace-open) main .dual-product-inner {
+    justify-items:start;place-content:center start;text-align:start;
+    padding:clamp(1.4rem,3vw,3rem);
+  }
+  #l03-root.fd-enabled:not(.workspace-open) main .dual-product-inner > p:not(.dual-overline) {margin-inline:0;}
+  #l03-root.fd-enabled:not(.workspace-open) .sr-progress {z-index:6;}
 }
-@media(max-height:500px) { .fd-model{--fd-w:clamp(100px,20vw,185px);} .fd-title{font-size:clamp(1.5rem,4vw,2.8rem);} .fd-hud{bottom:1.4rem;} .fd-progress{bottom:.8rem;} }
-@media(prefers-reduced-motion:reduce){#l03-root .fd-runway{display:none!important;}}
+/* A narrow screen has no safe permanent side rail. The same recorder lives
+   inside the actual hero at that breakpoint, never over a control. */
+@media(max-width:1099px),(max-height:559px) {
+  #l03-root.fd-enabled:not(.workspace-open) main #origin {display:grid;grid-template-columns:minmax(0,1fr);}
+  #l03-root.fd-enabled:not(.workspace-open) #origin > .fd-persistent:not([hidden]) {
+    position:relative;inset:auto;inline-size:100%;block-size:clamp(230px,43svh,420px);
+    overflow:clip;z-index:1;
+  }
+  #l03-root.fd-enabled:not(.workspace-open) .fd-socket {block-size:100%;perspective:900px;}
+  #l03-root.fd-enabled:not(.workspace-open) .fd-model {--fd-w:clamp(135px,34vw,260px);}
+  #l03-root.fd-enabled:not(.workspace-open) .fd-hud,#l03-root.fd-enabled:not(.workspace-open) .fd-progress {display:none;}
+  #l03-root.fd-enabled:not(.workspace-open) .dual-origin .ig-hero-layout {min-block-size:0;padding-block:clamp(1.5rem,5vh,3rem);}
+}
+@media(prefers-reduced-motion:reduce) {.fd-model {will-change:auto;}}
