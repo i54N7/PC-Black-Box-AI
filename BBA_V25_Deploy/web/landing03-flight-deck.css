@@ -135,3 +135,22 @@
   #l03-root.fd-enabled:not(.workspace-open) .dual-origin .ig-hero-layout {min-block-size:0;padding-block:clamp(1.5rem,5vh,3rem);}
 }
 @media(prefers-reduced-motion:reduce) {.fd-model {will-change:auto;}}
+
+/* The real content has its own restrained vertical entrance, while the
+   recorder remains in the same camera space. No horizontal page previews. */
+@media(prefers-reduced-motion:no-preference) {
+  @supports(animation-timeline:view()) {
+    #l03-root.fd-enabled:not(.workspace-open) main > :is(#story,#intelligence,#product-entry) > .sr-frame,
+    #l03-root.fd-enabled:not(.workspace-open) main > .l03-original > :is(.story-section,.replay-box) {
+      animation:fd-content-arrive linear both;
+      animation-timeline:view(block);
+      animation-range:entry 0% entry 36%;
+    }
+    #l03-root.fd-enabled:not(.workspace-open) main > :is(#story,#intelligence,#product-entry) > .sr-frame:focus-within,
+    #l03-root.fd-enabled:not(.workspace-open) main > .l03-original > :is(.story-section,.replay-box):focus-within {animation:none;}
+    @keyframes fd-content-arrive {
+      from {translate:0 34px;opacity:.58;}
+      to {translate:0 0;opacity:1;}
+    }
+  }
+}
