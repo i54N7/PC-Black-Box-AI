@@ -235,3 +235,23 @@ html.desktop-paused .bba-desktop *::after { animation-play-state: paused !import
   .bba-desktop #desktop-recorder-panel .desktop-recorder-facts { grid-template-columns: minmax(0,1fr); }
   .bba-desktop #desktop-recorder-panel .desktop-replay-controls > button { flex: 1 1 100%; }
 }
+
+/* Desktop release identity: same artwork as website, no recoloring of BBA wordmark. */
+#l03-root.bba-desktop .sr-brand.bba-brand-header img {inline-size:clamp(9rem,15vw,15rem);block-size:auto;aspect-ratio:3/1;filter:none;object-fit:contain;}
+#l03-root.bba-desktop .sr-brand.bba-brand-header .bba-logo-ocean {display:block;}
+#l03-root.bba-desktop .sr-brand.bba-brand-header .bba-logo-amethyst {display:none;}
+html[data-bba-accent="amethyst"] #l03-root.bba-desktop .sr-brand.bba-brand-header .bba-logo-ocean {display:none;}
+html[data-bba-accent="amethyst"] #l03-root.bba-desktop .sr-brand.bba-brand-header .bba-logo-amethyst {display:block;}
+#l03-root.bba-desktop:not(.light) {--desktop-glass:linear-gradient(150deg,#345b708c,#18374e80 46%,#0a2235b0);--desktop-rim:#b8e9ff52;--desktop-sheen:#dcf5ff40;}
+html[data-bba-accent="amethyst"] #l03-root.bba-desktop:not(.light) {--desktop-glass:linear-gradient(150deg,#604a788c,#3a2c5080 46%,#251c37b0);--desktop-rim:#dcc2ff57;--desktop-sheen:#f3dcff48;}
+#l03-root.bba-desktop:not(.light) :is(.sr-header,.desktop-analysis-toast,.br-saker-dock #ai-panel,.sr-product .panel,.sr-product .metric,.sr-product .br-evidence,.sr-product .br-evidence-context) {
+  background:var(--desktop-glass);border-color:var(--desktop-rim);box-shadow:inset 0 1px var(--desktop-sheen),0 8px 24px #050d192b;
+}
+#l03-root.bba-desktop:not(.light) .br-saker-dock #ai-panel :is(#ai-input,.ai-message) {background:color-mix(in srgb,var(--surface) 68%,transparent);border-color:var(--desktop-rim);}
+#l03-root.bba-desktop .br-investigation-header .saker-brand-header {max-inline-size:min(100%,22rem);border:0;box-shadow:none;border-radius:0;}
+@media(prefers-reduced-transparency:reduce),(forced-colors:active) {
+  #l03-root.bba-desktop:not(.light) {--desktop-glass:var(--surface);--desktop-sheen:transparent;}
+}
+@media(forced-colors:active) {
+  #l03-root.bba-desktop:not(.light) :is(.sr-header,.desktop-analysis-toast,.br-saker-dock #ai-panel,.sr-product .panel,.sr-product .metric,.sr-product .br-evidence,.sr-product .br-evidence-context) {background:Canvas;color:CanvasText;border-color:CanvasText;box-shadow:none;}
+}
