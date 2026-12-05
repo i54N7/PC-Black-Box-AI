@@ -23,7 +23,7 @@ INLINE_STYLE = re.compile(r' style="([^"]*)"')
 STYLED_TAG = re.compile(r'<[A-Za-z][^<>]* style="[^"]*"[^<>]*>')
 SERIES = ('#74c8cb', '#80a8e2', '#b2a5d3')
 MIME = {'html': 'text/html; charset=utf-8', 'js': 'application/javascript; charset=utf-8',
-        'css': 'text/css; charset=utf-8', 'jpg': 'image/jpeg', 'png': 'image/png',
+        'css': 'text/css; charset=utf-8', 'jpg': 'image/jpeg', 'png': 'image/png', 'webp': 'image/webp',
         'woff2': 'font/woff2'}
 PREVIEW_CSP = public_app.CSP + "; font-src 'self'"
 FONTS = ('inter.woff2', 'plex-ar-400.woff2', 'plex-ar-600.woff2', 'plex-ar-700.woff2')
@@ -286,11 +286,17 @@ def preview_assets(archive):
     assets['workspaces.js'] = (ASSET_ROOT / 'landing03-workspaces.js').read_bytes()
     assets['download/'] = (ASSET_ROOT / 'landing03-download.html').read_bytes()
     assets['download.js'] = (ASSET_ROOT / 'landing03-download.js').read_bytes()
-    for name in ('bba-brand-banner.png', 'bba-brand-amethyst.png', 'saker-brand-banner.png'):
+    for name in ('bba-brand-banner.webp', 'bba-brand-amethyst.webp', 'saker-brand-banner.webp'):
         artwork = ASSET_ROOT / name
         if not artwork.is_file():
             raise FileNotFoundError(f'Missing approved branding asset: {artwork}. Extract BBA-Brand-Headers.zip into the web directory.')
         assets[name] = artwork.read_bytes()
+    # Keep the approved PNG originals in source; serve smaller transparent WebP art.
+    for key, payload in list(assets.items()):
+        if key in ('index.html', 'personal', 'enterprise', 'download/') or key.endswith(('.js', '.css')):
+            for brand in ('bba-brand-banner', 'bba-brand-amethyst', 'saker-brand-banner'):
+                payload = payload.replace((brand + '.png').encode(), (brand + '.webp').encode())
+            assets[key] = payload
     return assets
 
 
