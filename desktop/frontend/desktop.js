@@ -573,6 +573,27 @@ const BbaDesktop = (() => {
     }
   }
 
+  let exportBusy = false;
+  async function exportRecording(id, format, outcome) {
+    if (!id || exportBusy) return;
+    exportBusy = true;
+    const controls = [...document.querySelectorAll('[data-desktop-export]')];
+    controls.forEach(control => control.disabled = true);
+    outcome.textContent = copy('Exporting retained readings…','جاري تصدير القراءات المحفوظة…');
+    try {
+      const result = await request('export_' + format,{session:id});
+      outcome.textContent = copy('Saved in the local exports folder: ','تم الحفظ في مجلد التصدير المحلي: ') +
+        result.filename + ' · ' + result.samples + copy(' samples',' عينة');
+      if (result.integrity === 'legacy_unverified') outcome.textContent += copy(' · Legacy, unverified source',' · مصدر قديم غير متحقق منه');
+    } catch(error) {
+      outcome.textContent = error === 'recording_active' ? copy('Stop recording before exporting.','وقف التسجيل قبل التصدير.') :
+        error === 'export_unverified' ? copy('No exportable verified readings, or integrity check failed.','ما فيه قراءات قابلة للتصدير أو فشل التحقق.') :
+        copy('Export failed. Check local storage and retry.','فشل التصدير. تحقق من التخزين وحاول مرة ثانية.');
+    } finally {
+      exportBusy = false;
+      controls.forEach(control => control.disabled = false);
+    }
+  }
   function displayReplay() {
     const host = $('#desktop-replay');
     if (!host) return;
@@ -599,6 +620,20 @@ const BbaDesktop = (() => {
     host.replaceChildren(caption,select,older,latest,refresh);
     const selected = sessions.find(item=>item.id===session);
     if (selected) {
+      const exportBox = el('div','','desktop-export-box');
+      const outcome = el('p');
+      outcome.setAttribute('role','status');
+      const path = el('code','%LOCALAPPDATA%\\com.bbasaker.desktop\\exports');
+      path.dir='ltr';
+      exportBox.append(el('p',copy('Export all retained samples from this session. Stop recording first. Exported files are ordinary copies, not independently authenticated evidence.','صدّر كل العينات الباقية من هالجلسة. وقف التسجيل أول. الملفات المصدّرة نسخ عادية وليست أدلة موثّقة بشكل مستقل.')),path);
+      for (const format of ['json','csv']) {
+        const control = button(copy('Export ','تصدير ') + format.toUpperCase(),()=>exportRecording(selected.id,format,outcome));
+        control.dataset.desktopExport = format;
+        control.disabled = exportBusy || !selected.samples;
+        exportBox.append(control);
+      }
+      exportBox.append(outcome);
+      host.append(exportBox);
       const details = el('div','','desktop-recording-summary');
       const status = el('strong',sessionStatus(selected));
       status.dataset.warning = String(['interrupted','storage-error'].includes(selected.end_reason));
