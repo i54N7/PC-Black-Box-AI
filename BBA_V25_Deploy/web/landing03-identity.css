@@ -444,3 +444,107 @@ html[data-bba-accent="amethyst"] #l03-root .br-investigation-header .saker-brand
   filter:hue-rotate(-64deg) saturate(.65) brightness(1.08);
 }
 html[data-bba-accent="amethyst"] #l03-root :is(.fd-falcon,.saker-mark,.cinema-saker-mark,.dual-saker-logo,.ig-saker-mark img) {filter:none;}
+
+/* Shared workspace and System Memory materials. Accent is inherited from the
+   same root preference as the landing page, including dynamic account views. */
+#l03-root {
+  --system-bg:#0b2133;--system-surface:#173a50;--system-raised:#264c63;
+  --system-inset:#102a3e;--system-ink:#edf8ff;--system-muted:#bdd5e5;
+  --system-line:#6498b477;--system-accent:#a0def5;--system-action-ink:#102b40;
+  --system-glass:linear-gradient(150deg,#426c86cf,#183950ed 46%,#0c273bea);
+  --system-head:linear-gradient(150deg,#315b75,#16384e);
+  --system-shadow:inset 0 1px 1px #e5f8ff70,inset 0 -1px #96d8f538,0 12px 32px #020d1b50;
+  --system-mark-filter:hue-rotate(-64deg) saturate(.65) brightness(1.08);
+}
+html[data-bba-accent="amethyst"] #l03-root {
+  --system-bg:#21172e;--system-surface:#392b4b;--system-raised:#4d3866;
+  --system-inset:#2b203b;--system-ink:#f6edff;--system-muted:#ddcdeb;
+  --system-line:#c1a0e078;--system-accent:#d9baff;--system-action-ink:#302040;
+  --system-glass:linear-gradient(150deg,#624b7ccc,#38294fed 46%,#251b38ea);
+  --system-head:linear-gradient(150deg,#57416f,#30233f);
+  --system-shadow:inset 0 1px 1px #f4e2ff85,inset 0 -1px #d6b2ff38,0 12px 32px #10071e55;
+  --system-mark-filter:none;
+}
+#l03-root.light {
+  --system-bg:#f1f8fc;--system-surface:#e3f0f7;--system-raised:#d1e5f1;
+  --system-inset:#f7fcff;--system-ink:#173447;--system-muted:#435f72;
+  --system-line:#8bafc2;--system-accent:#246382;--system-action-ink:#fff;
+  --system-glass:linear-gradient(150deg,#ffffffed,#e2f0f9);
+  --system-head:linear-gradient(150deg,#f6fcff,#dcebf4);
+  --system-shadow:inset 0 1px #fff,0 8px 25px #16364a18;
+}
+html[data-bba-accent="amethyst"] #l03-root.light {
+  --system-bg:#f7f1fc;--system-surface:#eee4f8;--system-raised:#dfd0ef;
+  --system-inset:#fcf9ff;--system-ink:#30213f;--system-muted:#635172;
+  --system-line:#b8a1ce;--system-accent:#69439a;--system-action-ink:#fff;
+  --system-glass:linear-gradient(150deg,#fffaffed,#eae0f4);
+  --system-head:linear-gradient(150deg,#fcf7ff,#e5d9f0);
+  --system-shadow:inset 0 1px #fff,0 8px 25px #39224d18;
+}
+html #l03-root.workspace-open :is(.sr-product,.detail,.shell[data-mode="enterprise"]),
+html[data-bba-accent="amethyst"] #l03-root.workspace-open :is(.sr-product,.detail,.shell[data-mode="enterprise"]) {
+  --bg:var(--system-bg);--surface:var(--system-surface);--raised:var(--system-raised);
+  --ink:var(--system-ink);--muted:var(--system-muted);--line:var(--system-line);
+  --accent:var(--system-accent);--highlight:var(--system-accent);
+  --hover:var(--system-raised);--nav-surface:var(--system-inset);
+}
+html #l03-root.workspace-open .sr-header,
+html[data-bba-accent="amethyst"] #l03-root.workspace-open .sr-header {
+  background:var(--system-head);color:var(--system-ink);
+  --bba-accent:var(--system-accent);--bba-ink:var(--system-ink);
+  --line:var(--system-line);--hover:var(--system-raised);
+  border-color:var(--system-line);
+}
+#l03-root.workspace-open .sr-product .panel.saker,
+#l03-root.workspace-open .sr-product .panel:has(> .saker),
+#l03-root.workspace-open .sr-product .br-device-rail .panel.saker {
+  background:var(--system-glass);color:var(--system-ink);
+  border:1px solid var(--system-line);box-shadow:var(--system-shadow);
+  border-radius:var(--bba-panel-radius);
+}
+#l03-root.workspace-open .sr-product .sakeractions button {
+  background:var(--system-inset);color:var(--system-ink);border-color:var(--system-line);
+}
+#l03-root.workspace-open .sr-product .sakeractions button:hover {
+  background:var(--system-raised);border-color:var(--system-accent);
+}
+#l03-root :is(.sr-product .saker img,.sr-product .saker-mark,.sr-product .cinema-saker-mark,.saker-account-brand img,.saker-welcome-logo) {
+  filter:var(--system-mark-filter);object-fit:contain;border-radius:20%;
+  -webkit-user-drag:none;user-select:none;
+}
+html #l03-root #bba-account,
+html[data-bba-accent="amethyst"] #l03-root #bba-account {
+  --ink:var(--system-ink);--muted:var(--system-muted);--surface:var(--system-surface);
+  --line:var(--system-line);--accent:var(--system-accent);accent-color:var(--system-accent);
+  background:var(--system-glass);border-color:var(--system-line);
+  color:var(--ink);box-shadow:var(--system-shadow),0 24px 65px #0005;
+}
+#l03-root #bba-account .account-head {
+  background:var(--system-head);border-color:var(--line);box-shadow:var(--system-shadow);
+  border-radius:var(--bba-radius);padding:.5rem;
+}
+#l03-root #bba-account :is(.cloud-panel,.cloud-device-card,.smart-report,.cloud-overview>div,#smart-meta>div,.incident-intelligence,.intel-stats>div) {
+  background:var(--system-glass);color:var(--ink);border:1px solid var(--line);
+  box-shadow:inset 0 1px #ffffff22;
+}
+#l03-root #bba-account :is(.cloud-tabs,.cloud-chart,#smart-hash,#intel-delta,#intel-answer,#cloud-report,#cloud-sample,#bba-entry-intro) {
+  background:var(--system-inset);color:var(--ink);border-color:var(--line);
+}
+#l03-root #bba-account :is(.cloud-tabs button:not([aria-selected="true"]),.entry-guest) {
+  background:transparent;color:var(--muted);border-color:transparent;
+}
+#l03-root #bba-account :is(.cloud-accent,#bba-account-submit,.cloud-tabs button[aria-selected="true"]) {
+  background:var(--system-accent);color:var(--system-action-ink);border-color:var(--system-accent);
+}
+#l03-root #bba-account :is(#cloud-refresh,#bba-account-close,#bba-account-back,input:not([type="checkbox"]):not([type="range"]),select) {
+  background:var(--system-inset);color:var(--ink);border-color:var(--line);
+}
+#l03-root #bba-account :is(#smart-status,#intel-status,.intel-stats p,.cloud-overview span) {color:var(--muted);}
+#l03-root #bba-account .cloud-danger {color:#ffc1c1;border-color:#b76b73;}
+#l03-root.light #bba-account .cloud-danger {color:#922c3a;border-color:#b76b73;}
+@media(forced-colors:active) {
+  #l03-root #bba-account,#l03-root #bba-account :is(.account-head,.cloud-panel,.cloud-tabs,.cloud-device-card,.smart-report),
+  #l03-root.workspace-open .sr-product .panel.saker {
+    background:Canvas;color:CanvasText;border-color:CanvasText;box-shadow:none;
+  }
+}
