@@ -926,6 +926,23 @@ const BbaDesktop = (() => {
     host.append(group,section);
   }
 
+  let groupProcesses=true;
+  function processDisplayRows(rows,grouped){
+    const clean=rows.filter(row=>row.pid!==0);
+    if(!grouped)return clean.map(row=>({...row,pids:[row.pid],count:1}));
+    const groups=new Map();
+    for(const row of clean){
+      const key=row.name.toLowerCase();
+      if(!groups.has(key))groups.set(key,{name:row.name,pid:row.pid,pids:[],count:0,cpu:0,ram_bytes:0,cpuKnown:0,ramKnown:0});
+      const group=groups.get(key);
+      group.count++;group.pids.push(row.pid);group.pid=Math.min(group.pid,row.pid);
+      if(Number.isFinite(row.cpu)){group.cpu+=row.cpu;group.cpuKnown++;}
+      if(Number.isFinite(row.ram_bytes)){group.ram_bytes+=row.ram_bytes;group.ramKnown++;}
+    }
+    return [...groups.values()].map(g=>({...g,cpu:g.cpuKnown?Math.min(100,g.cpu):null,ram_bytes:g.ramKnown?g.ram_bytes:null,
+      cpuPartial:g.cpuKnown>0&&g.cpuKnown<g.count,ramPartial:g.ramKnown>0&&g.ramKnown<g.count}));
+  }
+
   function paintProcesses(){
     const host=$('#desktop-processes');
     if(!host)return;
@@ -938,26 +955,32 @@ const BbaDesktop = (() => {
         const option=el('option',text);option.value=key;sort.append(option);
       }
       sort.value=processSort;sort.addEventListener('change',()=>{processSort=sort.value;paintProcesses();});
-      tools.append(search,sort);
+      const mode=el('select');mode.setAttribute('aria-label',copy('Process display mode','طريقة عرض العمليات'));
+      for(const [key,label] of [['grouped',copy('Group by executable','تجميع حسب اسم البرنامج')],['individual',copy('Individual processes','كل عملية لحالها')]]){
+        const option=el('option',label);option.value=key;mode.append(option);
+      }
+      mode.value=groupProcesses?'grouped':'individual';
+      mode.addEventListener('change',()=>{groupProcesses=mode.value==='grouped';paintProcesses();});
+      tools.append(search,sort,mode);
       const status=el('p','','desktop-process-status');status.id='desktop-process-status';
       const scroller=el('div','','desktop-process-scroll');
       const table=el('table','','desktop-process-table');const head=el('thead'),tr=el('tr');
-      for(const label of [copy('Name','الاسم'),'PID','CPU',copy('RAM (MiB)','الرام (MiB)')]){const cell=el('th',label);cell.scope='col';tr.append(cell);}
+      for(const label of [copy('Name','الاسم'),'PID','CPU',copy('Working set (MiB)','الذاكرة المقيمة (MiB)')]){const cell=el('th',label);cell.scope='col';tr.append(cell);}
       head.append(tr);table.append(head,el('tbody'));scroller.append(table);
-      host.append(tools,status,scroller,el('p',copy('Live local view only. Process names are not saved or uploaded. CPU is normalized across logical processors.','عرض محلي مباشر فقط. أسماء العمليات ما تنحفظ ولا تُرفع. نسبة المعالج محسوبة على إجمالي الأنوية المنطقية.'),'desktop-process-note'));
+      host.append(tools,status,scroller,el('p',copy('Live local view only. CPU is normalized across logical processors; idle time is excluded. Groups combine executable names, not application trees. Working set includes shared memory, so group sums may double-count it. * = partial reading. Process names are not saved or uploaded.','عرض محلي مباشر. نسبة المعالج محسوبة على إجمالي الأنوية المنطقية بدون وقت الخمول. التجميع حسب اسم الملف التنفيذي، وليس شجرة التطبيق. الذاكرة المقيمة تشمل الذاكرة المشتركة وقد يتكرر حسابها عند التجميع. النجمة تعني قراءة جزئية. أسماء العمليات ما تنحفظ ولا تُرفع.'),'desktop-process-note'));
     }
     const status=$('#desktop-process-status'),body=host.querySelector('tbody');
     const data=processData;
     const query=processQuery.trim().toLowerCase();
-    const rows=(data?.rows??[]).filter(row=>row.name.toLowerCase().includes(query)||String(row.pid).includes(query)).sort((a,b)=>{
+    const rows=processDisplayRows(data?.rows??[],groupProcesses).filter(row=>row.name.toLowerCase().includes(query)||row.pids.some(pid=>String(pid).includes(query))).sort((a,b)=>{
       if(processSort==='name')return a.name.localeCompare(b.name)||a.pid-b.pid;
       if(processSort==='pid')return a.pid-b.pid;
       return (b[processSort]??-1)-(a[processSort]??-1)||a.pid-b.pid;
     });
-    status.textContent=processError?copy('Process readings unavailable. Retrying…','قراءات العمليات غير متاحة، نحاول مرة ثانية…'):!data?.timestamp?copy('Collecting process readings…','جاري جمع قراءات العمليات…'):copy(`Showing ${rows.length} of ${data.total} readable processes · ${localTime(data.timestamp)}`,`نعرض ${rows.length} من ${data.total} عملية قابلة للقراءة · ${localTime(data.timestamp)}`);
+    status.textContent=processError?copy('Process readings unavailable. Retrying…','قراءات العمليات غير متاحة، نحاول مرة ثانية…'):!data?.timestamp?copy('Collecting process readings…','جاري جمع قراءات العمليات…'):copy(`${rows.length} ${groupProcesses?'groups':'rows'} · ${data.rows.length} of ${data.total} readable processes · ${localTime(data.timestamp)}`,`${rows.length} ${groupProcesses?'مجموعة':'صف'} · ${data.rows.length} من ${data.total} عملية قابلة للقراءة · ${localTime(data.timestamp)}`);
     const fragments=rows.map(row=>{
       const tr=el('tr');
-      for(const value of [row.name,String(row.pid),metric(row.cpu,'%'),Number.isFinite(row.ram_bytes)?(row.ram_bytes/1048576).toFixed(1):'—']){
+      for(const value of [row.name+(groupProcesses&&row.count>1?' ('+row.count+')':''),row.count>1?copy(row.count+' PIDs',row.count+' عمليات'):String(row.pid),metric(row.cpu,'%')+(row.cpuPartial?' *':''),Number.isFinite(row.ram_bytes)?(row.ram_bytes/1048576).toFixed(1)+(row.ramPartial?' *':''):'—']){
         const td=el('td');td.append(el('bdi',value));tr.append(td);
       }
       return tr;
