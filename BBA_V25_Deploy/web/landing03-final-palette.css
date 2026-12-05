@@ -326,3 +326,7 @@ html[data-bba-accent="amethyst"] #l03-root .l03-original #ai-panel:not([hidden])
 @media(forced-colors:active){
   #l03-root .l03-original #ai-panel:not([hidden]),html[data-bba-accent="amethyst"] #l03-root .l03-original #ai-panel:not([hidden]) {--saker-glass:Canvas;--saker-rim:CanvasText;--saker-ink:CanvasText;--saker-muted:CanvasText;--saker-field:Canvas;--saker-bubble:Canvas;--saker-user:Canvas;box-shadow:none;backdrop-filter:none;}
 }
+
+/* Preserve the approved beveled tile on the recorder screen. */
+#l03-root.fd-enabled .fd-model .fd-falcon {border-radius:20%;object-fit:contain;}
+html[data-bba-accent="amethyst"] #l03-root.fd-enabled .fd-model .fd-falcon {border-radius:20%;}
