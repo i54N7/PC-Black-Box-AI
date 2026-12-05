@@ -355,3 +355,31 @@ body:has(.ig-hero).workspace-open .sr-product .shell { min-block-size: calc(100s
   .br-evidence .l03-event-list li { grid-template-columns: minmax(0,1fr); }
   .br-evidence .l03-event-list li > button { grid-column: auto; }
 }
+
+/* Approved BBA and SAKER brand artwork. Preserve aspect ratio, source pixels
+   and the existing controls; the artwork is decorative inside SAKER. */
+#l03-root .sr-brand.bba-brand-header {
+  flex:0 1 auto;min-inline-size:0;
+}
+#l03-root .sr-brand.bba-brand-header img {
+  display:block;inline-size:clamp(10rem,15vw,16rem);block-size:auto;
+  max-inline-size:100%;aspect-ratio:3/1;object-fit:contain;
+  border-radius:0;
+}
+#l03-root .br-investigation-header .saker-brand-header {
+  grid-column:1/-1;display:block;inline-size:100%;max-inline-size:42rem;
+  block-size:auto;aspect-ratio:3/1;object-fit:contain;
+  border-radius:.8rem;justify-self:start;
+}
+#l03-root #ai-panel .saker-chat-banner {
+  display:block;inline-size:100%;block-size:auto;aspect-ratio:3/1;
+  object-fit:contain;max-block-size:100px;flex:none;
+  border-radius:.6rem;margin-block-end:.5rem;
+}
+#l03-root .br-saker-dock #ai-panel .saker-chat-banner {max-block-size:110px;}
+@media(max-width:700px){
+  #l03-root .sr-brand.bba-brand-header img {inline-size:clamp(8rem,34vw,12rem);}
+  #l03-root .br-investigation-header .saker-brand-header {max-inline-size:100%;}
+  #l03-root #ai-panel .saker-chat-banner {max-block-size:80px;}
+}
+@media(max-height:560px){#l03-root #ai-panel .saker-chat-banner {max-block-size:65px;}}
