@@ -159,3 +159,8 @@
 .bba-desktop .desktop-sensor-state[data-tone="warning"] { color: var(--warning); }
 .bba-desktop .desktop-sensor-details { border-block-start: 1px solid var(--line); padding-block: .75rem; }
 .bba-desktop .desktop-sensor-details > summary { cursor: pointer; font-weight: 600; padding-block: .4rem; }
+
+/* Isolate mixed-direction values while preserving the card's reading direction. */
+.bba-desktop .desktop-sensor-card :is(h3,.desktop-sensor-value,.desktop-sensor-state,.desktop-sensor-note) { text-align: start; }
+.bba-desktop .desktop-sensor-card bdi { unicode-bidi: isolate; }
+.bba-desktop .desktop-sensor-note bdi[dir="ltr"] { display: inline-block; max-inline-size: 100%; font-variant-numeric: tabular-nums; }

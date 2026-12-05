@@ -226,19 +226,36 @@ const BbaDesktop = (() => {
     const cards = [];
     const card = (name, reading, description, status, tone = 'neutral') => {
       const item = el('section', '', 'desktop-sensor-card');
-      const value = el('bdi', reading, 'desktop-sensor-value');
-      value.dir = reading === unavailable() ? 'auto' : 'ltr';
+      const value = el('div', '', 'desktop-sensor-value');
+      const isolated = el('bdi', reading);
+      isolated.dir = /^[0-9]/.test(reading) ? 'ltr' : 'auto';
+      value.append(isolated);
       const state = el('p', status, 'desktop-sensor-state');
       state.dataset.tone = tone;
-      const note = el('p', description, 'desktop-sensor-note');
-      note.dir = 'auto';
-      item.append(el('h3',name), value, state, note);
+      const note = el('p', '', 'desktop-sensor-note');
+      if (Array.isArray(description)) {
+        const amount = el('bdi', description[1]);
+        amount.dir = 'ltr';
+        note.append(el('span', description[0]), ' ', amount);
+      } else {
+        const detail = el('bdi', description);
+        detail.dir = 'auto';
+        note.append(detail);
+      }
+      const heading = el('h3');
+      if (Array.isArray(name)) {
+        const drive = el('bdi', name[1]);
+        drive.dir = 'ltr';
+        heading.append(name[0], ' ', drive);
+      } else heading.textContent = name;
+      item.append(heading, value, state, note);
       cards.push(item);
     };
     const usage = (value, high = 80) => !Number.isFinite(value)
       ? [unavailable(), 'neutral'] : value >= high
         ? [copy('High usage','استخدام مرتفع'), 'warning']
-        : [copy('Below review threshold','أقل من حد المراجعة'), 'neutral'];
+        : value < 20 ? [copy('Low usage','استخدام منخفض'), 'neutral']
+          : [copy('Moderate usage','استخدام متوسط'), 'neutral'];
     const reading = (value, unit) => Number.isFinite(value) ? metric(value,unit) : unavailable();
     if (s) {
       const p = s.cpu_detail, m = s.memory;
@@ -249,13 +266,13 @@ const BbaDesktop = (() => {
           : copy('Sensor reading unavailable. Check hardware sensor access.','قراءة الحساس غير متاحة. تحقق من إمكانية الوصول لحساسات الجهاز.'),
         Number.isFinite(p.temperature_c) ? copy('Live sensor reading','قراءة مباشرة') : unavailable());
       card(copy('Memory','الذاكرة'), reading(s.ram,'%'),
-        copy('Available: ','المتاح: ') + bytes(m.available_bytes) + ' / ' + bytes(m.capacity_bytes), ...usage(s.ram));
+        [copy('Available:','المتاح:'), bytes(m.available_bytes) + ' / ' + bytes(m.capacity_bytes)], ...usage(s.ram));
       card(copy('Graphics card','كرت الشاشة'), reading(s.gpu,'%'),
         s.gpus.map(g => g.model).filter(Boolean).join(' / ') || unavailable(), ...usage(s.gpu));
       for (const drive of s.storage_detail.volumes) {
         const low = Number.isFinite(drive.utilization_pct) && drive.utilization_pct >= 90;
-        card(copy('Storage','التخزين') + ' ' + drive.drive, reading(drive.utilization_pct,'%'),
-          copy('Available: ','المتاح: ') + bytes(drive.available_bytes) + ' / ' + bytes(drive.capacity_bytes),
+        card([copy('Storage','التخزين'), drive.drive], reading(drive.utilization_pct,'%'),
+          [copy('Available:','المتاح:'), bytes(drive.available_bytes) + ' / ' + bytes(drive.capacity_bytes)],
           low ? copy('Low free space','مساحة متبقية قليلة') : Number.isFinite(drive.utilization_pct)
             ? copy('Free space available','توجد مساحة متاحة') : unavailable(), low ? 'warning' : 'neutral');
       }
