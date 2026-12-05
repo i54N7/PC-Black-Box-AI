@@ -144,7 +144,10 @@ const BbaDesktop = (() => {
     try{
       // Keep the existing, bounded server protocol. Summaries contain numbers only.
       const stats=current.stats.map(m=>[m.key,m.n,m.avg??'-',m.peak??'-',m.delta??'-'].join(':')).join(';');
-      const question='Analyze selected BBA evidence. N='+current.count+'; fields metric:valid:avg:peak:change(second half vs first). '+stats+'. Missing=-. Explain likely pressure, uncertainty and safe next checks; do not invent causes.';
+      const question=copy(
+        'Analyze BBA evidence in English. N='+current.count+'; metric:valid:avg:peak:change(second half vs first). '+stats+'. Missing=-. Explain pressure, uncertainty and safe checks; do not invent causes.',
+        'حلّل قراءات BBA باللهجة النجدية السعودية. عدد القراءات='+current.count+'؛ المقياس:عدد القيم:المتوسط:الأعلى:التغير بين النصفين. '+stats+'؛ الشرطة تعني غير متاح. وضّح الضغط المحتمل والخطوات الآمنة بدون اختلاق أسباب.'
+      );
       if(question.length>500)throw Error('summary_too_long');
       const result=await sendDesktopChat(question,current.telemetry,controller.signal);
       if(analysis!==current)return;
