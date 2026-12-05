@@ -9,6 +9,33 @@ const BbaIdentity = (() => {
     // A blocked storage area still allows an appearance preference for this page.
   }
 
+  function syncAccentControls() {
+    const ar=root.lang==='ar', purple=root.dataset.bbaAccent==='amethyst';
+    for(const button of document.querySelectorAll('[data-bba-accent-switch]')){
+      button.setAttribute('aria-pressed',String(purple));
+      button.textContent=ar?'المظهر البنفسجي':'Amethyst theme';
+    }
+  }
+  function toggleAccent(){
+    if(root.dataset.bbaAccent==='amethyst')delete root.dataset.bbaAccent;
+    else root.dataset.bbaAccent='amethyst';
+    try{localStorage.setItem(preferenceKey,root.dataset.bbaAccent??'default');}catch{}
+    syncAccentControls();
+  }
+  document.addEventListener('click',event=>{
+    const button=event.target.closest('[data-bba-accent-switch]');
+    if(button)toggleAccent();
+  });
+  window.addEventListener('storage',event=>{
+    if(event.key!==preferenceKey)return;
+    if(event.newValue==='amethyst')root.dataset.bbaAccent='amethyst';
+    else delete root.dataset.bbaAccent;
+    syncAccentControls();
+  });
+  new MutationObserver(syncAccentControls).observe(root,{attributes:true,attributeFilter:['lang','data-bba-accent']});
+  document.addEventListener('DOMContentLoaded',syncAccentControls);
+  syncAccentControls();
+
   function node(tag,className,text) {
     const element=document.createElement(tag);
     if (className) element.className=className;
@@ -125,12 +152,6 @@ const BbaIdentity = (() => {
     accent.dataset.bbaAccentSwitch='';
     const update = () => accent.setAttribute('aria-pressed',String(root.dataset.bbaAccent==='amethyst'));
     update();
-    accent.addEventListener('click',() => {
-      if (root.dataset.bbaAccent==='amethyst') delete root.dataset.bbaAccent;
-      else root.dataset.bbaAccent='amethyst';
-      try { localStorage.setItem(preferenceKey,root.dataset.bbaAccent??'default'); } catch {}
-      update();
-    });
     const appearance=node('section','br-settings-group');
     const session=node('section','br-settings-group');
     const appearanceActions=node('div','br-settings-actions');
