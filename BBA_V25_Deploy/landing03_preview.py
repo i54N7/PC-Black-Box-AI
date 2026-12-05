@@ -141,7 +141,7 @@ def original_public_script():
     source = replace_once(source, 'let autoStarted=false;\n', '')
     source = replace_once(source, "for(const id of ['language','welcome-language','settings-language'])$(id).addEventListener('click',aiMode);", '')
     source = replace_once(source, 'telemetry:{current:[...values],samples:samples.slice(-12).map(x=>x.values),recording}',
-                          'telemetry:publicDemo()?{current:[...values],samples:samples.slice(-12).map(x=>x.values),recording}:undefined')
+                          'telemetry:publicDemo()?{current:[...values],samples:samples.slice(-12).map(x=>x.values),recording}:{current:[null,null,null],samples:[],recording:false}')
     source = replace_once(source, 'consent:true,current:[...values]', 'consent:true,current:publicDemo()?[...values]:[null,null,null]')
     bridge = (ASSET_ROOT / 'landing03-public-original.js').read_text(encoding='utf-8')
     return ('(() => {\n' + source + '\n' + bridge + '\n})();').encode()
