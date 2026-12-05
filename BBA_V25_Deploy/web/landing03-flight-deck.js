@@ -91,7 +91,9 @@
     // independent of transforms, so reversing scroll restores the same pose.
     if(motion)for(const {pane,top,height} of planes){
       const center=top-y+Math.min(height,vh*.85)/2;
-      const f=Math.max(-1,Math.min(1,(center-vh*.52)/(vh*.58)));
+      const raw=Math.max(-1,Math.min(1,(center-vh*.52)/(vh*.58)));
+      // A stable reading zone makes the chart and controls flat at rest.
+      const f=Math.sign(raw)*clamp((Math.abs(raw)-.16)/.84);
       const near=1-ease(Math.abs(f));
       const sign=document.documentElement.dir==='rtl'?-1:1;
       const turn=(f*12+2.5*(1-near));
@@ -110,15 +112,15 @@
     // Fade only after the final real section, not at the chapter seams.
     const opacity=motion?1-ease((y+vh*.5-finish)/Math.max(1,vh*.4)):1;
     const ar=document.documentElement.lang==='ar';
-    const stamp=[i,t.toFixed(4),prog.toFixed(4),opacity.toFixed(3),ar,motion].join(':');
+    const stamp=[y,i,t.toFixed(4),prog.toFixed(4),opacity.toFixed(3),ar,motion].join(':');
     if(stamp===last)return;last=stamp;
     const [rx,ry,rz,scale,x,dy]=pose;
     // Stay on the same axis as the panels, not in a permanent side column.
     // The recorder moves forward into the chapter head, then recedes behind
     // its live glass panel as that panel approaches the reading position.
-    const rect=a.g.nodes[0].getBoundingClientRect();
-    const reveal=motion?ease((rect.top+vh*.18)/(vh*.6)):0;
-    const modelY=motion?(-vh*.28+vh*.115*reveal+dy):dy;
+    // Continuous envelopes around all chapter anchors avoid jumps at seams.
+    const reveal=motion?Math.max(...stops.map(stop=>1-ease(Math.abs(y-stop.at)/(vh*.72)))):0;
+    const modelY=motion?(-vh*.28+vh*.07*reveal+dy):dy;
     const modelX=motion?x*.5:0;
     const depthScale=motion?scale*(.73+.27*reveal):scale;
     for(const [key,val] of Object.entries({'--fd-rx':rx+'deg','--fd-ry':ry+'deg','--fd-rz':rz+'deg','--fd-scale':depthScale,'--fd-x':modelX+'px','--fd-y':modelY+'px'}))model.style.setProperty(key,String(val));
