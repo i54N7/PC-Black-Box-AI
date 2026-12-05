@@ -164,3 +164,7 @@
 .bba-desktop .desktop-sensor-card :is(h3,.desktop-sensor-value,.desktop-sensor-state,.desktop-sensor-note) { text-align: start; }
 .bba-desktop .desktop-sensor-card bdi { unicode-bidi: isolate; }
 .bba-desktop .desktop-sensor-note bdi[dir="ltr"] { display: inline-block; max-inline-size: 100%; font-variant-numeric: tabular-nums; }
+
+/* Only the hidden desktop workspace is paused; website and recorder are unchanged. */
+html.desktop-paused .bba-desktop *, html.desktop-paused .bba-desktop *::before,
+html.desktop-paused .bba-desktop *::after { animation-play-state: paused !important; transition-duration: 0s !important; }

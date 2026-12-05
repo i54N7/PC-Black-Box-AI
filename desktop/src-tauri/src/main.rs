@@ -70,7 +70,10 @@ fn main() {
             window.on_window_event(move |event| {
                 if let WindowEvent::CloseRequested { api, .. } = event {
                     api.prevent_close();
-                    let _ = window_for_close.hide();
+                    // Fixed local lifecycle notifications; no user content or new IPC permissions.
+                    if window_for_close.hide().is_ok() {
+                        let _ = window_for_close.eval("document.dispatchEvent(new Event('bba:desktop-hidden'))");
+                    }
                 }
             });
             let menu = MenuBuilder::new(app)
@@ -84,8 +87,10 @@ fn main() {
                 .on_menu_event(|app, event| match event.id().as_ref() {
                     "show" => {
                         if let Some(window) = app.get_webview_window("main") {
-                            let _ = window.show();
-                            let _ = window.set_focus();
+                            if window.show().is_ok() {
+                                let _ = window.eval("document.dispatchEvent(new Event('bba:desktop-shown'))");
+                                let _ = window.set_focus();
+                            }
                         }
                     }
                     "quit" => {

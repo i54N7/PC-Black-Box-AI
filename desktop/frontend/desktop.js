@@ -24,6 +24,11 @@ const BbaDesktop = (() => {
   let wire = Promise.resolve();
   let analysis;
   let analysisTimer;
+  let pollTimer;
+  let pollInFlight = false;
+  let trayHidden = false;
+  let paused = false;
+  let visibilityEpoch = 0;
 
   const el = (tag, content, className) => {
     const node = document.createElement(tag);
@@ -378,9 +383,40 @@ const BbaDesktop = (() => {
     if (sensors) displaySensors(sensors,current);
   }
 
+  // The worker samples independently, and the native watchdog probes every five
+  // seconds. Do not request snapshots or repaint hidden WebView content.
+  const visible = () => !trayHidden && !document.hidden;
+
+  function schedulePoll(delay = 0) {
+    clearTimeout(pollTimer);
+    if (visible() && !pollInFlight) pollTimer = setTimeout(poll, delay);
+  }
+
+  function reconcileVisibility() {
+    const nextPaused = !visible();
+    if (paused !== nextPaused) {
+      paused = nextPaused;
+      visibilityEpoch++;
+      if (!paused) {
+        // A background interruption may have changed recording state.
+        // Do not allow start/stop based on a stale snapshot.
+        state = null;
+        lastTimestamp = undefined;
+        notice();
+      }
+    }
+    document.documentElement.classList.toggle('desktop-paused', paused);
+    schedulePoll();
+  }
+
   async function poll() {
+    if (!visible() || pollInFlight) return;
+    pollInFlight = true;
+    const epoch = visibilityEpoch;
     try {
-      state = await request('snapshot');
+      const snapshot = await request('snapshot');
+      if (!visible() || epoch !== visibilityEpoch) return;
+      state = snapshot;
       issue = state.error ?? '';
       const next = state.latest?.timestamp;
       if (next !== lastTimestamp) {
@@ -389,15 +425,16 @@ const BbaDesktop = (() => {
         document.dispatchEvent(new Event('bba:desktop-telemetry'));
       } else notice();
     } catch (error) {
-      // A native watchdog can briefly own the pipe. A busy response is not
-      // a broken stream and must not clear a known recording state.
+      if (!visible() || epoch !== visibilityEpoch) return;
+      // Native watchdog contention does not invalidate a known recording state.
       if (error !== 'collector_busy') {
         state = null;
         issue = 'collector_unavailable';
         paint();
       }
     } finally {
-      setTimeout(poll, document.hidden ? 2500 : 1000);
+      pollInFlight = false;
+      schedulePoll(epoch !== visibilityEpoch ? 0 : 1000);
     }
   }
 
@@ -591,6 +628,15 @@ const BbaDesktop = (() => {
   }
 
   document.addEventListener('bba:cockpit-render', ({detail}) => queueMicrotask(()=>render(detail)));
-  document.addEventListener('DOMContentLoaded',poll,{once:true});
+  document.addEventListener('visibilitychange', reconcileVisibility);
+  document.addEventListener('bba:desktop-hidden', () => {
+    trayHidden = true;
+    reconcileVisibility();
+  });
+  document.addEventListener('bba:desktop-shown', () => {
+    trayHidden = false;
+    reconcileVisibility();
+  });
+  document.addEventListener('DOMContentLoaded', reconcileVisibility, {once:true});
   return Object.freeze({copy, rows, answer, showAnalysis});
 })();
