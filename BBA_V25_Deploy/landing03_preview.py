@@ -284,7 +284,7 @@ def preview_assets(archive):
     assets['workspaces.js'] = (ASSET_ROOT / 'landing03-workspaces.js').read_bytes()
     assets['download/'] = (ASSET_ROOT / 'landing03-download.html').read_bytes()
     assets['download.js'] = (ASSET_ROOT / 'landing03-download.js').read_bytes()
-    for name in ('bba-brand-banner.png', 'saker-brand-banner.png'):
+    for name in ('bba-brand-banner.png', 'bba-brand-amethyst.png', 'saker-brand-banner.png'):
         artwork = ASSET_ROOT / name
         if not artwork.is_file():
             raise FileNotFoundError(f'Missing approved branding asset: {artwork}. Extract BBA-Brand-Headers.zip into the web directory.')
