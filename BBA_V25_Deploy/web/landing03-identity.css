@@ -493,7 +493,7 @@ html[data-bba-accent="amethyst"] #l03-root.light #alert-toast {--toast-bg:linear
 /* Theme-aware header lighting; only artwork tint changes, never the source
    image or its dimensions. Both the web and local Windows shell share it. */
 #l03-root :is(.bba-brand-header img,.saker-brand-header,.saker-chat-banner) {
-  filter:hue-rotate(-82deg) saturate(.78) brightness(1.05);
+  filter:hue-rotate(-64deg) saturate(.65) brightness(1.08);
   box-shadow:none;
 }
 html[data-bba-accent="amethyst"] #l03-root :is(.bba-brand-header img,.saker-brand-header,.saker-chat-banner) {
@@ -553,6 +553,6 @@ html[data-bba-accent="amethyst"] #l03-root .sr-brand.bba-brand-header .bba-logo-
   -webkit-user-drag:none;user-select:none;pointer-events:none;
 }
 #l03-root :is(.fd-falcon,.saker-mark,.cinema-saker-mark,.dual-saker-logo,.ig-saker-mark img) {
-  filter:hue-rotate(-82deg) saturate(.78) brightness(1.05);
+  filter:hue-rotate(-64deg) saturate(.65) brightness(1.08);
 }
 html[data-bba-accent="amethyst"] #l03-root :is(.fd-falcon,.saker-mark,.cinema-saker-mark,.dual-saker-logo,.ig-saker-mark img) {filter:none;}
