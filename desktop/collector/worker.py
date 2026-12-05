@@ -14,12 +14,12 @@ import time
 from recording import Recording
 from evidence_key import load_for_archive
 from request_json import decode_object
-from telemetry import Collector, HardwareBridge, utc_now
+from telemetry import Collector, HardwareBridge, ProcessSampler, utc_now
 
 
 MAX_REQUEST = 1024
 FIELDS = {
-    "snapshot": {}, "start": {}, "stop": {}, "sessions": {}, "shutdown": {},
+    "snapshot": {}, "processes": {}, "start": {}, "stop": {}, "sessions": {}, "shutdown": {},
     "export_json": {"session": (1, 2**53 - 1)}, "export_csv": {"session": (1, 2**53 - 1)}, "export_pdf": {"session": (1, 2**53 - 1)},
     "configure": {"interval_ms": (1000, 10000), "retention_hours": (1, 168)},
     "history": {"session": (1, 2**53 - 1), "before": (1, 2**53 - 1), "limit": (1, 120)},
@@ -95,6 +95,7 @@ def serve(store, engine):
     pending = queue.Queue(maxsize=8)
     closed = threading.Event()
     recent = deque(maxlen=90)
+    processes = ProcessSampler()
     latest, failure = None, None
     deadline = time.monotonic()
     stream = open(sys.stdin.fileno(), "rb", buffering=0, closefd=False)
@@ -127,6 +128,8 @@ def serve(store, engine):
         try:
             if op == "snapshot":
                 result = snapshot(store, latest, recent, failure)
+            elif op == "processes":
+                result = processes.snapshot()
             elif op == "sessions":
                 result = store.sessions()
             elif op == "history":
