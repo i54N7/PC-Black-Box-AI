@@ -571,3 +571,13 @@ html[dir="rtl"] #l03-root.bba-desktop :is(#sidebar,#content,.appbar,.sr-header .
 #l03-root.bba-desktop .desktop-advanced-sensors {display:grid;gap:.65rem;}
 #l03-root.bba-desktop .desktop-advanced-sensors p {margin:.35rem 0;color:var(--system-muted);font-size:.85rem;line-height:1.5;}
 #l03-root.bba-desktop .desktop-advanced-sensors [role="status"] {color:var(--system-ink);}
+
+#l03-root.bba-desktop .desktop-top-consumers {display:grid;gap:.7rem;margin-block:.65rem .2rem;}
+#l03-root.bba-desktop .desktop-top-consumer-tabs {display:flex;gap:.5rem;flex-wrap:wrap;}
+#l03-root.bba-desktop .desktop-top-consumer-tabs button[aria-pressed="true"] {border-color:var(--bba-accent,#9ecbde);background:var(--bba-raised,#29485b);font-weight:700;}
+#l03-root.bba-desktop .desktop-top-consumer-list {display:grid;gap:0;}
+#l03-root.bba-desktop .desktop-top-consumer {display:grid;grid-template-columns:minmax(0,1.6fr) minmax(4rem,.8fr) minmax(5.4rem,1fr);gap:.5rem;align-items:center;padding:.55rem .4rem;border-bottom:1px solid var(--bba-rim,#486b80);font-size:.85rem;}
+#l03-root.bba-desktop .desktop-top-consumer bdi {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums;}
+#l03-root.bba-desktop .desktop-top-consumer-head {font-weight:700;}
+#l03-root.bba-desktop .desktop-top-consumers .desktop-process-note {margin:0;font-size:.72rem;line-height:1.5;}
+@media(max-width:450px){#l03-root.bba-desktop .desktop-top-consumer{grid-template-columns:minmax(0,1.3fr) minmax(3rem,.7fr) minmax(4.6rem,1fr);gap:.25rem;font-size:.75rem;}}
