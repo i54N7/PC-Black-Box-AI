@@ -168,3 +168,10 @@
 /* Only the hidden desktop workspace is paused; website and recorder are unchanged. */
 html.desktop-paused .bba-desktop *, html.desktop-paused .bba-desktop *::before,
 html.desktop-paused .bba-desktop *::after { animation-play-state: paused !important; transition-duration: 0s !important; }
+
+/* Recording controls and read-only session metadata. */
+.bba-desktop #desktop-recorder-panel { margin-block-end: 1rem; }
+.bba-desktop .desktop-recorder-facts { margin-block: .8rem; }
+.bba-desktop .desktop-recording-summary { display:flex; flex-wrap:wrap; align-items:baseline; gap:.45rem 1rem; inline-size:100%; padding:.6rem; border:1px solid var(--line); border-radius:.5rem; font-size:.86rem; }
+.bba-desktop .desktop-recording-summary strong[data-warning="true"] { color:var(--warning); }
+.bba-desktop .desktop-recording-summary bdi { unicode-bidi:isolate; }

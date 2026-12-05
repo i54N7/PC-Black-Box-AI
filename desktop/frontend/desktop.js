@@ -8,6 +8,21 @@ const BbaDesktop = (() => {
   const bytes = (value, unit = '') => Number.isFinite(value)
     ? `${(value / 1024 ** (unit ? 2 : 3)).toFixed(2)} ${unit || 'GiB'}` : '—';
   const timestamp = value => value ? new Date(value).toISOString().replace('T', ' ').replace('Z', ' UTC') : '—';
+  const localTime = value => {
+    const date = new Date(value);
+    return value && Number.isFinite(date.getTime())
+      ? new Intl.DateTimeFormat('en-GB',{year:'numeric',month:'2-digit',day:'2-digit',
+          hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(date) : '—';
+  };
+  const duration = (start,end) => {
+    const seconds = Math.floor((Date.parse(end)-Date.parse(start))/1000);
+    if (!Number.isFinite(seconds) || seconds < 0) return '—';
+    return [Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60]
+      .map(n=>String(n).padStart(2,'0')).join(':');
+  };
+  const sessionStatus = item => item.end_reason === 'interrupted' ? copy('Interrupted','توقف مفاجئ') :
+    item.end_reason === 'storage-error' ? copy('Storage error','خطأ تخزين') :
+    item.ended_at ? copy('Stopped','متوقف') : copy('Recording','قيد التسجيل');
   const keys = [['cpu','CPU'],['ram','RAM'],['gpu','GPU'],['storage','Storage']];
   let state = null;
   let route = {};
@@ -29,6 +44,9 @@ const BbaDesktop = (() => {
   let trayHidden = false;
   let paused = false;
   let visibilityEpoch = 0;
+  let recorderRows = null;
+  let recorderRefreshAt = 0;
+  let recorderRefreshBusy = false;
 
   const el = (tag, content, className) => {
     const node = document.createElement(tag);
@@ -166,8 +184,7 @@ const BbaDesktop = (() => {
       target.hidden = false;
       target.textContent = line;
     }
-    const start = $('#desktop-record');
-    if (start) {
+    for (const start of document.querySelectorAll('#desktop-record,#desktop-recorder-toggle')) {
       start.disabled = busy || !state;
       start.textContent = recording ? copy('Stop recording','أوقف التسجيل') : copy('Start recording','ابدأ التسجيل');
       start.setAttribute('aria-pressed', String(recording));
@@ -175,6 +192,7 @@ const BbaDesktop = (() => {
   }
 
   async function toggle() {
+    if (busy || !state?.recording) return;
     busy = true;
     notice();
     try {
@@ -188,6 +206,12 @@ const BbaDesktop = (() => {
       notice();
     }
     if (route.view === 'Incident replay') await loadSessions();
+    if (route.view === 'Recorder') {
+      recorderRefreshAt = 0;
+      recorderRows = null;
+      paintRecorder();
+      await refreshRecorder();
+    }
   }
 
   function makeGauges(host) {
@@ -366,6 +390,68 @@ const BbaDesktop = (() => {
     details.querySelector('.desktop-sensor-advanced').replaceChildren(list);
   }
 
+  function paintRecorder() {
+    const host = $('#desktop-recorder-panel');
+    if (!host) return;
+    let facts = host.querySelector('.desktop-recorder-facts');
+    if (!facts) {
+      const action = button('',toggle);
+      action.id = 'desktop-recorder-toggle';
+      const controls = el('div','','desktop-replay-controls');
+      controls.append(action);
+      const settingsLink = button(copy('Recording settings','إعدادات التسجيل'), () => $('#sidebar [data-view="Settings"]')?.click());
+      controls.append(settingsLink);
+      facts = el('dl','','desktop-sensor-list desktop-recorder-facts');
+      host.append(controls,facts,el('p',copy('Recordings stay on this PC. Closing the window keeps recording in the system tray.',
+        'التسجيلات تبقى على هالجهاز. إغلاق النافذة ما يوقف التسجيل في شريط النظام.'),'desktop-sensor-note'));
+    }
+    const config = state?.recording;
+    const id = config?.active_session;
+    const active = id != null ? recorderRows?.find(item=>item.id===id) : null;
+    const items = [];
+    const add = (label, value, direction='auto') => {
+      const row = el('div','','desktop-sensor-row');
+      const amount = el('bdi',value);
+      amount.dir = direction;
+      const dd = el('dd');
+      dd.append(amount);
+      row.append(el('dt',label),dd);
+      items.push(row);
+    };
+    add(copy('Recording status','حالة التسجيل'), !config ? unavailable() : id != null
+      ? copy('Recording','قيد التسجيل') : copy('Stopped','متوقف'));
+    add(copy('Collector','محرك القراءات'), state?.latest && issue !== 'collector_unavailable'
+      ? copy('Available','متاح') : unavailable());
+    add(copy('Elapsed recording time','مدة التسجيل الحالية'),
+      active && state?.latest?.timestamp ? duration(active.started_at,state.latest.timestamp) : '—','ltr');
+    add(copy('Saved samples in current recording','العينات المحفوظة في التسجيل الحالي'),
+      active ? String(active.samples) : '—','ltr');
+    add(copy('Sample interval','الفاصل بين القراءات'),config ? metric(config.interval_ms/1000,' s') : '—','ltr');
+    add(copy('Retention period','مدة الاحتفاظ'),config ? metric(config.retention_hours,' h') : '—','ltr');
+    add(copy('Recent recordings (up to 40)','التسجيلات الأخيرة (حتى 40)'),recorderRows ? String(recorderRows.length) : '—','ltr');
+    facts.replaceChildren(...items);
+    notice();
+  }
+
+  async function refreshRecorder() {
+    if (route.view !== 'Recorder' || !visible() || recorderRefreshBusy || Date.now() < recorderRefreshAt) return;
+    const epoch = visibilityEpoch;
+    recorderRefreshBusy = true;
+    recorderRefreshAt = Date.now() + 5000;
+    try {
+      const result = await request('sessions');
+      if (route.view === 'Recorder' && visible() && epoch === visibilityEpoch) {
+        recorderRows = result;
+        paintRecorder();
+      }
+    } catch (_) {
+      if (route.view === 'Recorder' && visible() && epoch === visibilityEpoch) {
+        recorderRows = null;
+        paintRecorder();
+      }
+    } finally { recorderRefreshBusy = false; }
+  }
+
   function paint() {
     const current = state?.latest;
     notice();
@@ -381,6 +467,7 @@ const BbaDesktop = (() => {
     }
     const sensors = $('#desktop-sensors');
     if (sensors) displaySensors(sensors,current);
+    paintRecorder();
   }
 
   // The worker samples independently, and the native watchdog probes every five
@@ -401,6 +488,8 @@ const BbaDesktop = (() => {
         // A background interruption may have changed recording state.
         // Do not allow start/stop based on a stale snapshot.
         state = null;
+        recorderRows = null;
+        recorderRefreshAt = 0;
         lastTimestamp = undefined;
         notice();
       }
@@ -424,6 +513,7 @@ const BbaDesktop = (() => {
         paint();
         document.dispatchEvent(new Event('bba:desktop-telemetry'));
       } else notice();
+      if (route.view === 'Recorder') await refreshRecorder();
     } catch (error) {
       if (!visible() || epoch !== visibilityEpoch) return;
       // Native watchdog contention does not invalidate a known recording state.
@@ -486,14 +576,12 @@ const BbaDesktop = (() => {
     if (!host) return;
     const select = el('select');
     select.id = 'desktop-session';
-    const caption = el('label',copy('Local recording','التسجيل المحلي'));
+    const caption = el('label',copy('Local recording (local time)','التسجيل المحلي (بتوقيت الجهاز)'));
     caption.htmlFor = select.id;
     if (!sessions.length) select.append(el('option',copy('No recordings','ما فيه تسجيلات')));
     for (const item of sessions) {
-      const label = item.end_reason === 'interrupted' ? copy('Interrupted','توقّف بشكل مفاجئ') :
-        !item.ended_at ? copy('Recording','قيد التسجيل') : item.end_reason === 'storage-error'
-          ? copy('Storage error','خطأ تخزين') : copy('Stopped','متوقّف');
-      const option = el('option',`${timestamp(item.started_at)} · ${label} · ${item.samples}`);
+      const isolate = value => '\u2066' + value + '\u2069';
+      const option = el('option',`${isolate(localTime(item.started_at))} · ${sessionStatus(item)} · ${isolate(String(item.samples))} ${copy('samples','عينة')}`);
       option.value = item.id;
       select.append(option);
     }
@@ -507,6 +595,25 @@ const BbaDesktop = (() => {
     const refresh = button(copy('Refresh recordings','حدّث التسجيلات'),loadSessions);
     const gaps = replay.filter(row => row.gap_ms);
     host.replaceChildren(caption,select,older,latest,refresh);
+    const selected = sessions.find(item=>item.id===session);
+    if (selected) {
+      const details = el('div','','desktop-recording-summary');
+      const status = el('strong',sessionStatus(selected));
+      status.dataset.warning = String(['interrupted','storage-error'].includes(selected.end_reason));
+      details.append(status);
+      for (const [label, value] of [
+        [copy('Started','البداية'),localTime(selected.started_at)],
+        [copy('Duration','المدة'),selected.ended_at ? duration(selected.started_at,selected.ended_at) : '—'],
+        [copy('Saved samples','العينات المحفوظة'),String(selected.samples)]
+      ]) {
+        const row = el('span');
+        const amount = el('bdi',value);
+        amount.dir='ltr';
+        row.append(label+': ',amount);
+        details.append(row);
+      }
+      host.append(details);
+    }
     const integrityText = {
       authenticated_rows: copy('Displayed samples authenticated; archive completeness not verified.',
         'تم التحقق من العينات المعروضة؛ اكتمال الأرشيف غير متحقق منه.'),
@@ -567,6 +674,7 @@ const BbaDesktop = (() => {
 
   function render(detail) {
     const enteringReplay = route.view !== 'Incident replay' && detail.view === 'Incident replay';
+    const enteringRecorder = route.view !== 'Recorder' && detail.view === 'Recorder';
     route = detail;
     if (!$('#desktop-analysis-status')) {
       for (const role of ['status','alert']) {
@@ -611,7 +719,9 @@ const BbaDesktop = (() => {
       if (enteringReplay) loadSessions();
     }
     if (detail.view === 'Settings') settings($('#content .fullpanel'));
+    if (enteringRecorder) { recorderRows = null; recorderRefreshAt = 0; }
     paint();
+    if (enteringRecorder) refreshRecorder();
   }
 
   function answer(question) {

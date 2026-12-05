@@ -65,8 +65,8 @@ def desktop_design(script, replace):
     script = replace(script, "else if(['Performance','Sensors','Recorder'].includes(view))",
                      """else if(view==='Recorder'){
   inner=`<section class="panel fullpanel">${panelHead('Recorder','clock')}
-    <p>${BbaDesktop.copy('Start and stop recording in the top bar. Recordings stay on this PC.','ابدأ وأوقف التسجيل من الشريط العلوي. التسجيلات تبقى على هالجهاز.')}</p>
-    <button class="outline" data-view="Incident replay">${t('Incident replay')} ↗</button></section>`;
+    <div id="desktop-recorder-panel"></div>
+    <button class="outline" data-view="Incident replay">${BbaDesktop.copy('Open recording archive','افتح أرشيف التسجيلات')} ↗</button></section>`;
 }else if(view==='Sensors'){
   inner=`<section class="panel fullpanel">${panelHead('Sensors','cpu')}</section>`;
 }else if(view==='Performance')""")
@@ -135,6 +135,9 @@ def desktop_signalroom(script, replace):
 
 def desktop_chart(script, replace):
     script = replace(script, 'slice(11,16)', 'slice(11,19)')
+    # SVG text-anchor start/end must use left-to-right geometry even in Arabic.
+    script = replace(script, "'text-anchor':align},time(rows[i].timestamp)", "'text-anchor':align,direction:'ltr'},time(rows[i].timestamp)")
+    script = replace(script, "'text-anchor':'end'},String(value)", "'text-anchor':'end',direction:'ltr'},String(value)")
     script = replace(script, '  function render(chart, rows,',
                      '  const updates = new WeakMap();\n\n  function render(chart, rows,')
     return replace(script, '    draw();\n  }\n\n  return { render };',
