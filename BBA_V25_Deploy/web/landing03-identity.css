@@ -591,3 +591,10 @@ html[data-bba-accent="amethyst"] .sr-download .bba-download-brand .bba-logo-amet
 #l03-root :is(.l03-intro-brand,.l03-intro-emblem,.l03-welcome-brand):not([data-brand-ready]) img {display:none;}
 #l03-root .l03-intro-emblem:not([data-brand-ready]) {display:grid;place-items:center;}
 #l03-root .l03-intro-emblem .l03-logo-fallback {font-size:clamp(3rem,13vw,7rem);}
+
+/* Keep a readable identity even when artwork cannot load on a slow network. */
+#l03-root :is(.l03-intro-brand,.l03-intro-emblem,.l03-welcome-brand) {position:relative;}
+#l03-root .l03-logo-fallback {display:none;font-weight:750;letter-spacing:.07em;color:var(--bba-ink,#e4f5fb);}
+#l03-root :is(.l03-intro-brand,.l03-intro-emblem,.l03-welcome-brand):not([data-brand-ready]) .l03-logo-fallback {display:grid;place-items:center;min-height:3rem;text-align:center;}
+#l03-root :is(.l03-intro-brand,.l03-intro-emblem,.l03-welcome-brand):not([data-brand-ready]) img {visibility:hidden;position:absolute;inset:0;}
+#l03-root .l03-intro-emblem:not([data-brand-ready]) .l03-logo-fallback {height:100%;font-size:clamp(2.8rem,9vw,6rem);}
