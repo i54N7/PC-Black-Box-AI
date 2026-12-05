@@ -51,6 +51,7 @@
     {nodes:[document.getElementById('product-entry')],pose:[-8,15,0,1.02,0,0],name:['PRODUCT','المنتج'],color:'#246e9c'},
     {nodes:[document.getElementById('download-entry')],pose:[-10,23,-1,.94,0,0],name:['DOWNLOAD','التحميل'],color:'#267f83'}
   ].filter(g=>g.nodes[0]);
+  const purpleLights=['#7755b4','#8d60c6','#684a9e','#956abf','#795bc5'];
   const clamp=x=>Math.max(0,Math.min(1,x));
   const ease=x=>{x=clamp(x);return x*x*(3-2*x);};
   const blendColor=(a,b,t)=>'rgb('+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-t)+parseInt(b.slice(i,i+2),16)*t)).join(',')+')';
@@ -97,7 +98,8 @@
     const motion=spatial;
     const ar=document.documentElement.lang==='ar';
     const sign=ar?-1:1;
-    const stamp=[y,vh,ar,motion].join(':');
+    const purple=document.documentElement.dataset.bbaAccent==='amethyst';
+    const stamp=[y,vh,ar,motion,purple].join(':');
     if(stamp===last)return;last=stamp;
     // The real interactive panes share the scene camera. Offset geometry is
     // independent of transforms, so reversing scroll restores the same pose.
@@ -137,7 +139,7 @@
     const depthScale=motion?scale*(.73+.27*reveal):scale;
     for(const [key,val] of Object.entries({'--fd-rx':rx+'deg','--fd-ry':ry+'deg','--fd-rz':rz+'deg','--fd-scale':depthScale,'--fd-x':modelX+'px','--fd-y':modelY+'px'}))setStyle(model,key,typeof val==='number'?val.toFixed(4):String(val));
     setStyle(stage,'--fd-opacity',opacity.toFixed(3));
-    const light=blendColor(a.g.color,b.g.color,t);
+    const light=purple?blendColor(purpleLights[i],purpleLights[Math.min(i+1,groups.length-1)],t):blendColor(a.g.color,b.g.color,t);
     setStyle(stage,'--fd-color',light);
     setStyle(main,'--fd-scene-light',light);
     setStyle(stage,'--fd-progress',prog.toFixed(4));
@@ -156,7 +158,7 @@
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)relayout();});
   document.addEventListener('bba:cockpit-render',relayout);
   new MutationObserver(()=>{const next=!body.classList.contains('workspace-open')&&!body.hasAttribute('data-overview');if(next!==enabled||body.classList.contains('fd-enabled')!==next)context();}).observe(body,{attributes:true,attributeFilter:['class','data-overview']});
-  new MutationObserver(relayout).observe(document.documentElement,{attributes:true,attributeFilter:['lang','dir']});
+  new MutationObserver(relayout).observe(document.documentElement,{attributes:true,attributeFilter:['lang','dir','data-bba-accent']});
   new ResizeObserver(relayout).observe(main);
   configure();schedule();
 })();
