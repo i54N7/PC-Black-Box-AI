@@ -988,8 +988,8 @@ const BbaDesktop = (() => {
 
   function answer(question) {
     if (/privacy|access|security|خصوص|ملف|صلاح/i.test(question)) {
-      return copy('The recorder reads hardware counters on this PC. It does not send recordings or this conversation anywhere.',
-                  'المسجّل يقرأ مؤشرات العتاد على جهازك. التسجيلات والمحادثة تبقى محلياً.');
+      return copy('The recorder stores readings on this PC. Connected SAKER sends your question and selected numeric readings only with your explicit consent; local help makes no network request.',
+                  'المسجّل يحفظ القراءات على جهازك. الحُرّ المتصل يرسل سؤالك والقراءات الرقمية المحددة فقط بموافقتك؛ المساعدة المحلية ما ترسل طلباً للشبكة.');
     }
     if (!state?.latest) return copy('No local readings are available yet.','ما فيه قراءات محلية متاحة للحين.');
     const s = state.latest;
