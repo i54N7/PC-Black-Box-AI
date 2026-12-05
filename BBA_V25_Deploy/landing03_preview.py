@@ -94,7 +94,9 @@ def original_public_markup(body):
     privacy = section('privacy', '<section id="identity"')
     toast = original[original.index('<aside id="alert-toast"'):original.index('<dialog id="settings-dialog"')]
     chat = original[original.index('<button id="ai-launch"'):original.index('<footer dir="ltr">')]
-    chat = replace_once(chat, '<div class="ai-head">', '<img class="saker-chat-banner" src="/landing-03/saker-brand-banner.png" width="2172" height="724" alt=""><div class="sr-ai-content"><div class="ai-head">')
+    chat = replace_once(chat, '<div class="ai-head">', '<div class="sr-ai-content"><div class="ai-head">')
+    chat = replace_once(chat, '<div class="saker-heading"><img class="saker-mark" src="/saker-official.jpg" alt="" width="40" height="40"><div>',
+                        '<div class="saker-heading"><div><img class="saker-chat-banner" src="/landing-03/saker-brand-banner.png" width="2172" height="724" alt="">')
     chat = replace_once(chat, '<div id="ai-form">', '</div><div id="ai-form">')
     for marker, content in {
         'original data': logs + alerts,
