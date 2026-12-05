@@ -191,7 +191,7 @@ body:has(.ig-hero) :is(.ig-story-heading h2,.ig-editions h2) {
   border-radius: 50%;
   background: radial-gradient(circle,#4e89a73b 0%,#12314c25 41%,transparent 42%,#8fbcc263 42.5%,transparent 43%,transparent 63%,#a6c4dd63 63.5%,transparent 64%);
 }
-.ig-saker-mark img { inline-size: 66%; block-size: auto; object-fit: contain; border-radius: 18%; }
+.ig-saker-mark img { inline-size: min(66%, 192px); block-size: auto; object-fit: contain; border-radius: 18%; }
 
 .ig-editions { padding-block: clamp(2.7rem,7vw,7rem); color: #10172a; background: #e7e7e0; }
 .ig-editions h2 { margin-block-end: clamp(1.25rem,3.1vw,2.4rem); }
