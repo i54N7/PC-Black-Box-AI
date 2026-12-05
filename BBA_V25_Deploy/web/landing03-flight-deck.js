@@ -52,6 +52,7 @@
   ].filter(g=>g.nodes[0]);
   const clamp=x=>Math.max(0,Math.min(1,x));
   const ease=x=>{x=clamp(x);return x*x*(3-2*x);};
+  const blendColor=(a,b,t)=>'rgb('+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-t)+parseInt(b.slice(i,i+2),16)*t)).join(',')+')';
   let queued=0, dirty=true, last='', stops=[], start=0, finish=1, enabled=false;
   function configure(){
     const next=!body.classList.contains('workspace-open')&&!body.hasAttribute('data-overview');
@@ -92,13 +93,13 @@
     const [rx,ry,rz,scale,x,dy]=pose;
     for(const [key,val] of Object.entries({'--fd-rx':rx+'deg','--fd-ry':ry+'deg','--fd-rz':rz+'deg','--fd-scale':scale,'--fd-x':x+'px','--fd-y':dy+'px'}))model.style.setProperty(key,String(val));
     stage.style.setProperty('--fd-opacity',String(opacity));
-    stage.style.setProperty('--fd-color',a.g.color);
+    stage.style.setProperty('--fd-color',blendColor(a.g.color,b.g.color,t));
     stage.style.setProperty('--fd-progress',String(prog));
     label.textContent=a.g.name[ar?1:0]+' / BBA';
     count.textContent=String(i+1).padStart(2,'0')+' / '+String(groups.length).padStart(2,'0');
   }
   function schedule(){if(!queued)queued=requestAnimationFrame(paint);}
-  function relayout(){dirty=true;schedule();}
+  function relayout(){dirty=true;last='';schedule();}
   function context(){configure();last='';schedule();}
   window.addEventListener('scroll',schedule,{passive:true});
   window.addEventListener('resize',relayout,{passive:true});
@@ -106,7 +107,7 @@
   reduce.addEventListener('change',relayout);
   document.addEventListener('visibilitychange',schedule);
   document.addEventListener('bba:cockpit-render',relayout);
-  new MutationObserver(()=>{const next=!body.classList.contains('workspace-open')&&!body.hasAttribute('data-overview');if(next!==enabled)context();}).observe(body,{attributes:true,attributeFilter:['class','data-overview']});
+  new MutationObserver(()=>{const next=!body.classList.contains('workspace-open')&&!body.hasAttribute('data-overview');if(next!==enabled||body.classList.contains('fd-enabled')!==next)context();}).observe(body,{attributes:true,attributeFilter:['class','data-overview']});
   new MutationObserver(relayout).observe(document.documentElement,{attributes:true,attributeFilter:['lang','dir']});
   new ResizeObserver(relayout).observe(main);
   configure();schedule();
