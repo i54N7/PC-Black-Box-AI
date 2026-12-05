@@ -462,6 +462,84 @@ const BbaDesktop = (() => {
     } finally { recorderRefreshBusy = false; }
   }
 
+
+  // Observed load assessment, not a synthetic benchmark or a hardware health score.
+  function assessLoad(samples,key,limit,intervalMs){
+    const recent=[];
+    for(const row of [...samples].reverse()){
+      const stamp=Date.parse(row.timestamp),value=row[key];
+      if(!Number.isFinite(stamp)||!Number.isFinite(value)||value<0||value>100)break;
+      if(recent.length && (recent[recent.length-1].stamp-stamp>Math.max(2500,intervalMs*2.5)||recent[0].stamp-stamp>30000||stamp>=recent[recent.length-1].stamp))break;
+      recent.push({stamp,value});
+    }
+    const duration=recent.length>1?(recent[0].stamp-recent[recent.length-1].stamp)/1000:0;
+    const average=recent.length?recent.reduce((sum,row)=>sum+row.value,0)/recent.length:null;
+    const peak=recent.length?Math.max(...recent.map(row=>row.value)):null;
+    const sustained=duration>=10&&recent.every(row=>row.value>=limit);
+    return {average,peak,duration,sustained};
+  }
+
+  function paintPerformanceReview(host,sample){
+    if(!host)return;
+    if(!sample){host.replaceChildren(el('p',copy('Waiting for real hardware readings…','بانتظار قراءات القطع الفعلية…')));return;}
+    const recent=state?.recent??[], interval=state?.recording?.interval_ms??1000;
+    const wrap=el('div','','desktop-review-grid');
+    const gpuTemps=(sample.gpus??[]).map(g=>g.temperature_c).filter(Number.isFinite);
+    const gpuTemp=gpuTemps.length?Math.max(...gpuTemps):null;
+    function makeCard(title,model,value,unit,stats,warning,description,extra){
+      const card=el('section','','desktop-review-card');
+      const top=el('div','','desktop-review-top');
+      const status=el('span',!Number.isFinite(value)?copy('Unavailable','غير متاح'):warning?copy('Review recommended','يحتاج مراجعة'):stats&&stats.duration<10?copy('Collecting evidence','جاري جمع الأدلة'):copy('No flagged reading','لا يوجد تجاوز ظاهر'),'desktop-review-status');
+      status.dataset.tone=Number.isFinite(value)&&warning?'warning':'neutral';
+      top.append(el('h4',title),status);card.append(top);
+      if(model){const label=el('bdi',model,'desktop-review-model');card.append(label);}
+      card.append(el('bdi',metric(value,unit),'desktop-review-value'));
+      if(Number.isFinite(value)&&unit==='%'){
+        const bar=el('progress');bar.max=100;bar.value=Math.max(0,Math.min(100,value));bar.setAttribute('aria-label',title);card.append(bar);
+      }
+      if(stats)card.append(el('p',copy('Average','المتوسط')+' '+metric(stats.average,'%')+' · '+copy('Peak','الأعلى')+' '+metric(stats.peak,'%')+' · '+Math.round(stats.duration)+' s','desktop-review-meta'));
+      if(extra)card.append(el('p',extra,'desktop-review-meta'));
+      card.append(el('p',description,'desktop-review-description'));wrap.append(card);
+    }
+    const cpu=assessLoad(recent,'cpu',95,interval);
+    const ram=assessLoad(recent,'ram',90,interval);
+    const gpu=assessLoad(recent,'gpu',95,interval);
+    const cpuTemp=sample.cpu_detail?.temperature_c;
+    const cpuHot=Number.isFinite(cpuTemp)&&cpuTemp>=90;
+    const gpuHot=Number.isFinite(gpuTemp)&&gpuTemp>=85;
+    makeCard(copy('Processor','المعالج'),sample.cpu_detail?.model,sample.cpu,'%',cpu,cpu.sustained||cpuHot,
+      cpuHot?copy('High temperature reading. Review cooling and load.','حرارة مرتفعة؛ راجع التبريد والحمل.'):cpu.sustained?copy('Sustained CPU load. Check the running workload in Processes.','حمل مستمر على المعالج؛ راجع البرامج في العمليات.'):copy('Observed CPU load; this does not measure processor speed or establish a bottleneck.','هذا حمل المعالج الحالي، وليس قياساً لسرعته أو إثباتاً للاختناق.'),
+      copy('Temperature: ','الحرارة: ')+metric(cpuTemp,' °C')+' · '+copy('Clock: ','التردد: ')+metric(sample.cpu_detail?.frequency_mhz,' MHz'));
+    makeCard(copy('Graphics card','كرت الشاشة'),(sample.gpus??[]).map(g=>g.model).filter(Boolean).join(' / '),sample.gpu,'%',gpu,gpu.sustained||gpuHot,
+      gpuHot?copy('High temperature reading. Review GPU cooling.','حرارة مرتفعة؛ راجع تبريد الكرت.'):gpu.sustained?copy('Sustained high GPU load can be expected during gaming. Check frame rate before diagnosing a bottleneck.','استخدام مرتفع مستمر، وهذا قد يكون طبيعي بالألعاب. راجع الفريمات قبل تشخيص الاختناق.'):copy('Observed utilization, not a graphics benchmark.','الاستخدام الفعلي، وليس اختبار قوة كرت الشاشة.'),
+      copy('Highest reported GPU temperature: ','أعلى حرارة متاحة للكرت: ')+metric(gpuTemp,' °C'));
+    makeCard(copy('Memory','الرام'),bytes(sample.memory?.capacity_bytes),sample.ram,'%',ram,ram.sustained,
+      ram.sustained?copy('Sustained memory pressure. Check memory-heavy processes.','ضغط مستمر على الذاكرة؛ راجع أكثر البرامج استهلاكاً.'):copy('Capacity usage only; speed and stability require separate testing.','نسبة إشغال الذاكرة؛ السرعة والاستقرار يحتاجون اختبار منفصل.'),
+      copy('Available: ','المتاح: ')+bytes(sample.memory?.available_bytes));
+    const volumes=sample.storage_detail?.volumes??[];
+    const full=volumes.filter(v=>Number.isFinite(v.utilization_pct)&&v.utilization_pct>=90);
+    makeCard(copy('Storage','التخزين'),volumes.map(v=>v.drive).filter(Boolean).join(' / '),sample.storage,'%',null,full.length>0,
+      full.length?copy('Low free space: ','المساحة المتبقية قليلة: ')+full.map(v=>v.drive).join(', '):copy('Disk capacity usage is not disk speed or SMART health.','نسبة امتلاء القرص ليست سرعته أو حالة SMART.'),
+      copy('Read / write: ','قراءة / كتابة: ')+bytes(sample.storage_detail?.read_bytes_s,'MiB/s')+' / '+bytes(sample.storage_detail?.write_bytes_s,'MiB/s'));
+    host.replaceChildren(wrap);
+  }
+
+  function mountPerformanceReview(panel){
+    if(!panel||$('#desktop-performance-review'))return;
+    const section=el('section','','panel desktop-performance-review');
+    section.id='desktop-performance-review';
+    const header=el('div','','desktop-review-header');
+    const titles=el('div');
+    titles.append(el('h3',copy('Hardware performance review','تقييم أداء قطع الجهاز')),
+      el('p',copy('Live measurements · recent load, temperature and available capacity','قراءات فعلية · الحمل الأخير والحرارة والسعة المتاحة')));
+    const details=button(copy('Sensors →','الحساسات ←'),()=>$('#sidebar [data-view="Sensors"]')?.click());
+    header.append(titles,details);
+    const host=el('div');host.id='desktop-performance-cards';
+    section.append(header,host,el('p',copy('Review flags are general diagnostic indicators. They are not benchmark scores, device-specific safe limits or proof of hardware health.','مؤشرات المراجعة عامة، وليست درجات بنشمارك أو حدود أمان خاصة بالقطع أو إثبات سلامتها.'),'desktop-review-disclaimer'));
+    panel.after(section);
+    paintPerformanceReview(host,state?.latest);
+  }
+
   function paint() {
     const current = state?.latest;
     notice();
@@ -477,6 +555,7 @@ const BbaDesktop = (() => {
     }
     const sensors = $('#desktop-sensors');
     if (sensors) displaySensors(sensors,current);
+    const review=$('#desktop-performance-cards');if(review)paintPerformanceReview(review,current);
     paintRecorder();
   }
 
@@ -934,6 +1013,7 @@ const BbaDesktop = (() => {
     if (panel && ['Overview','Performance'].includes(detail.view)) {
       for (const item of panel.querySelectorAll('p:not(.l03-mvp-source)')) item.remove();
       makeGauges(panel);
+      if(detail.view==='Performance')mountPerformanceReview(panel);
     }
     if (detail.view === 'Sensors') {
       const frame = $('#content .fullpanel');
