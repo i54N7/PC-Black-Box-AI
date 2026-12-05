@@ -1,0 +1,162 @@
+"""Explicit local recording lifecycle and bounded replay storage."""
+
+import json
+import sqlite3
+
+
+MAX_SAMPLES = 16_000
+MAX_PAYLOAD_BYTES = 48_000
+DEFAULT_INTERVAL_MS = 1000
+DEFAULT_RETENTION_HOURS = 2
+SCHEMA_VERSION = 1
+SCHEMA = """
+CREATE TABLE settings (
+  id INTEGER PRIMARY KEY CHECK(id = 1),
+  interval_ms INTEGER NOT NULL CHECK(interval_ms BETWEEN 1000 AND 10000),
+  retention_hours INTEGER NOT NULL CHECK(retention_hours BETWEEN 1 AND 168)
+);
+INSERT INTO settings VALUES (1, 1000, 2);
+CREATE TABLE sessions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  started_at TEXT NOT NULL,
+  ended_at TEXT,
+  end_reason TEXT CHECK(end_reason IN ('user', 'shutdown', 'interrupted', 'storage-error'))
+);
+CREATE TABLE samples (
+  sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+  session INTEGER NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+  timestamp TEXT NOT NULL,
+  gap_ms INTEGER,
+  payload TEXT NOT NULL
+);
+CREATE INDEX samples_session_sequence ON samples(session, sequence DESC);
+CREATE INDEX samples_timestamp ON samples(timestamp);
+"""
+
+
+class Recording:
+    def __init__(self, path, now):
+        self.db = sqlite3.connect(path, timeout=3, isolation_level="IMMEDIATE")
+        self.active = None
+        self.last_clock = None
+        self.last_prune = -float("inf")
+        try:
+            if self.db.execute("PRAGMA quick_check(1)").fetchone()[0] != "ok":
+                raise sqlite3.DatabaseError("integrity")
+            version = self.db.execute("PRAGMA user_version").fetchone()[0]
+            if version not in (0, SCHEMA_VERSION):
+                raise sqlite3.DatabaseError("schema")
+            if version == 0:
+                self.db.executescript("BEGIN IMMEDIATE;\n" + SCHEMA + "\nPRAGMA user_version=1;\nCOMMIT;")
+            self.db.execute("PRAGMA foreign_keys = ON")
+            self.db.execute("PRAGMA journal_mode = WAL")
+            self.db.execute("PRAGMA synchronous = FULL")
+            self.db.execute("PRAGMA journal_size_limit = 4194304")
+            self.db.execute("PRAGMA wal_autocheckpoint = 128")
+            self.db.execute("PRAGMA max_page_count = 65536")
+            self.interval_ms, self.retention_hours = self.db.execute(
+                "SELECT interval_ms, retention_hours FROM settings WHERE id=1"
+            ).fetchone()
+            with self.db:
+                self.db.execute(
+                    """UPDATE sessions SET ended_at=COALESCE(
+                       (SELECT MAX(timestamp) FROM samples WHERE session=sessions.id), started_at),
+                       end_reason='interrupted' WHERE ended_at IS NULL"""
+                )
+                self.prune(now, self.retention_hours)
+        except Exception:
+            self.db.close()
+            raise
+
+    def configure(self, interval_ms, retention_hours, now):
+        if self.active is not None:
+            raise ValueError("recording_active")
+        with self.db:
+            self.db.execute("UPDATE settings SET interval_ms=?,retention_hours=? WHERE id=1",
+                            (interval_ms, retention_hours))
+            self.prune(now, retention_hours)
+        self.interval_ms, self.retention_hours = interval_ms, retention_hours
+
+    def start(self, now):
+        if self.active is None:
+            with self.db:
+                session = self.db.execute("INSERT INTO sessions(started_at) VALUES (?)", (now,)).lastrowid
+            self.active = session
+            self.last_clock = None
+        return self.active
+
+    def stop(self, now, reason):
+        if self.active is None:
+            return
+        with self.db:
+            self.db.execute("UPDATE sessions SET ended_at=?,end_reason=? WHERE id=?", (now, reason, self.active))
+        self.active = None
+        self.last_clock = None
+
+    def save(self, sample, clock):
+        if self.active is None:
+            return
+        previous = self.last_clock
+        elapsed = round((clock - previous) * 1000) if previous is not None else None
+        gap = elapsed if elapsed is not None and elapsed > self.interval_ms * 1.75 else None
+        payload = json.dumps(sample, allow_nan=False, separators=(",", ":"))
+        if len(payload.encode("utf-8")) > MAX_PAYLOAD_BYTES:
+            raise ValueError("sample_too_large")
+        with self.db:
+            self.db.execute("INSERT INTO samples(session,timestamp,gap_ms,payload) VALUES (?,?,?,?)",
+                            (self.active, sample["timestamp"], gap, payload))
+            if clock - self.last_prune >= 10:
+                self.prune(sample["timestamp"], self.retention_hours)
+        if clock - self.last_prune >= 10:
+            self.last_prune = clock
+        self.last_clock = clock
+
+    def prune(self, now, retention_hours):
+        self.db.execute(
+            """DELETE FROM samples WHERE timestamp < strftime('%Y-%m-%dT%H:%M:%fZ', ?, ?)
+               OR sequence <= COALESCE((SELECT MAX(sequence)-? FROM samples), 0)""",
+            (now, f"-{retention_hours} hours", MAX_SAMPLES),
+        )
+        self.db.execute(
+            """DELETE FROM sessions WHERE ended_at IS NOT NULL
+               AND (ended_at < strftime('%Y-%m-%dT%H:%M:%fZ', ?, ?)
+                  OR (id <= COALESCE((SELECT MAX(id)-256 FROM sessions), 0)
+                     AND NOT EXISTS (SELECT 1 FROM samples WHERE session=sessions.id)))""",
+            (now, f"-{retention_hours} hours"),
+        )
+
+    def status(self):
+        return {"active_session": self.active, "interval_ms": self.interval_ms,
+                "retention_hours": self.retention_hours}
+
+    def sessions(self):
+        return [
+            {"id": row[0], "started_at": row[1], "ended_at": row[2], "end_reason": row[3],
+             "samples": row[4]}
+            for row in self.db.execute(
+                """SELECT id, started_at, ended_at, end_reason,
+                   (SELECT COUNT(*) FROM samples WHERE session=sessions.id)
+                   FROM sessions ORDER BY id DESC LIMIT 40"""
+            )
+        ]
+
+    def history(self, session, before=None, limit=60):
+        # Send only the replay series and its evidence, independent of detailed sensor inventory.
+        rows = list(self.db.execute(
+            """SELECT sequence, timestamp, gap_ms, payload FROM samples
+               WHERE session=? AND sequence < ? ORDER BY sequence DESC LIMIT ?""",
+            (session, before if before is not None else 2**63 - 1, limit + 1),
+        ))
+        result = []
+        for seq, stamp, gap, payload in reversed(rows[:limit]):
+            sample = json.loads(payload)
+            result.append({"sequence": seq, "timestamp": stamp, "gap_ms": gap,
+                           "cpuTempC": sample.get("cpu_detail", {}).get("temperature_c"),
+                           **{field: sample[field] for field in ("cpu", "ram", "gpu", "storage")}})
+        return {"samples": result, "before": result[0]["sequence"] if len(rows) > limit else None}
+
+    def close(self):
+        try:
+            self.db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        finally:
+            self.db.close()

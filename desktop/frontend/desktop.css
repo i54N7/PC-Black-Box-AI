@@ -1,0 +1,29 @@
+.bba-desktop :is(#back,#import,#l03-sign-in,#l03-windows-download,#agent-toggle,
+  #agent-hint,#agent-examples,#l03-workspace-access:not(.br-operations-rail *),
+  #l03-root .account-access,[data-l03-public-overview],#bba-top-profile,
+  #product .appbar #bba-account-open,[data-action="clear"]) { display: none !important; }
+.bba-desktop[data-desktop-mode="enterprise"] #l03-workspace-access { display: block !important; }
+.bba-desktop #desktop-controls,
+.bba-desktop .desktop-replay-controls {
+  display: flex; flex-wrap: wrap; gap: .55rem; align-items: center;
+}
+.bba-desktop #desktop-controls button { white-space: nowrap; }
+.bba-desktop .desktop-gauges {
+  display: grid; gap: .5rem;
+  grid-template-columns: repeat(4,minmax(0,6.5rem)); max-inline-size: 29rem; margin-block: .6rem;
+}
+.bba-desktop .desktop-gauges .bba-gauge .bba-gauge-readout b {
+  font-size: clamp(.875rem,19cqi,1.9rem); white-space: nowrap;
+}
+.bba-desktop .desktop-replay-controls :is(select,input) {
+  max-inline-size: 100%; font: inherit;
+  border: 1px solid var(--line); border-radius: .65rem;
+  color: var(--ink); background: var(--raised); padding: .45rem .6rem;
+}
+.bba-desktop .desktop-sensor-list {
+  display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,16rem),1fr)); gap: .55rem 1rem;
+}
+.bba-desktop .desktop-sensor-list dt { color: var(--muted); }
+.bba-desktop .desktop-sensor-list dd { margin: .15rem 0 .35rem; overflow-wrap: anywhere; }
+.bba-desktop .desktop-gap { color: var(--warning); }
+.bba-desktop #l03-session-notice { display: block; }

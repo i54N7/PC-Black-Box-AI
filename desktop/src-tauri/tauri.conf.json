@@ -1,0 +1,25 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "BBA PC Black Box AI",
+  "version": "0.1.0",
+  "identifier": "com.bbasaker.desktop",
+  "build": { "frontendDist": "../dist" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [{
+      "label": "main",
+      "title": "BBA — PC Black Box AI",
+      "url": "index.html",
+      "create": false,
+      "width": 1350,
+      "height": 880,
+      "minWidth": 690,
+      "minHeight": 500
+    }],
+    "security": {
+      "capabilities": ["local-desktop"],
+      "csp": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    }
+  },
+  "bundle": { "active": false, "icon": ["icons/icon.ico"] }
+}

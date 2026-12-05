@@ -1,0 +1,382 @@
+/* Desktop-only adapter for the approved workspace. No network or shell APIs. */
+const BbaDesktop = (() => {
+  'use strict';
+  const $ = selector => document.querySelector(selector);
+  const copy = (en, ar) => document.documentElement.lang === 'ar' ? ar : en;
+  const unavailable = () => copy('Unavailable', 'غير متاح');
+  const metric = (value, unit) => Number.isFinite(value) ? `${value}${unit}` : '—';
+  const bytes = (value, unit = '') => Number.isFinite(value)
+    ? `${(value / 1024 ** (unit ? 2 : 3)).toFixed(2)} ${unit || 'GiB'}` : '—';
+  const timestamp = value => value ? new Date(value).toISOString().replace('T', ' ').replace('Z', ' UTC') : '—';
+  const keys = [['cpu','CPU'],['ram','RAM'],['gpu','GPU'],['storage','Storage']];
+  let state = null;
+  let route = {};
+  let gauges = [];
+  let lastTimestamp;
+  let sessions = [];
+  let session = null;
+  let replay = [];
+  let before = null;
+  let busy = false;
+  let issue = '';
+  let lastNotice = '';
+  let wire = Promise.resolve();
+
+  const el = (tag, content, className) => {
+    const node = document.createElement(tag);
+    if (content) node.textContent = content;
+    if (className) node.className = className;
+    return node;
+  };
+  const button = (content, action) => {
+    const node = el('button', content, 'outline');
+    node.type = 'button';
+    node.addEventListener('click', action);
+    return node;
+  };
+
+  function request(op, args = {}) {
+    const invoke = window.__TAURI__?.core.invoke;
+    const result = wire.then(() => {
+      if (!invoke) throw new Error('collector_unavailable');
+      return invoke('recorder', {request:{op,...args}});
+    });
+    wire = result.catch(() => {});
+    return result;
+  }
+
+  const series = rows => rows.map(row => ({...row, disk:row.storage}));
+  const rows = view => view === 'Incident replay' ? replay :
+    view === 'SAKER AI' && replay.length ? replay : series(state?.recent ?? []);
+
+  function notice() {
+    const recording = state?.recording?.active_session != null;
+    const line = route.mode === 'enterprise'
+      ? copy('Enterprise sample data. Local recordings stay in the Personal and Windows Recorder workspaces.',
+             'بيانات الشركات هنا توضيحية. تسجيلات هالجهاز ضمن مساحة الأفراد ومسجّل Windows.')
+      : issue === 'storage_error'
+        ? copy('Storage error. Recording stopped. Existing samples remain local.', 'صار خطأ بالتخزين وتوقّف التسجيل. القراءات السابقة تبقى محلياً.')
+        : issue === 'collector_unavailable'
+          ? copy('Local collector unavailable.', 'مجمّع القراءات المحلي غير متاح.')
+          : recording
+            ? copy('Recording locally. Closing this window keeps recording in the system tray.',
+                   'التسجيل محلي. يقعد شغّال في شريط النظام إذا سكّرت النافذة.')
+            : copy('Live readings from this PC. Recording starts only when you choose Start recording.',
+                   'القراءات من هالجهاز. يبدأ حفظها إذا اخترت بدء التسجيل.');
+    const target = $('#l03-session-notice');
+    if (target && lastNotice !== line) {
+      lastNotice = line;
+      target.hidden = false;
+      target.textContent = line;
+    }
+    const start = $('#desktop-record');
+    if (start) {
+      start.disabled = busy || !state || route.mode === 'enterprise';
+      start.textContent = recording ? copy('Stop recording','أوقف التسجيل') : copy('Start recording','ابدأ التسجيل');
+      start.setAttribute('aria-pressed', String(recording));
+    }
+  }
+
+  async function toggle() {
+    busy = true;
+    notice();
+    try {
+      const recording = await request(state?.recording?.active_session != null ? 'stop' : 'start');
+      state = {...state, recording};
+      issue = '';
+    } catch (error) {
+      issue = error === 'storage_error' ? error : 'collector_unavailable';
+    } finally {
+      busy = false;
+      notice();
+    }
+    if (route.view === 'Incident replay') await loadSessions();
+  }
+
+  function makeGauges(host) {
+    const wrap = el('div', '', 'desktop-gauges');
+    gauges = [];
+    for (const [key, name] of keys) {
+      const face = el('div');
+      face.dataset.gaugeMetric = key;
+      face.setAttribute('role', 'img');
+      const readout = el('span', '', 'bba-gauge-readout');
+      const value = el('b', '—');
+      value.dir = 'ltr';
+      const title = key === 'storage' ? copy('Storage','التخزين') : name;
+      readout.append(value, el('small', title));
+      face.append(readout);
+      face.setAttribute('aria-label', `${title}: —`);
+      const gauge = BbaPublicGauges.mount(face);
+      gauges.push(sample => {
+        gauge.set(sample?.[key]);
+        const reading = metric(sample?.[key], '%');
+        if (value.textContent === reading) return;
+        value.textContent = reading;
+        face.setAttribute('aria-label', `${title}: ${value.textContent}`);
+      });
+      wrap.append(face);
+    }
+    host.append(wrap);
+  }
+
+  function displaySensors(host, s) {
+    const list = el('dl', '', 'desktop-sensor-list');
+    if (s) {
+      const add = (name, value) => list.append(el('dt', name), el('dd', value ?? '—'));
+      const p = s.cpu_detail;
+      add(copy('Processor','المعالج'), p.model);
+      add(copy('Physical cores / logical processors','الأنوية الفعلية / المعالجات المنطقية'),
+        `${p.physical_cores ?? '—'} / ${p.logical_processors ?? '—'}`);
+      add(copy('Per-core utilization','استخدام كل نواة'), p.per_core_pct.map(value => metric(value,'%')).join(' · '));
+      add(copy('CPU frequency','تردد المعالج'), metric(p.frequency_mhz,' MHz'));
+      if (p.per_core_mhz.length) add(copy('Per-core frequency','تردد كل نواة'),
+        p.per_core_mhz.map(value=>metric(value,' MHz')).join(' · '));
+      add(copy('CPU temperature / package power','حرارة المعالج / طاقة الحزمة'),
+        `${metric(p.temperature_c,' °C')} / ${metric(p.package_w,' W')}`);
+      const m = s.memory;
+      add(copy('RAM total / used / available','الذاكرة الكلية / المستخدمة / المتاحة'),
+        [m.capacity_bytes,m.used_bytes,m.available_bytes].map(value => bytes(value)).join(' / '));
+      add(copy('Installed memory modules','شرائح الذاكرة المركبة'), m.modules.length
+        ? m.modules.map(x => `${bytes(x.capacity_bytes)} · ${metric(x.speed_mt_s,' MT/s')}`).join(' / ') : unavailable());
+      if (!s.gpus.length) add('GPU', unavailable());
+      for (const gpu of s.gpus) {
+        add(gpu.model || 'GPU', `${metric(gpu.utilization_pct,'%')} · ${metric(gpu.temperature_c,' °C')} · ${metric(gpu.power_w,' W')}`);
+        add(copy('VRAM used / total','ذاكرة كرت الشاشة المستخدمة / الكلية'),
+          `${metric(gpu.vram_used_mb,' MB')} / ${metric(gpu.vram_total_mb,' MB')}`);
+        add(copy('GPU core / memory clock','تردد نواة كرت الشاشة / الذاكرة'),
+          `${metric(gpu.core_mhz,' MHz')} / ${metric(gpu.memory_mhz,' MHz')}`);
+      }
+      for (const drive of s.storage_detail.volumes) {
+        add(drive.drive, `${bytes(drive.available_bytes)} / ${bytes(drive.capacity_bytes)} · ${metric(drive.utilization_pct,'%')}`);
+      }
+      add(copy('Total disk read / write','إجمالي قراءة / كتابة الأقراص'),
+        `${bytes(s.storage_detail.read_bytes_s,'MiB/s')} / ${bytes(s.storage_detail.write_bytes_s,'MiB/s')}`);
+      for (const drive of s.storage_detail.devices) {
+        add(drive.device ?? copy('Physical drive','قرص فعلي'),
+          `↓ ${bytes(drive.read_bytes_s,'MiB/s')} · ↑ ${bytes(drive.write_bytes_s,'MiB/s')} · ${metric(drive.activity_pct,'%')}`);
+      }
+      for (const drive of s.storage_detail.sensors) {
+        add(drive.model ?? copy('Drive sensor','حساس التخزين'), `${metric(drive.activity_pct,'%')} · ${metric(drive.temperature_c,' °C')}`);
+      }
+      for (const adapter of s.network) {
+        add(adapter.adapter ?? copy('Network adapter','محول الشبكة'),
+          `${adapter.connected ? copy('Connected','متصل') : copy('Offline','غير متصل')} · ↑ ${bytes(adapter.upload_bytes_s,'MiB/s')} · ↓ ${bytes(adapter.download_bytes_s,'MiB/s')}`);
+      }
+      add(copy('Operating system / uptime','النظام / مدة التشغيل'),
+        `${s.system.os ?? '—'} · ${metric(s.system.uptime_s,' s')}`);
+      add(copy('Sample time','وقت القراءة'),timestamp(s.timestamp));
+      add(copy('Sensor bridge / collection latency','جسر الحساسات / زمن القياس'),
+        `${s.health.sensor_bridge === 'available' ? copy('Available','متاح') : unavailable()} · ${metric(s.health.latency_ms,' ms')}`);
+    } else {
+      list.append(el('dt',copy('No local reading yet','ما فيه قراءة محلية للحين')));
+    }
+    host.replaceChildren(list);
+  }
+
+  function paint() {
+    const current = state?.latest;
+    notice();
+    if (route.mode === 'enterprise') return;
+    const telemetry = $('[data-desktop-telemetry-state]');
+    if (telemetry) telemetry.textContent = current ? copy('Live local readings','قراءات محلية مباشرة') : unavailable();
+    if (route.view !== 'Incident replay') {
+      for (const tile of document.querySelectorAll('#content [data-desktop-metric]')) {
+        const key = tile.dataset.desktopMetric === 'disk' ? 'storage' : tile.dataset.desktopMetric;
+        const readout = tile.querySelector('.value strong');
+        if (readout) readout.textContent = metric(current?.[key], '%');
+      }
+      for (const setGauge of gauges) setGauge(current);
+    }
+    const sensors = $('#desktop-sensors');
+    if (sensors) displaySensors(sensors,current);
+  }
+
+  async function poll() {
+    try {
+      state = await request('snapshot');
+      issue = state.error ?? '';
+      const next = state.latest?.timestamp;
+      if (next !== lastTimestamp) {
+        lastTimestamp = next;
+        paint();
+        document.dispatchEvent(new Event('bba:desktop-telemetry'));
+      } else notice();
+    } catch (_) {
+      state = null;
+      issue = 'collector_unavailable';
+      paint();
+    } finally {
+      setTimeout(poll, document.hidden ? 2500 : 1000);
+    }
+  }
+
+  async function openReplay(id, previous = null) {
+    if (!id) return;
+    const list = $('#desktop-session');
+    if (list) list.disabled = true;
+    try {
+      const page = await request('history',{session:id,before:previous,limit:120});
+      session = id;
+      replay = series(page.samples);
+      before = page.before;
+      document.dispatchEvent(new Event('bba:desktop-replay'));
+    } catch (_) {
+      issue = 'collector_unavailable';
+      notice();
+    } finally {
+      if (list?.isConnected) list.disabled = false;
+    }
+  }
+
+  async function loadSessions() {
+    try {
+      sessions = await request('sessions');
+      if (route.view !== 'Incident replay') return;
+      if (!session && sessions.length) await openReplay(sessions[0].id);
+      else displayReplay();
+    } catch (_) {
+      issue = 'collector_unavailable';
+      notice();
+    }
+  }
+
+  function displayReplay() {
+    const host = $('#desktop-replay');
+    if (!host) return;
+    const select = el('select');
+    select.id = 'desktop-session';
+    const caption = el('label',copy('Local recording','التسجيل المحلي'));
+    caption.htmlFor = select.id;
+    if (!sessions.length) select.append(el('option',copy('No recordings','ما فيه تسجيلات')));
+    for (const item of sessions) {
+      const label = item.end_reason === 'interrupted' ? copy('Interrupted','توقّف بشكل مفاجئ') :
+        !item.ended_at ? copy('Recording','قيد التسجيل') : item.end_reason === 'storage-error'
+          ? copy('Storage error','خطأ تخزين') : copy('Stopped','متوقّف');
+      const option = el('option',`${timestamp(item.started_at)} · ${label} · ${item.samples}`);
+      option.value = item.id;
+      select.append(option);
+    }
+    select.disabled = !sessions.length;
+    if (session) select.value = session;
+    select.addEventListener('change',()=>openReplay(Number(select.value)));
+    const older = button(copy('Earlier readings','قراءات أقدم'),()=>openReplay(session,before));
+    older.disabled = !before;
+    const latest = button(copy('Latest readings','آخر القراءات'),()=>openReplay(session));
+    latest.disabled = !session;
+    const refresh = button(copy('Refresh recordings','حدّث التسجيلات'),loadSessions);
+    const gaps = replay.filter(row => row.gap_ms);
+    host.replaceChildren(caption,select,older,latest,refresh);
+    if (gaps.length) {
+      const gapDetails = el('ul','','desktop-gap');
+      for (const row of gaps) {
+        gapDetails.append(el('li',copy('Recorded gap','انقطاع في التسجيل') +
+          ` · ${timestamp(row.timestamp)} · ${(row.gap_ms/1000).toFixed(1)} s`));
+      }
+      host.append(gapDetails);
+    }
+  }
+
+  function settings(host) {
+    const configuration = state?.recording;
+    const interval = el('input');
+    const retention = el('input');
+    interval.id = 'desktop-interval';
+    retention.id = 'desktop-retention';
+    const group = el('div','','desktop-replay-controls');
+    function field(input, value, min, max, title) {
+      Object.assign(input, {type:'number',min,max,value,step:1});
+      const label = el('label',title);
+      label.htmlFor = input.id;
+      group.append(label,input);
+    }
+    field(interval,(configuration?.interval_ms ?? 1000)/1000,1,10,copy('Sample interval (seconds)','الفاصل بين القراءات (ثواني)'));
+    field(retention,configuration?.retention_hours ?? 2,1,168,copy('Retention (hours)','مدة الاحتفاظ (ساعات)'));
+    const outcome = el('span');
+    outcome.setAttribute('role','status');
+    group.append(button(copy('Save local recording settings','احفظ إعدادات التسجيل المحلي'),async () => {
+      if (!interval.reportValidity() || !retention.reportValidity()) return;
+      try {
+        const config = await request('configure', {interval_ms:Number(interval.value)*1000,retention_hours:Number(retention.value)});
+        state = {...state,recording:config};
+        outcome.textContent = copy('Saved','تم الحفظ');
+      } catch (error) {
+        outcome.textContent = error === 'recording_active' ? copy('Stop recording before you change settings.','وقف التسجيل قبل تغيير الإعدادات.')
+          : copy('Could not save settings.','ما قدرنا نحفظ الإعدادات.');
+      }
+    }),outcome);
+    host.append(group);
+  }
+
+  function render(detail) {
+    route = detail;
+    document.body.dataset.desktopMode = detail.mode;
+    lastNotice = '';
+    gauges = [];
+    const bar = $('#product .appbar');
+    if (bar && !$('#desktop-controls')) {
+      const controls = el('div');
+      controls.id = 'desktop-controls';
+      const start = button('',toggle);
+      start.id = 'desktop-record';
+      controls.append(start);
+      bar.append(controls);
+    }
+    if (detail.mode !== 'enterprise') {
+      const content = $('#content');
+      const panel = $('#l03-mvp');
+      const source = panel?.querySelector('.l03-mvp-source');
+      if (source) source.textContent = detail.view === 'Incident replay' ? copy('Local SQLite archive','أرشيف SQLite المحلي')
+        : copy('Local Windows telemetry','قراءات Windows المحلية');
+      if (panel && ['Overview','Performance'].includes(detail.view)) {
+        for (const item of panel.querySelectorAll('p:not(.l03-mvp-source)')) item.remove();
+        makeGauges(panel);
+      }
+      if (detail.view === 'Sensors' || detail.view === 'Devices') {
+        let frame = content.querySelector('.fullpanel');
+        if (!frame) {
+          frame = el('section','','panel fullpanel');
+          frame.append(el('h3',copy('Hardware readings','قراءات العتاد')));
+          content.querySelector('.metrics')?.after(frame);
+          makeGauges(frame);
+        }
+        frame.querySelector(':is(.rows,.notice)')?.remove();
+        const sensors = el('div');
+        sensors.id = 'desktop-sensors';
+        frame.append(sensors);
+      }
+      if (detail.view === 'Incident replay') {
+        const group = el('div','','desktop-replay-controls');
+        group.id = 'desktop-replay';
+        const placement = panel ?? content.querySelector('.dashheader');
+        placement.after(group);
+        displayReplay();
+        if (!sessions.length) loadSessions();
+      }
+      if (detail.view === 'Settings') {
+        const frame = content.querySelector('.fullpanel');
+        if (frame) settings(frame);
+      }
+    }
+    paint();
+  }
+
+  function answer(question) {
+    if (route.mode === 'enterprise') return copy('This is an illustrative Enterprise workspace. No organization telemetry is connected.',
+      'مساحة الشركات تعرض عيّنة توضيحية. ما فيه اتصال ببيانات مؤسسة.');
+    if (/privacy|access|security|خصوص|ملف|صلاح/i.test(question)) {
+      return copy('The recorder reads hardware counters on this PC. It does not send recordings or this conversation anywhere.',
+                  'المسجّل يقرأ مؤشرات العتاد على جهازك. التسجيلات والمحادثة تبقى محلياً.');
+    }
+    if (!state?.latest) return copy('No local readings are available yet.','ما فيه قراءات محلية متاحة للحين.');
+    const s = state.latest;
+    return copy('Local reading','قراءة محلية') + ` · ${timestamp(s.timestamp)}\n` +
+      keys.map(([key,label])=>`${label}: ${metric(s[key],'%')}`).join(' · ') + '\n' +
+      copy('This reading can help you investigate. It does not establish the cause of an incident.',
+        'القراءة تساعدك في المراجعة، والسبب يحتاج أدلة إضافية.');
+  }
+
+  document.addEventListener('bba:cockpit-render', ({detail}) => queueMicrotask(()=>render(detail)));
+  document.addEventListener('DOMContentLoaded',poll,{once:true});
+  return Object.freeze({copy, rows, answer});
+})();

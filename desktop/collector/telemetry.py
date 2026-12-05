@@ -1,0 +1,225 @@
+"""Normal-user hardware readings. Network counters contain no addresses or traffic."""
+
+import ctypes
+import datetime as dt
+import json
+import math
+import os
+import platform
+import re
+import subprocess
+import threading
+import time
+import winreg
+from subprocess import CREATE_NO_WINDOW
+
+import psutil
+
+
+def utc_now():
+    return dt.datetime.now(dt.timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def number(value, upper=None):
+    if type(value) not in (int, float) or not math.isfinite(value) or value < 0:
+        return None
+    return value if upper is None or value <= upper else None
+
+
+def label(value):
+    if not isinstance(value, str):
+        return None
+    return "".join(c for c in value if c.isprintable())[:128].strip() or None
+
+
+def try_read(reader, *args, **kwargs):
+    try:
+        return reader(*args, **kwargs)
+    except (OSError, RuntimeError, NotImplementedError, psutil.Error):
+        return None
+
+
+def cpu_name():
+    with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\CentralProcessor\0") as key:
+        return label(winreg.QueryValueEx(key, "ProcessorNameString")[0])
+
+
+def rate(counter, previous, field, elapsed):
+    if previous is None or elapsed is None:
+        return None
+    difference = getattr(counter, field) - getattr(previous, field)
+    return round(difference / elapsed) if difference >= 0 else None
+
+
+def sensors(payload):
+    if not isinstance(payload, dict) or payload.get("version") != 1:
+        raise ValueError("sensor protocol")
+
+    def read_rows(key, numeric_fields, text_fields=()):
+        rows = payload.get(key, [])
+        if not isinstance(rows, list) or len(rows) > 32:
+            raise ValueError("sensor rows")
+        return [
+            {**{k: number(row.get(k), limits) for k, limits in numeric_fields.items()},
+             **{k: label(row.get(k)) for k in text_fields}}
+            for row in rows if isinstance(row, dict)
+        ]
+
+    return {
+        "cpu": read_rows("cpu", {"temperature_c": 130, "package_w": 2000}),
+        "gpus": read_rows("gpus", {"utilization_pct": 100, "vram_used_mb": None,
+                                  "vram_total_mb": None, "temperature_c": 130,
+                                  "core_mhz": None, "memory_mhz": None, "power_w": 2000}, ("model",)),
+        "drives": read_rows("drives", {"temperature_c": 130, "activity_pct": 100}, ("model",)),
+        "memory_modules": read_rows("memory_modules", {"capacity_bytes": None, "speed_mt_s": None}),
+    }
+
+
+class HardwareBridge:
+    """Receive bounded snapshots from a fixed companion executable over a private pipe."""
+
+    def __init__(self, executable):
+        self.process = None
+        self._snapshot = None
+        self._thread = None
+        if not executable or not executable.is_file():
+            return
+        try:
+            self.process = subprocess.Popen(
+                [str(executable)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL, cwd=executable.parent,
+                creationflags=CREATE_NO_WINDOW,
+            )
+        except OSError:
+            return
+        self._thread = threading.Thread(target=self._read, daemon=True)
+        self._thread.start()
+
+    def _read(self):
+        stream = self.process.stdout
+        try:
+            while line := stream.readline(65537):
+                if len(line) > 65536 or not line.endswith(b"\n"):
+                    self.process.kill()
+                    break
+                try:
+                    clean = sensors(json.loads(line))
+                except (ValueError, UnicodeError, RecursionError):
+                    continue
+                self._snapshot = time.monotonic(), clean
+        except OSError:
+            pass
+
+    def latest(self):
+        snapshot = self._snapshot
+        if snapshot and time.monotonic() - snapshot[0] < 9:
+            return snapshot[1]
+        return None
+
+    def close(self):
+        if not self.process:
+            return
+        self.process.stdin.close()
+        try:
+            self.process.wait(timeout=4)
+        except subprocess.TimeoutExpired:
+            self.process.kill()
+            self.process.wait(timeout=2)
+        if self._thread:
+            self._thread.join(timeout=2)
+        self.process.stdout.close()
+
+
+class Collector:
+    def __init__(self, bridge):
+        self.bridge = bridge
+        self.model = try_read(cpu_name)
+        self.physical = try_read(psutil.cpu_count, logical=False)
+        self.logical = try_read(psutil.cpu_count)
+        self.os = label(platform.platform(aliased=True))
+        self.boot = try_read(psutil.boot_time)
+        self.clock = None
+        self.last_disk = {}
+        self.last_network = {}
+        self.mounts = []
+        self.volume_refresh = -float("inf")
+        psutil.cpu_percent(percpu=True)
+
+    def collect(self):
+        started = time.monotonic()
+        tick = time.perf_counter()
+        elapsed = started - self.clock if self.clock is not None else None
+        self.clock = started
+        measured = try_read(psutil.cpu_percent, percpu=True)
+        cores = [number(x, 100) for x in measured[:512]] if elapsed and measured else []
+        cpu_pct = round(sum(cores) / len(cores), 1) if cores and all(x is not None for x in cores) else None
+        freq = try_read(psutil.cpu_freq)
+        core_freq = [number(value.current) for value in (try_read(psutil.cpu_freq, percpu=True) or [])[:512]]
+        mem = try_read(psutil.virtual_memory)
+        supplemental = self.bridge.latest()
+        optional = supplemental or {"cpu": [], "gpus": [], "drives": [], "memory_modules": []}
+        if started - self.volume_refresh >= 30:
+            disks = try_read(psutil.disk_partitions) or []
+            self.mounts = [d.mountpoint for d in disks
+                           if re.fullmatch(r"[A-Za-z]:\\", d.mountpoint)
+                           and ctypes.windll.kernel32.GetDriveTypeW(ctypes.c_wchar_p(d.mountpoint)) == 3][:32]
+            self.volume_refresh = started
+        volumes = []
+        for mount in self.mounts:
+            usage = try_read(psutil.disk_usage, mount)
+            volumes.append({"drive": mount[:2], "capacity_bytes": usage.total if usage else None,
+                            "available_bytes": usage.free if usage else None,
+                            "utilization_pct": number(usage.percent, 100) if usage else None})
+        system_drive = os.environ.get("SystemDrive", "C:").casefold()
+        primary_volume = next((v for v in volumes if v["drive"].casefold() == system_drive), None)
+        disk_io = try_read(psutil.disk_io_counters, perdisk=True) or {}
+        devices = []
+        for name, io in list(disk_io.items())[:32]:
+            old = self.last_disk.get(name)
+            busy = rate(io, old, "busy_time", elapsed) if hasattr(io, "busy_time") else None
+            devices.append({
+                "device": label(name), "read_bytes_s": rate(io, old, "read_bytes", elapsed),
+                "write_bytes_s": rate(io, old, "write_bytes", elapsed),
+                "activity_pct": number(round(busy / 10, 1), 100) if busy is not None else None,
+            })
+
+        def aggregate(field):
+            measures = [device[field] for device in devices]
+            return sum(measures) if measures and all(value is not None for value in measures) else None
+
+        disk = {
+            "read_bytes_s": aggregate("read_bytes_s"), "write_bytes_s": aggregate("write_bytes_s"),
+            "volumes": volumes,
+            "devices": devices,
+            "sensors": optional["drives"],
+        }
+        self.last_disk = disk_io
+        net = try_read(psutil.net_io_counters, pernic=True) or {}
+        links = try_read(psutil.net_if_stats) or {}
+        net_data = [{
+            "adapter": label(name), "connected": stats.isup,
+            "upload_bytes_s": rate(net[name], self.last_network.get(name), "bytes_sent", elapsed) if name in net else None,
+            "download_bytes_s": rate(net[name], self.last_network.get(name), "bytes_recv", elapsed) if name in net else None,
+        } for name, stats in list(links.items())[:32]]
+        self.last_network = net
+        gpu_pct = next((g["utilization_pct"] for g in optional["gpus"] if g["utilization_pct"] is not None), None)
+        package = optional["cpu"][0] if optional["cpu"] else {}
+        return {
+            "timestamp": utc_now(),
+            "cpu": cpu_pct, "ram": number(mem.percent, 100) if mem else None, "gpu": gpu_pct,
+            "storage": primary_volume["utilization_pct"] if primary_volume else None,
+            "cpu_detail": {"model": self.model, "physical_cores": self.physical, "logical_processors": self.logical,
+                           "per_core_pct": cores, "frequency_mhz": number(freq.current) if freq else None,
+                           "per_core_mhz": core_freq if self.logical == len(core_freq) else [],
+                           "temperature_c": package.get("temperature_c"), "package_w": package.get("package_w")},
+            "gpus": optional["gpus"],
+            "memory": {"capacity_bytes": mem.total if mem else None,
+                       "used_bytes": mem.total - mem.available if mem else None,
+                       "available_bytes": mem.available if mem else None,
+                       "modules": optional["memory_modules"]},
+            "storage_detail": disk, "network": net_data,
+            "system": {"os": self.os, "uptime_s": max(0, int(time.time() - self.boot)) if self.boot else None},
+            "health": {"state": "partial" if any(x is None for x in (cpu_pct, mem, gpu_pct, primary_volume)) else "ok",
+                       "sensor_bridge": "available" if supplemental else "unavailable",
+                       "latency_ms": round((time.perf_counter() - tick) * 1000, 2)},
+        }

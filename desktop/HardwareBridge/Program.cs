@@ -1,0 +1,142 @@
+// Sensor traversal and CPU temperature priorities adapted from PC Black Box V7.1.
+// See LICENSE-original.txt for attribution.
+using System.Management;
+using System.Text.Json;
+using LibreHardwareMonitor.Hardware;
+
+internal static class Program
+{
+    private const int MaxDevices = 32;
+
+    private static async Task<int> Main()
+    {
+        using var parent = new CancellationTokenSource();
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                while (Console.In.Read() >= 0) { }
+            }
+            finally
+            {
+                parent.Cancel();
+            }
+        });
+        var computer = new Computer
+        {
+            IsCpuEnabled = true,
+            IsGpuEnabled = true,
+            IsStorageEnabled = true,
+        };
+        var modules = Task.Run(ReadModules);
+        try
+        {
+            computer.Open();
+            while (!parent.IsCancellationRequested)
+            {
+                var hardware = computer.Hardware.SelectMany(Update).ToArray();
+                var cpu = hardware.Where(h => h.HardwareType == HardwareType.Cpu).Take(MaxDevices);
+                var gpus = hardware.Where(h => h.HardwareType.ToString().StartsWith("Gpu", StringComparison.Ordinal)).Take(MaxDevices);
+                var drives = hardware.Where(h => h.HardwareType == HardwareType.Storage).Take(MaxDevices);
+                var snapshot = new
+                {
+                    version = 1,
+                    cpu = cpu.Select(h => new
+                    {
+                        temperature_c = Read(h, SensorType.Temperature, 130, CpuTemperature, minimum: 1),
+                        package_w = Read(h, SensorType.Power, 2000, n => Match(n, "package")),
+                    }),
+                    gpus = gpus.Select(h => new
+                    {
+                        model = h.Name,
+                        utilization_pct = Read(h, SensorType.Load, 100,
+                            n => n is "gpu core" or "gpu total" ? 3 : n is "core" or "d3d 3d" ? 2 : 0),
+                        temperature_c = Read(h, SensorType.Temperature, 130,
+                            n => n is "gpu core" or "gpu temperature" ? 3 : n.Contains("hot spot") ? 1 : 0, minimum: 1),
+                        vram_used_mb = Read(h, SensorType.SmallData, 2_000_000, n => Match(n, "memory used")),
+                        vram_total_mb = Read(h, SensorType.SmallData, 2_000_000, n => Match(n, "memory total")),
+                        core_mhz = Read(h, SensorType.Clock, 100_000, n => Match(n, "core")),
+                        memory_mhz = Read(h, SensorType.Clock, 100_000, n => Match(n, "memory")),
+                        power_w = Read(h, SensorType.Power, 2000,
+                            n => n.Contains("board") ? 3 : n.Contains("package") ? 2 : Match(n, "gpu power")),
+                    }),
+                    drives = drives.Select(h => new
+                    {
+                        model = h.Name,
+                        temperature_c = Read(h, SensorType.Temperature, 130, _ => 1, minimum: 1),
+                        activity_pct = Read(h, SensorType.Load, 100, n => Match(n, "activity")),
+                    }),
+                    memory_modules = modules.IsCompletedSuccessfully ? modules.Result : [],
+                };
+                Console.WriteLine(JsonSerializer.Serialize(snapshot));
+                await Console.Out.FlushAsync();
+                await Task.Delay(TimeSpan.FromSeconds(3), parent.Token);
+            }
+            return 0;
+        }
+        catch (OperationCanceledException)
+        {
+            return 0;
+        }
+        catch (IOException)
+        {
+            return 1;
+        }
+        finally
+        {
+            computer.Close();
+        }
+    }
+
+    private static IEnumerable<IHardware> Update(IHardware device)
+    {
+        try
+        {
+            device.Update();
+        }
+        catch (Exception e) when (e is UnauthorizedAccessException or IOException or InvalidOperationException)
+        {
+            yield break;
+        }
+        yield return device;
+        foreach (var child in device.SubHardware.SelectMany(Update))
+            yield return child;
+    }
+
+    private static int Match(string name, string fragment) => name.Contains(fragment) ? 1 : 0;
+
+    private static int CpuTemperature(string name) =>
+        name.Contains("tctl") || name.Contains("tdie") ? 4 :
+        name.Contains("package") ? 3 : name.Contains("core average") ? 2 : Match(name, "core");
+
+    private static double? Read(IHardware device, SensorType type, double max, Func<string, int> rank, double minimum = 0)
+    {
+        return device.Sensors.Where(s => s.SensorType == type && s.Value is float v &&
+                                         float.IsFinite(v) && v >= minimum && v <= max)
+            .Select(s => (Value: s.Value, Rank: rank(s.Name.ToLowerInvariant())))
+            .Where(candidate => candidate.Rank > 0)
+            .OrderByDescending(candidate => candidate.Rank)
+            .Select(candidate => (double?)candidate.Value)
+            .FirstOrDefault();
+    }
+
+    private record Module(ulong? capacity_bytes, uint? speed_mt_s);
+
+    private static Module[] ReadModules()
+    {
+        try
+        {
+            using var search = new ManagementObjectSearcher("SELECT Capacity, ConfiguredClockSpeed FROM Win32_PhysicalMemory");
+            using var results = search.Get();
+            return results.Cast<ManagementObject>().Take(MaxDevices).Select(module =>
+            {
+                using (module)
+                    return new Module(module["Capacity"] as ulong?, module["ConfiguredClockSpeed"] as uint?);
+            }).ToArray();
+        }
+        catch (Exception e) when (e is ManagementException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
+        {
+            return [];
+        }
+    }
+}
