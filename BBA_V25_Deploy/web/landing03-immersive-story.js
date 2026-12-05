@@ -88,9 +88,12 @@
     const section = document.querySelector(link.hash);
     const frame = section.querySelector(':scope > .sr-frame');
     const tail = document.querySelector('[data-sr-tail="' + section.id + '"]');
-    return {link, section, frame, tail, lastPart:tail?.lastElementChild};
+    const heading = document.getElementById(section.getAttribute('aria-labelledby'));
+    return {link, section, frame, heading, tail, lastPart:tail?.lastElementChild};
   });
   const main = document.querySelector('main');
+  const environment = main.querySelector('.sr-environment');
+  let environmentGeometry = '';
   const clamp = value => Math.min(1, Math.max(0, value));
   const smooth = value => {
     const t = clamp(value);
@@ -151,11 +154,8 @@
     const trailingY = drift - separation * .36;
     const imageY = index === 1 ? Math.min(trailingY, Math.max(0, -previousTop)) : trailingY;
     incoming.section.style.setProperty('--sr-entry-shift', leadingY + 'px');
-    incoming.section.style.setProperty('--sr-seam-feather', (Math.max(0, leadingY) + distance * .24 * envelope) + 'px');
-    incoming.section.style.setProperty('--sr-surface-extend', Math.max(0, -leadingY) + 'px');
     outgoing.section.style.setProperty('--sr-recede', envelope);
     outgoing.section.style.setProperty('--sr-scene-lag', imageY + 'px');
-    outgoing.section.style.setProperty('--sr-outgoing-feather', distance * .15 * envelope + 'px');
     outgoingFrame.style.setProperty('--sr-trailing-shift', trailingY + 'px');
     outgoingFrame.style.setProperty('--sr-recede', envelope);
   }
@@ -167,10 +167,10 @@
     ['data','#story .ig-story-heading','h2',':scope > p','.dual-overline',''],
     ['trace','#ig-record .sr-instrument','[data-instrument="title"]','[data-instrument="source"]','.sr-trace [data-trace],.sr-trace-grid','.sr-readout output'],
     ['record','#ig-record .ig-chapter-copy','h3','p','',''],
-    ['replay-tab','#ig-replay','h3','.ig-chapter-copy p','.ig-dial-scale,.ig-dial-orbit','output'],
+    ['replay-tab','#ig-replay','h3','.ig-chapter-copy p','',''],
     ['investigate','#ig-evidence','h3','.ig-chapter-copy p','.ig-saker-mark img',''],
     ['logs','#logs .story-intro','h3','.section-explain','.explain-list','.section-note'],
-    ['readings','#logs .story-content','h2','.log-live .sub','.log-gauges svg','.log-gauges strong'],
+    ['readings','#logs .story-content','h2','.log-live .sub','',''],
     ['log-table','#logs .table-wrap','','','',''],
     ['alerts','#alerts .story-intro','h3','.section-explain','.explain-list','.section-note'],
     ['alert-status','#alerts .story-content','h2','.section-note','','#alert-list'],
@@ -198,11 +198,50 @@
     return [{node, previous:''}];
   });
 
-  function paintFocus(y, scrollRange) {
+  function alignEnvironment(bounds, canvas) {
+    // Fixed anchors on the document give the light its own continuous geography.
+    const anchors = bounds.slice(1).map(bound => Math.round(bound.top - canvas.top));
+    const widths = anchors.map((start, i) => (anchors[i + 1] ?? canvas.height) - start);
+    const stamp = [...anchors, ...widths.map(Math.round)].join(',');
+    if (stamp === environmentGeometry) return;
+    environmentGeometry = stamp;
+    for (const [i, field] of ['data','intel','product'].entries()) {
+      const length = widths[i];
+      const center = anchors[i] + length * (i === 2 ? .39 : .28);
+      environment.style.setProperty('--sr-world-' + field, Math.round(center) + 'px');
+      environment.style.setProperty('--sr-world-' + field + '-radius',
+        Math.round(Math.max(innerHeight * .61, length * .84)) + 'px');
+    }
+  }
+
+  function followReadingPosition(boxes, canvas) {
+    const eye = innerHeight * .48;
+    const reach = innerHeight * .38;
+    let horizontal = 0;
+    let vertical = 0;
+    let total = 0;
+    for (const box of boxes) {
+      if (!box.height) continue;
+      const y = Math.max(box.top, Math.min(eye, box.bottom));
+      const weight = Math.max(0, 1 - Math.abs(y - eye) / reach) ** 3;
+      horizontal += (box.left + box.width / 2 - canvas.left) * weight;
+      vertical += y * weight;
+      total += weight;
+    }
+    const lightHeight = Math.min(850, innerHeight * .86);
+    const x = total ? horizontal / total - canvas.width / 2 : 0;
+    const y = total ? vertical / total : eye;
+    environment.style.setProperty('--sr-light-height', Math.round(lightHeight) + 'px');
+    environment.style.setProperty('--sr-light-x', Math.round(x * .64) + 'px');
+    environment.style.setProperty('--sr-light-y', Math.round(y - canvas.top - lightHeight / 2) + 'px');
+  }
+
+  function paintFocus(y, scrollRange, canvas) {
     const height = innerHeight;
     const remaining = scrollRange - y;
     // Read all live positions before applying phase styles to child visuals.
     const boxes = focusTracks.map(({node}) => node.getBoundingClientRect());
+    followReadingPosition(boxes, canvas);
     for (const [index, track] of focusTracks.entries()) {
       const {top, bottom, height:span} = boxes[index];
       if (!span) continue;
@@ -235,10 +274,12 @@
       clearHandoff();
       return;
     }
-    const focusLine = Math.min(innerHeight * .24,192);
+    const focusLine = innerHeight * .47;
     const scrollRange = document.documentElement.scrollHeight - innerHeight;
     const y = scrollY;
     const bounds = chapters.map(item => item.section.getBoundingClientRect());
+    const canvas = main.getBoundingClientRect();
+    alignEnvironment(bounds, canvas);
     const fraction = scrollRange > 0 ? clamp(y / scrollRange) : 0;
     progress.value = fraction * progress.max;
     rail.style.setProperty('--sr-progress-position', `${fraction * 100}%`);
@@ -246,12 +287,17 @@
     if (moving && !document.body.hasAttribute('data-overview')) paintHandoff(bounds, scrollRange, y);
     else clearHandoff();
     main.toggleAttribute('data-sr-focus-live', moving);
-    if (moving) paintFocus(y, scrollRange);
+    if (moving) paintFocus(y, scrollRange, canvas);
+    // The active label follows the on-screen title after the handoff transform.
+    // It stays with that chapter while its subsections pass through the viewport.
     let active = chapters[0];
-    for (const [index, item] of chapters.entries()) {
-      if (bounds[index].top <= focusLine) active = item;
+    for (const item of chapters.slice(1)) {
+      if (item.heading.getBoundingClientRect().top <= focusLine) active = item;
     }
-    if (scrollRange > 0 && scrollY >= scrollRange - 2) active = chapters.at(-1);
+    // The last title may never reach the reading line before the footer.
+    const last = chapters.at(-1);
+    if (scrollRange > 0 && scrollRange - y <= innerHeight * .055
+        && last.heading.getBoundingClientRect().top <= innerHeight * .76) active = last;
     if (active.link.getAttribute('aria-current') !== 'location') {
       rail.querySelector('[aria-current]')?.removeAttribute('aria-current');
       active.link.setAttribute('aria-current','location');

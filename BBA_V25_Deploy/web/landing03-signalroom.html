@@ -62,6 +62,7 @@
     <a class="sr-chapter-jump" href="#product-entry"><span aria-hidden="true">04</span><span data-en="The Product" data-ar="المنتج">The Product</span></a>
   </nav>
   <main>
+    <div class="sr-public sr-environment" aria-hidden="true"></div>
     <section id="origin" class="sr-public ig-hero dual-origin" aria-labelledby="ig-title" tabindex="-1">
       <div class="ig-hero-light" aria-hidden="true"></div>
       <div class="sr-frame ig-hero-layout">
@@ -135,13 +136,15 @@
               <button type="button" class="primary ig-forward" data-cinema-workspace="Incident replay"><span data-ig-copy="openReplay">Open selected moment</span><span aria-hidden="true">↗</span></button>
             </div>
             <div class="ig-replay-dial">
-              <div class="ig-dial-scale" aria-hidden="true"></div>
-              <svg class="ig-dial-orbit" viewBox="0 0 240 240" aria-hidden="true">
-                <circle cx="120" cy="120" r="112"/>
-                <path id="ig-dial-pointer" d="M120 5v19"/>
-              </svg>
-              <output id="ig-replay-value" dir="ltr">—</output>
-              <output id="ig-replay-time" dir="ltr">—</output>
+              <div class="ig-dial-face">
+                <div class="ig-dial-scale" aria-hidden="true"></div>
+                <svg class="ig-dial-orbit" viewBox="0 0 240 240" aria-hidden="true">
+                  <circle cx="120" cy="120" r="112"/>
+                  <path id="ig-dial-pointer" d="M120 5v19"/>
+                </svg>
+                <output id="ig-replay-value" dir="ltr">—</output>
+                <output id="ig-replay-time" dir="ltr">—</output>
+              </div>
               <label for="ig-replay-range" data-ig-copy="replayLabel">Recorded instant</label>
               <input id="ig-replay-range" type="range" min="0" max="0" value="0" dir="ltr" disabled>
             </div>

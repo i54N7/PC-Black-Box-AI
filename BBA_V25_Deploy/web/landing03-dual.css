@@ -76,7 +76,17 @@
   background: transparent; border: 0; border-radius: 0;
 }
 #l03-root .dual-data .ig-chapter.ig-replay::before { content: none; }
-.dual-data .ig-replay .ig-replay-dial { min-block-size: clamp(9.5rem,13vw,12.5rem); padding: .2rem 0; }
+.dual-data .ig-replay .ig-replay-dial { min-block-size: 0; overflow: visible; padding: .2rem 0; }
+.ig-dial-face {
+  position: relative; isolation: isolate;
+  display: grid; place-content: center; justify-items: center; gap: .35rem;
+  inline-size: clamp(11rem,20vw,15.5rem); max-inline-size: 100%; aspect-ratio: 1;
+}
+.ig-dial-face :is(.ig-dial-scale,.ig-dial-orbit) {
+  inset: 0; inline-size: 100%; block-size: 100%; transform: none;
+}
+.ig-dial-face #ig-replay-value { font-size: clamp(1.65rem,3.4vw,3.1rem); white-space: nowrap; }
+.ig-replay-dial #ig-replay-range { inline-size: min(100%,14rem); }
 
 .dual-intelligence {
   position: relative; isolation: isolate; overflow: clip;
@@ -267,79 +277,93 @@ body:not([data-overview]) .l03-original[data-sr-tail] > .story-section:last-chil
 body:not([data-overview]) .dual-origin { border-block-end-color: transparent; }
 body:not([data-overview]) .dual-intelligence { border-block-start-color: transparent; }
 
-/* Move the original compositions in a shared stacking context. Paint the original
-   surface beneath both live compositions and feather its edge, never the content. */
-.sr-motion:not(.workspace-open) main:has(.sr-scene-enter) { isolation: isolate; }
-.sr-motion:not(.workspace-open) :is(.sr-scene-enter,.sr-scene-exit) {
-  position: relative; isolation: auto; overflow: visible;
+/* Scene shells are transparent. The public document owns a single field
+   and only the original photograph and live instruments layer over it. */
+#l03-root:not(.workspace-open) main { position: relative; isolation: isolate; }
+#l03-root:not(.workspace-open) main .sr-environment {
+  position: absolute; inset: 0; z-index: -2; overflow: hidden; pointer-events: none;
+  background:
+    linear-gradient(180deg,transparent 88%,var(--bba-canvas)),
+    radial-gradient(ellipse 79% var(--sr-world-product-radius,36rem) at 58% var(--sr-world-product,93%),#20383fb8,transparent),
+    radial-gradient(ellipse 78% var(--sr-world-intel-radius,57rem) at 26% var(--sr-world-intel,56%),#182e40c2,transparent),
+    radial-gradient(ellipse 73% var(--sr-world-data-radius,51rem) at 83% var(--sr-world-data,23%),#17323cc7,transparent),
+    var(--bba-canvas);
 }
-.sr-motion:not(.workspace-open) .sr-scene-enter,
-.sr-motion:not(.workspace-open) .dual-data.sr-scene-exit { background: none; }
-.sr-motion:not(.workspace-open) .sr-scene-enter::before {
-  content: ''; position: absolute; pointer-events: none; z-index: 0;
-  inset: calc(-1 * var(--sr-seam-feather)) 0 calc(-1 * var(--sr-surface-extend));
-  background: var(--sr-scene-surface);
-  mask-image: linear-gradient(transparent,#000 var(--sr-seam-feather),#000);
-  translate: 0 var(--sr-entry-shift);
+#l03-root:not(.workspace-open) main[data-sr-focus-live] .sr-environment::after {
+  content: ''; position: absolute; inset: 0 0 auto; block-size: var(--sr-light-height,70svh);
+  background: radial-gradient(ellipse 57% 46% at 50% 50%,#2c495d72,transparent);
+  transform: translate3d(var(--sr-light-x,0px),var(--sr-light-y,0px),0);
 }
-.sr-motion:not(.workspace-open) .dual-data.sr-scene-exit::before {
-  content: ''; position: absolute; pointer-events: none; z-index: 0;
-  inset: calc(-1 * var(--sr-scene-lag)) 0 0;
-  background: var(--sr-scene-surface);
-  translate: 0 var(--sr-scene-lag);
-  mask-image: linear-gradient(#000 calc(100% - var(--sr-outgoing-feather)),transparent);
+#l03-root:not(.workspace-open) main :is(.dual-origin,.dual-data,.dual-intelligence,.dual-product-entry,
+    .dual-product-inner,.ig-console,#ig-record,#ig-replay,#ig-evidence) {
+  background: transparent; border-block-color: transparent;
 }
+#l03-root:not(.workspace-open) main :is(.dual-origin,.dual-intelligence) { isolation: auto; overflow: visible; }
+#l03-root:not(.workspace-open) main .dual-origin .ig-hero-light {
+  mask-image: linear-gradient(#000 0% 67%,#000d 77%,transparent 100%);
+}
+#l03-root:not(.workspace-open) main :is(.l03-original .story-section,.l03-original .replay-box,
+    .ig-record .sr-instrument,.ig-record .sr-trace-wrap) {
+  border-block-color: transparent;
+}
+#l03-root:not(.workspace-open) main .ig-record .sr-trace-wrap { background: transparent; }
+#l03-root:not(.workspace-open) main .ig-evidence::before { content: none; }
+#l03-root:not(.workspace-open) main .dual-product-lines {
+  inset: -6% 0;
+  mask-image: radial-gradient(ellipse 49% 49% at 50% 53%,transparent 16%,#000 52%,transparent 98%);
+}
+
 .sr-motion:not(.workspace-open) .sr-scene-enter > .sr-frame,
-.sr-motion:not(.workspace-open) .sr-scene-trailing {
-  position: relative;
-}
+.sr-motion:not(.workspace-open) .sr-scene-trailing { position: relative; }
 .sr-motion:not(.workspace-open) .sr-scene-enter > .sr-frame { z-index: 2; translate: 0 var(--sr-entry-shift); }
 .sr-motion:not(.workspace-open) .sr-scene-trailing { z-index: 1; translate: 0 var(--sr-trailing-shift); }
 .sr-motion:not(.workspace-open) .l03-original[data-sr-tail] > .sr-scene-trailing {
-  transform-origin: center bottom;
-  scale: calc(1 - .043 * var(--sr-recede));
+  transform-origin: center bottom; scale: calc(1 - .043 * var(--sr-recede));
 }
 .sr-motion:not(.workspace-open) .sr-scene-trailing :is(.intro,.ig-story-heading,.story-intro,.story-content) {
-  opacity: calc(1 - .055 * var(--sr-recede,0));
+  opacity: calc(1 - .045 * var(--sr-recede,0));
 }
 .sr-motion:not(.workspace-open) .dual-origin.sr-scene-exit .ig-hero-light {
-  z-index: 0; translate: 0 var(--sr-scene-lag);
-  opacity: calc(1 - .12 * var(--sr-recede));
-  mask-image: linear-gradient(#000 calc(100% - 18% * var(--sr-recede)),transparent);
+  translate: 0 var(--sr-scene-lag);
+  opacity: calc(1 - .14 * var(--sr-recede));
 }
+
 /* One scroll sequence per reading block. Text stays at its normal contrast and
    controls stay in flow while their associated readings move into focus. */
 @media (prefers-reduced-motion: no-preference) {
   body:not(.workspace-open) main[data-sr-focus-live] {
     --sr-inline: 1;
-    --sr-heading-travel: clamp(.58rem,1.15vw,1.55rem);
+    --sr-heading-travel: clamp(.72rem,1.45vw,1.85rem);
   }
   :root[dir="rtl"] body:not(.workspace-open) main[data-sr-focus-live] { --sr-inline: -1; }
   main[data-sr-focus-live] [data-sr-focus-role="heading"] {
     translate: calc(var(--sr-inline) * var(--sr-heading-travel) * (1 - var(--sr-heading,1) - .32 * var(--sr-departure,0))) 0;
   }
   main[data-sr-focus-live] [data-sr-focus-role="copy"] {
-    translate: calc(var(--sr-inline) * .58rem * (1 - var(--sr-copy,1))) calc(.27rem * (1 - var(--sr-copy,1)));
+    translate: calc(var(--sr-inline) * clamp(.68rem,1vw,1.1rem) * (1 - var(--sr-copy,1) - .19 * var(--sr-departure,0))) calc(.34rem * (1 - var(--sr-copy,1)));
   }
   main[data-sr-focus-live] :is([data-sr-focus-role="visual"],[data-sr-focus-role="values"]) {
     --sr-arrival: var(--sr-visual,1);
-    translate: 0 calc(.4rem * (1 - var(--sr-arrival)));
+    translate: 0 calc(.56rem * (1 - var(--sr-arrival)));
   }
   main[data-sr-focus-live] [data-sr-focus-role="values"] { --sr-arrival: var(--sr-values,1); }
   main[data-sr-focus-live] :is(#alert-list,#diagnostic,#fields,.table-wrap thead)[data-sr-focus-role] {
     translate: none;
   }
-  main[data-sr-focus-live] :is(.ig-dial-scale,.ig-dial-orbit,.log-gauges svg,.dual-saker-logo,.ig-saker-mark img) {
-    scale: calc(.88 + .12 * var(--sr-visual,1));
-    opacity: calc(.8 + .2 * var(--sr-focus,1));
+  main[data-sr-focus-live] :is(.ig-dial-face,.log-gauges,.dual-saker-logo,.ig-saker-mark img) {
+    scale: calc(.9 + .1 * var(--sr-visual,1) - .035 * var(--sr-departure,0));
+    translate: 0 calc(.85rem * (1 - var(--sr-visual,1)));
+  }
+  main[data-sr-focus-live] :is(.sr-trace,.replay-chart svg) {
+    translate: 0 calc(.95rem * (1 - var(--sr-visual,1)));
   }
   main[data-sr-focus-live] :is(.sr-trace [data-trace],.replay-chart svg) {
     --sr-trace-phase: var(--sr-visual,1);
-    translate: none;
     mask-image: linear-gradient(90deg,#000 54%,#0009 66%);
     mask-size: 200% 100%; mask-repeat: no-repeat;
     mask-position: calc((1 - var(--sr-trace-phase)) * 100%) center;
   }
+  main[data-sr-focus-live] .sr-trace [data-trace] { translate: none; }
   main[data-sr-focus-live] .sr-trace [data-trace="gpu"] { --sr-trace-phase: calc(var(--sr-visual,1) * var(--sr-visual,1)); }
   main[data-sr-focus-live] .sr-trace [data-trace="ram"] { --sr-trace-phase: calc(var(--sr-visual,1) * var(--sr-visual,1) * var(--sr-visual,1)); }
   main[data-sr-focus-live] .sr-trace-grid { translate: none; opacity: calc(.72 + .28 * var(--sr-focus,1)); }
@@ -350,6 +374,7 @@ body:not([data-overview]) .dual-intelligence { border-block-start-color: transpa
     translate: 0 calc(.35rem * (1 - var(--sr-values,1)));
   }
   main[data-sr-focus-live] [data-sr-focus-track]:focus-within :is(.sr-trace [data-trace],.replay-chart svg) { mask-image: none; }
+  main[data-sr-focus-live] [data-sr-focus-track]:focus-within :is(.sr-trace,.ig-dial-face,.log-gauges) { translate: none; scale: 1; }
   main[data-sr-focus-live] [data-sr-focus-track]:focus-within [data-sr-focus-role] { translate: none; }
 }
 /* The document owns vertical scrolling in both the public site and workspace. */

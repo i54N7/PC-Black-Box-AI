@@ -744,7 +744,7 @@ async function strictCorrections(browser,backend,mobile) {
     const startY=(await rail.locator('.sr-progress-label').boundingBox()).y;
     let former=0;
     for (const [i,id] of sections.entries()) {
-      await scroll(id);
+      await scroll(id,i===0?.09:.37);
       assert.equal(await current.textContent(),`0${i+1}`);
       assert.equal(await button(page,'sr-chapter-title').textContent(),names[i]);
       await page.waitForFunction(()=>{
@@ -780,7 +780,8 @@ async function strictCorrections(browser,backend,mobile) {
         const retiring=tail&&!tail.hidden?tail.lastElementChild:previous.querySelector(':scope > .sr-frame');
         const intro=frame.querySelector('.dual-overline');
         const content=retiring.querySelectorAll('.story-intro,.story-content,.intro');
-        const surface=()=>getComputedStyle(section,'::before');
+        const field=document.querySelector('main .sr-environment');
+        const surface=()=>getComputedStyle(field);
         const offset=element=>parseFloat(getComputedStyle(element).translate.split(' ').at(-1));
         const chapterY=scrollY+section.getBoundingClientRect().top;
         const next=to==='product-entry'?null:document.getElementById(to==='story'?'intelligence':'product-entry');
@@ -801,7 +802,9 @@ async function strictCorrections(browser,backend,mobile) {
             front:offset(frame),back:offset(retiring),scale:getComputedStyle(retiring).scale,
             textGap:intro.getBoundingClientRect().top-lastContent,
             enters:section.classList.contains('sr-scene-enter'),exits:previous.classList.contains('sr-scene-exit'),
-            underlying:surface().backgroundImage,mask:surface().maskImage,pointer:surface().pointerEvents,
+            underlying:surface().backgroundImage,ownFill:getComputedStyle(section).backgroundColor,pointer:surface().pointerEvents,
+            localLayer:getComputedStyle(section,'::before').content,
+            light:getComputedStyle(field,'::after').transform,
             clipping:getComputedStyle(section).overflow,
             pageWidth:document.documentElement.scrollWidth,
             rail:rail.value,expectedRail:scrollY/(document.documentElement.scrollHeight-innerHeight)*rail.max};
@@ -812,7 +815,7 @@ async function strictCorrections(browser,backend,mobile) {
           return snap();
         };
         await go(Math.round(chapterY-innerHeight));
-        const expectedSurface=getComputedStyle(section).backgroundImage;
+        const expectedSurface=surface().backgroundImage;
         const early=await go(positions[0]);
         const middle=await go(positions[1]);
         await new Promise(resolve=>setTimeout(resolve,170));
@@ -827,7 +830,10 @@ async function strictCorrections(browser,backend,mobile) {
       assert.equal(middle.underlying,expectedSurface);
       assert.equal(middle.pointer,'none');
       assert.equal(middle.clipping,'visible');
-      assert(middle.mask.includes('gradient')&&early.leadY>middle.leadY&&middle.leadY>late.leadY);
+      assert.equal(middle.ownFill,'rgba(0, 0, 0, 0)');
+      assert.equal(middle.localLayer,'none');
+      assert.notEqual(early.light,middle.light);
+      assert(early.leadY>middle.leadY&&middle.leadY>late.leadY);
       assert(early.front>middle.front && early.leadY-middle.leadY>early.sectionY-middle.sectionY);
       if (from!=='origin') assert(early.back>0&&middle.back<0&&parseFloat(middle.scale)<1);
       for (const {rail,expectedRail,pageWidth} of [early,middle,late,reversed]) {
@@ -837,7 +843,7 @@ async function strictCorrections(browser,backend,mobile) {
       assert.deepEqual(paused,middle);
       assert.deepEqual(reversed,middle);
       assert(!cleared.enters);
-      console.log(`PASS B ${label} ${from} ? ${to}: live scene compositions, original feathered surface, readable spacing, pause and reverse`);
+      console.log(`PASS B ${label} ${from} ? ${to}: live scene compositions above a continuous shared field, pause and reverse`);
     }
     const replayClearance=await page.evaluate(async ()=>{
       const heading=document.querySelector('#incident-replay h2');
@@ -910,6 +916,19 @@ async function strictCorrections(browser,backend,mobile) {
 
     await button(page,'ig-tab-replay').click();
     const replay=button(page,'ig-replay');
+    const dial=await replay.evaluate(node=>{
+      const frame=node.querySelector('.ig-dial-face').getBoundingClientRect();
+      const orbit=node.querySelector('.ig-dial-orbit').getBoundingClientRect();
+      const value=node.querySelector('#ig-replay-value').getBoundingClientRect();
+      const time=node.querySelector('#ig-replay-time').getBoundingClientRect();
+      const slider=node.querySelector('#ig-replay-range').getBoundingClientRect();
+      return {frame:[frame.top,frame.bottom,frame.width,frame.height],orbit:[orbit.top,orbit.bottom],
+        values:[value.top,value.bottom,time.top,time.bottom],slider:[slider.top,slider.bottom]};
+    });
+    assert(Math.abs(dial.frame[2]-dial.frame[3])<=1,JSON.stringify(dial));
+    assert(dial.orbit[0]>=dial.frame[0]-1&&dial.orbit[1]<=dial.frame[1]+1
+      &&dial.values[0]>=dial.frame[0]&&dial.values[3]<=dial.frame[1]&&dial.slider[0]>dial.frame[1],JSON.stringify(dial));
+
     const styles=await replay.evaluate(node=>{const css=getComputedStyle(node);return [css.borderTopWidth,css.paddingLeft,css.backgroundImage,css.backgroundColor];});
     assert.deepEqual(styles,['0px','0px','none','rgba(0, 0, 0, 0)']);
     const replayPadding=await replay.evaluate(node=>parseFloat(getComputedStyle(node).paddingBlockStart));
