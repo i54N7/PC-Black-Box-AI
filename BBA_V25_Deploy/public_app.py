@@ -6,6 +6,7 @@ from collections import deque
 from pathlib import Path
 import ai_server as ai
 import account_api
+import desktop_oauth
 from request_json import read_wsgi_object
 import agent
 
@@ -28,6 +29,8 @@ def application(env, start):
     if method in ('GET','HEAD') and path in ASSETS:
         f=ROOT/ASSETS[path]
         return reply('200 OK',f.read_bytes(),TYPES[f.suffix])
+    if path in ('/oauth/consent', '/oauth/consent.js', '/oauth/consent.css', '/oauth/consent/api'):
+        return desktop_oauth.application(env,start)
     if path and path.startswith('/api/account/'):
         return account_api.application(env,start)
     desktop = path == '/api/desktop/chat'
