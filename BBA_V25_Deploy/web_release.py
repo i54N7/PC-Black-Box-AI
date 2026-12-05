@@ -11,7 +11,7 @@ import public_app
 BUNDLE = Path(__file__).with_name("landing03-release.zip")
 PAGES = {"index.html", "personal", "enterprise"}
 NAMES = PAGES | {
-    "design.js", "design.css", "saker-official.jpg", "night-flight.jpg",
+    "design.js", "design.css", "saker-official.jpg", "saker-official.png", "night-flight.jpg",
     "legacy-account.js", "integration.js", "integration.css", "mvp.js",
     "chart.js", "flight-motion.js", "typography.css", "signalroom.css",
     "signalroom.js", "immersive.css", "immersive-story.js", "identity.css",
