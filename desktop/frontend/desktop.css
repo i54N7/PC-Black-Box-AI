@@ -451,3 +451,14 @@ html[data-bba-accent="amethyst"] #l03-root.bba-desktop .l03-launch-halo {border-
 @media(forced-colors:active){
   #l03-root.bba-desktop.bba-custom-chrome :is(.sr-header,.bba-modal-chrome,.bba-window-controls button){background:Canvas;color:CanvasText;border-color:CanvasText;}
 }
+
+/* Local process explorer: no mutation controls or raw paths. */
+#l03-root.bba-desktop .desktop-process-tools {display:flex;flex-wrap:wrap;gap:.6rem;margin-block:.5rem;}
+#l03-root.bba-desktop .desktop-process-tools input {flex:1;min-width:12rem;}
+#l03-root.bba-desktop .desktop-process-tools :is(input,select) {color:var(--ink);background:var(--system-inset);border:1px solid var(--line);border-radius:.6rem;padding:.65rem;font:inherit;}
+#l03-root.bba-desktop .desktop-process-scroll {max-block-size:55vh;overflow:auto;border:1px solid var(--line);border-radius:.7rem;}
+#l03-root.bba-desktop .desktop-process-table {width:100%;border-collapse:collapse;text-align:start;font-variant-numeric:tabular-nums;}
+#l03-root.bba-desktop .desktop-process-table :is(th,td) {padding:.65rem .8rem;text-align:start;border-block-end:1px solid var(--line);overflow-wrap:anywhere;}
+#l03-root.bba-desktop .desktop-process-table th {position:sticky;top:0;background:var(--system-head);z-index:1;}
+#l03-root.bba-desktop .desktop-process-table tr:nth-child(even) {background:var(--system-inset);}
+#l03-root.bba-desktop :is(.desktop-process-note,.desktop-process-status) {color:var(--muted);font-size:.85rem;margin-block:.65rem;}
