@@ -11,11 +11,14 @@
   const model=make('div','fd-model');
   model.setAttribute('aria-hidden','true');
   const box=make('div','fd-box');
+  const litFaces=[];
+  let displayGlass=null;
   for(const face of ['front','back','left','right','top','bottom','bevel-tr','bevel-br','bevel-bl','bevel-tl']){
     const f=make('div','fd-face fd-'+face);
+    litFaces.push({face,node:f});
     if(face==='front'){
       f.append(make('div','fd-front-label','BBA / 01'));
-      const glass=make('div','fd-display');
+      const glass=make('div','fd-display');displayGlass=glass;
       const image=make('img','fd-falcon');image.src='/landing-03/saker-official.png';image.alt='';
       glass.append(image,make('span','fd-display-name','BLACK BOX AI'),make('span','fd-display-state','DIGITAL RECORDER'));
       f.append(glass);
@@ -65,6 +68,53 @@
     if(!cache){cache=new Map();applied.set(node,cache);}
     if(cache.get(key)===v)return;
     cache.set(key,v);node.style.setProperty(key,v);
+  }
+  // Camera-space lighting for the existing CSS mesh. CSS applies rotations
+  // right-to-left, so use the same order for normals and local tangents.
+  const rad=angle=>angle*Math.PI/180;
+  const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const unit=v=>{const len=Math.hypot(...v)||1;return v.map(n=>n/len);};
+  function rotate(v,axis,angle){
+    const [x,y,z]=v,c=Math.cos(angle),s=Math.sin(angle);
+    if(axis==='x')return [x,y*c-z*s,y*s+z*c];
+    if(axis==='y')return [x*c+z*s,y,-x*s+z*c];
+    return [x*c-y*s,x*s+y*c,z];
+  }
+  const faceRotation={
+    front:[],back:[['y',180]],left:[['y',-90]],right:[['y',90]],
+    top:[['x',90]],bottom:[['x',-90]],
+    'bevel-tr':[['y',90],['z',-45]],'bevel-br':[['y',90],['z',45]],
+    'bevel-bl':[['y',90],['z',135]],'bevel-tl':[['y',90],['z',-135]]
+  };
+  const keyLight=unit([-.45,-.63,.78]),fillLight=unit([.83,-.18,.46]),rimLight=unit([.35,-.72,-.7]);
+  const halfKey=unit([keyLight[0],keyLight[1],keyLight[2]+1]);
+  const halfFill=unit([fillLight[0],fillLight[1],fillLight[2]+1]);
+  const pct=v=> (clamp(v)*100).toFixed(1)+'%';
+  function paintModelLighting(rx,ry,rz,reveal){
+    const camera=v=>rotate(rotate(rotate(v,'z',rad(rz)),'y',rad(ry)),'x',rad(rx));
+    for(const {face,node} of litFaces){
+      const basis=v=>camera(faceRotation[face].reduce((p,[axis,angle])=>rotate(p,axis,rad(angle)),v));
+      const n=basis([0,0,1]),u=basis([1,0,0]),v=basis([0,1,0]);
+      const bevel=face.startsWith('bevel');
+      const diffuse=clamp(.16+.53*Math.max(0,dot(n,keyLight))+.21*Math.max(0,dot(n,fillLight))+.25*Math.max(0,dot(n,rimLight)));
+      const spec=clamp(Math.pow(Math.max(0,dot(n,halfKey)),bevel?9:15)*.67+Math.pow(Math.max(0,dot(n,halfFill)),12)*.27);
+      const edge=clamp(.16+.48*(1-Math.max(0,n[2]))+.3*Math.max(0,dot(n,rimLight)));
+      const sx=clamp(.5+.52*dot(halfKey,u)),sy=clamp(.5+.52*dot(halfKey,v));
+      const angle=Math.atan2(dot(keyLight,v),dot(keyLight,u))*180/Math.PI+90;
+      setStyle(node,'--fd-lit',pct(diffuse));
+      setStyle(node,'--fd-spec',(.10+spec*.65).toFixed(3));
+      setStyle(node,'--fd-rim',edge.toFixed(3));
+      setStyle(node,'--fd-spec-x',pct(sx));
+      setStyle(node,'--fd-spec-y',pct(sy));
+      setStyle(node,'--fd-light-angle',angle.toFixed(1)+'deg');
+      if(face==='front'&&displayGlass){
+        setStyle(displayGlass,'--fd-glass-x',pct(sx));
+        setStyle(displayGlass,'--fd-glass-y',pct(sy));
+        setStyle(displayGlass,'--fd-glass-spec',(.10+spec*.30).toFixed(3));
+        setStyle(displayGlass,'--fd-glass-angle',(angle+20).toFixed(1)+'deg');
+      }
+    }
+    setStyle(model,'--fd-emissive',(.72+reveal*.28).toFixed(3));
   }
   const layoutTop=node=>{let top=0;for(let n=node;n;n=n.offsetParent)top+=n.offsetTop;return top;};
   for(const pane of panes)pane.classList.add('fd-plane');
@@ -138,6 +188,7 @@
     const modelX=motion?x*.5:0;
     const depthScale=motion?scale*(.73+.27*reveal):scale;
     for(const [key,val] of Object.entries({'--fd-rx':rx+'deg','--fd-ry':ry+'deg','--fd-rz':rz+'deg','--fd-scale':depthScale,'--fd-x':modelX+'px','--fd-y':modelY+'px'}))setStyle(model,key,typeof val==='number'?val.toFixed(4):String(val));
+    paintModelLighting(rx,ry,rz,reveal);
     setStyle(stage,'--fd-opacity',opacity.toFixed(3));
     const light=purple?blendColor(purpleLights[i],purpleLights[Math.min(i+1,groups.length-1)],t):blendColor(a.g.color,b.g.color,t);
     setStyle(stage,'--fd-color',light);
