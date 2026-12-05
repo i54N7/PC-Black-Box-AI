@@ -1,4 +1,4 @@
-/* Flight Deck 2: one persistent recorder across the real product chapters.
+/* Flight Deck 3: one camera space for the recorder and real product chapters.
    No extra scroll scenes, cloned panels, or scroll interception. */
 (() => {
   'use strict';
@@ -54,11 +54,17 @@
   const clamp=x=>Math.max(0,Math.min(1,x));
   const ease=x=>{x=clamp(x);return x*x*(3-2*x);};
   const blendColor=(a,b,t)=>'rgb('+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-t)+parseInt(b.slice(i,i+2),16)*t)).join(',')+')';
-  let queued=0, dirty=true, last='', stops=[], start=0, finish=1, enabled=false;
+  let queued=0, dirty=true, last='', stops=[], start=0, finish=1, enabled=false, spatial=false;
+  const panes=[...main.querySelectorAll(':scope > :is(#origin,#story,#intelligence,#product-entry,#download-entry) > .sr-frame, :scope > .l03-original > :is(.story-section,.replay-box)')];
+  let planes=[];
+  const layoutTop=node=>{let top=0;for(let n=node;n;n=n.offsetParent)top+=n.offsetTop;return top;};
+  for(const pane of panes)pane.classList.add('fd-plane');
   function configure(){
     const next=!body.classList.contains('workspace-open')&&!body.hasAttribute('data-overview');
     body.classList.toggle('fd-enabled',next);
-    const parent=wide.matches?body:origin;
+    spatial=next&&wide.matches&&!reduce.matches;
+    body.classList.toggle('fd-spatial',spatial);
+    const parent=spatial?main:origin;
     if(stage.parentNode!==parent)parent.append(stage);
     stage.hidden=!next;
     enabled=next;dirty=true;
@@ -73,13 +79,28 @@
     start=stops[0].at;
     const final=groups[groups.length-1].nodes[0].getBoundingClientRect();
     finish=final.bottom+y;
+    planes=panes.filter(pane=>pane.offsetHeight>0).map(pane=>({pane,top:layoutTop(pane),height:pane.offsetHeight}));
   }
   function paint(){
     queued=0;
     if(!enabled||document.hidden)return;
     if(dirty)measure();
     const y=scrollY,vh=innerHeight;
-    const motion=!reduce.matches&&wide.matches;
+    const motion=spatial;
+    // The real interactive panes share the scene camera. Offset geometry is
+    // independent of transforms, so reversing scroll restores the same pose.
+    if(motion)for(const {pane,top,height} of planes){
+      const center=top-y+Math.min(height,vh*.85)/2;
+      const f=Math.max(-1,Math.min(1,(center-vh*.52)/(vh*.58)));
+      const near=1-ease(Math.abs(f));
+      const sign=document.documentElement.dir==='rtl'?-1:1;
+      const turn=(f*12+2.5*(1-near));
+      pane.style.setProperty('--fd-plane-rx',turn.toFixed(3)+'deg');
+      pane.style.setProperty('--fd-plane-ry',(sign*f*5.5).toFixed(3)+'deg');
+      pane.style.setProperty('--fd-plane-z',(-110*Math.abs(f)).toFixed(2)+'px');
+      pane.style.setProperty('--fd-plane-y',(f*24).toFixed(2)+'px');
+      pane.style.setProperty('--fd-plane-light',(0.25+near*.7).toFixed(3));
+    }
     let i=0;
     while(i+1<stops.length&&y>=stops[i+1].at)i++;
     const a=stops[i], b=stops[i+1]||a;
@@ -87,14 +108,24 @@
     const pose=motion?a.g.pose.map((v,j)=>v+(b.g.pose[j]-v)*t):groups[0].pose;
     const prog=clamp((y-start)/Math.max(1,finish-start-vh*.45));
     // Fade only after the final real section, not at the chapter seams.
-    const opacity=wide.matches?1-ease((y+vh*.5-finish)/Math.max(1,vh*.4)):1;
+    const opacity=motion?1-ease((y+vh*.5-finish)/Math.max(1,vh*.4)):1;
     const ar=document.documentElement.lang==='ar';
     const stamp=[i,t.toFixed(4),prog.toFixed(4),opacity.toFixed(3),ar,motion].join(':');
     if(stamp===last)return;last=stamp;
     const [rx,ry,rz,scale,x,dy]=pose;
-    for(const [key,val] of Object.entries({'--fd-rx':rx+'deg','--fd-ry':ry+'deg','--fd-rz':rz+'deg','--fd-scale':scale,'--fd-x':x+'px','--fd-y':dy+'px'}))model.style.setProperty(key,String(val));
+    // Stay on the same axis as the panels, not in a permanent side column.
+    // The recorder moves forward into the chapter head, then recedes behind
+    // its live glass panel as that panel approaches the reading position.
+    const rect=a.g.nodes[0].getBoundingClientRect();
+    const reveal=motion?ease((rect.top+vh*.18)/(vh*.6)):0;
+    const modelY=motion?(-vh*.28+vh*.115*reveal+dy):dy;
+    const modelX=motion?x*.5:0;
+    const depthScale=motion?scale*(.73+.27*reveal):scale;
+    for(const [key,val] of Object.entries({'--fd-rx':rx+'deg','--fd-ry':ry+'deg','--fd-rz':rz+'deg','--fd-scale':depthScale,'--fd-x':modelX+'px','--fd-y':modelY+'px'}))model.style.setProperty(key,String(val));
     stage.style.setProperty('--fd-opacity',String(opacity));
-    stage.style.setProperty('--fd-color',blendColor(a.g.color,b.g.color,t));
+    const light=blendColor(a.g.color,b.g.color,t);
+    stage.style.setProperty('--fd-color',light);
+    main.style.setProperty('--fd-scene-light',light);
     stage.style.setProperty('--fd-progress',String(prog));
     label.textContent=a.g.name[ar?1:0]+' / BBA';
     count.textContent=String(i+1).padStart(2,'0')+' / '+String(groups.length).padStart(2,'0');
@@ -105,7 +136,7 @@
   window.addEventListener('scroll',schedule,{passive:true});
   window.addEventListener('resize',relayout,{passive:true});
   wide.addEventListener('change',context);
-  reduce.addEventListener('change',relayout);
+  reduce.addEventListener('change',context);
   document.addEventListener('visibilitychange',schedule);
   document.addEventListener('bba:cockpit-render',relayout);
   new MutationObserver(()=>{const next=!body.classList.contains('workspace-open')&&!body.hasAttribute('data-overview');if(next!==enabled||body.classList.contains('fd-enabled')!==next)context();}).observe(body,{attributes:true,attributeFilter:['class','data-overview']});
