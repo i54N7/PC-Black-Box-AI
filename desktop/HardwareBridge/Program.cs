@@ -8,8 +8,11 @@ internal static class Program
 {
     private const int MaxDevices = 32;
 
-    private static async Task<int> Main()
+    private static async Task<int> Main(string[] args)
     {
+        if (args.Length == 1 && args[0] == "--diagnose-cpu")
+            return DiagnoseCpu();
+        if (args.Length != 0) return 2;
         using var parent = new CancellationTokenSource();
         _ = Task.Run(() =>
         {
@@ -103,6 +106,37 @@ internal static class Program
             yield return child;
     }
 
+    // Opt-in standalone diagnostic. Do not change the normal collector protocol.
+    private static int DiagnoseCpu()
+    {
+        using var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
+        var principal = new System.Security.Principal.WindowsPrincipal(identity);
+        var library = typeof(Computer).Assembly;
+        Console.WriteLine($"Elevated: {principal.IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator)}");
+        Console.WriteLine($"Library: {library.GetName().Version}; runtime: {Environment.Version}; x64: {Environment.Is64BitProcess}");
+        Console.WriteLine($"Library path: {library.Location}");
+        var computer = new Computer { IsCpuEnabled = true };
+        try
+        {
+            computer.Open();
+            for (int i = 0; i < 3; i++)
+            {
+                var hardware = computer.Hardware.SelectMany(Update).ToArray();
+                Console.WriteLine($"CPU diagnostic sample {i + 1}");
+                foreach (var cpu in hardware.Where(h => h.HardwareType == HardwareType.Cpu))
+                {
+                    Console.WriteLine(cpu.Name);
+                    foreach (var sensor in CpuSensors(cpu).Where(s => s.SensorType == SensorType.Temperature || s.SensorType == SensorType.Power))
+                        Console.WriteLine($"{sensor.SensorType} | {sensor.Name} | {sensor.Value?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "null"}");
+                    Console.WriteLine($"Selected temperature: {ReadCpuTemperature(cpu)?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "null"}");
+                }
+                if (i < 2) Thread.Sleep(1000);
+            }
+            return 0;
+        }
+        finally { computer.Close(); }
+    }
+
     private static int Match(string name, string fragment) => name.Contains(fragment) ? 1 : 0;
 
     private static IEnumerable<ISensor> CpuSensors(IHardware device)
@@ -125,6 +159,7 @@ internal static class Program
     }
 
     private static int CpuTemperature(string name) =>
+        name.Contains("distance") || name.Contains("tjmax") || name.Contains("offset") ? 0 :
         name.Contains("tctl") || name.Contains("tdie") ? 4 :
         name.Contains("package") ? 3 : name.Contains("core max") ? 2 : name.Contains("core average") ? 1 : name.Contains("core") ? 2 : Match(name, "cpu");
 
