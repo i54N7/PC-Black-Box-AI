@@ -26,9 +26,18 @@ async fn recorder(state: State<'_, Recorder>, request: Request) -> Result<Value,
     .map_err(|_| "collector_unavailable")?
 }
 
+// Only the fixed first-party account site can be opened by this command.
+#[tauri::command]
+fn open_bba_account() -> Result<(), &'static str> {
+    let root = std::env::var_os("SystemRoot").ok_or("browser_unavailable")?;
+    std::process::Command::new(std::path::PathBuf::from(root).join("explorer.exe"))
+        .arg("https://bbasaker.com/landing-03/")
+        .spawn().map(|_| ()).map_err(|_| "browser_unavailable")
+}
+
 fn main() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![recorder])
+        .invoke_handler(tauri::generate_handler![recorder, open_bba_account])
         .setup(|app| {
             let local_data = app.path().app_local_data_dir()?;
             // Acquire before creating a window, watchdog or collector.
