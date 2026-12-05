@@ -75,10 +75,219 @@ def sensors(payload):
     }
 
 
+
+class ElevatedCpuBridge:
+    """Opt-in CPU-only helper. The worker stays at normal integrity."""
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._thread = None
+        self._stop = None
+        self._state = "off"
+        self._snapshot = None
+
+    def status(self):
+        with self._lock:
+            return {"state": self._state}
+
+    def latest(self):
+        with self._lock:
+            snap = self._snapshot
+            return snap[1] if snap and time.monotonic() - snap[0] < 9 else None
+
+    def enable(self):
+        with self._lock:
+            if self._thread and self._thread.is_alive():
+                return {"state": self._state}
+            self._stop = threading.Event()
+            self._snapshot = None
+            self._state = "starting"
+            self._thread = threading.Thread(target=self._run, args=(self._stop,), daemon=True)
+            self._thread.start()
+            return {"state": self._state}
+
+    def disable(self):
+        with self._lock:
+            if self._stop:
+                self._stop.set()
+            self._snapshot = None
+            self._state = "off"
+            return {"state": self._state}
+
+    def _set(self, stop, state, snapshot=None):
+        with self._lock:
+            if self._stop is stop and not stop.is_set():
+                self._state = state
+                self._snapshot = snapshot
+
+    def _run(self, stop):
+        import uuid
+        from pathlib import Path
+        from ctypes import wintypes as w
+
+        k = ctypes.WinDLL("kernel32", use_last_error=True)
+        shell = ctypes.WinDLL("shell32", use_last_error=True)
+        ole = ctypes.WinDLL("ole32", use_last_error=True)
+        H, D, B, P = w.HANDLE, w.DWORD, w.BOOL, ctypes.c_void_p
+        invalid = ctypes.c_void_p(-1).value
+
+        def api(lib, name, result, args):
+            fn = getattr(lib, name)
+            fn.restype = result
+            fn.argtypes = args
+            return fn
+
+        close = api(k, "CloseHandle", B, [H])
+        attributes = api(k, "GetFileAttributesW", D, [w.LPCWSTR])
+        open_file = api(k, "CreateFileW", H, [w.LPCWSTR, D, D, P, D, D, H])
+        create_pipe = api(k, "CreateNamedPipeW", H, [w.LPCWSTR, D, D, D, D, D, D, P])
+        connect = api(k, "ConnectNamedPipe", B, [H, P])
+        client_pid = api(k, "GetNamedPipeClientProcessId", B, [H, ctypes.POINTER(D)])
+        process_id = api(k, "GetProcessId", D, [H])
+        read = api(k, "ReadFile", B, [H, P, D, ctypes.POINTER(D), P])
+        wait = api(k, "WaitForSingleObject", D, [H, D])
+        known_folder = api(shell, "SHGetKnownFolderPath", ctypes.c_long, [P, D, H, ctypes.POINTER(ctypes.c_wchar_p)])
+        free = api(ole, "CoTaskMemFree", None, [P])
+
+        class ExecuteInfo(ctypes.Structure):
+            _fields_ = [
+                ("cbSize", D), ("fMask", ctypes.c_ulong), ("hwnd", H),
+                ("lpVerb", w.LPCWSTR), ("lpFile", w.LPCWSTR),
+                ("lpParameters", w.LPCWSTR), ("lpDirectory", w.LPCWSTR),
+                ("nShow", ctypes.c_int), ("hInstApp", H), ("lpIDList", P),
+                ("lpClass", w.LPCWSTR), ("hkeyClass", H), ("dwHotKey", D),
+                ("hIconOrMonitor", H), ("hProcess", H)
+            ]
+
+        execute = api(shell, "ShellExecuteExW", B, [ctypes.POINTER(ExecuteInfo)])
+        pipe = process = None
+        terminal = "failed"
+
+        def protected(path):
+            # Conservative, read-only check: do not elevate binaries or DLLs
+            # that the current unelevated token can change or replace.
+            attr = attributes(str(path))
+            if attr == 0xffffffff or attr & 0x400:
+                return False
+            rights = [0x2, 0x4, 0x10, 0x100, 0x10000, 0x40000, 0x80000]
+            if attr & 0x10:
+                rights.append(0x40)
+            for right in rights:
+                handle = open_file(str(path), right, 7, None, 3, 0x02200000, None)
+                if handle not in (None, invalid):
+                    close(handle)
+                    return False
+                if ctypes.get_last_error() != 5:
+                    return False
+            return True
+
+        try:
+            folder = ctypes.c_wchar_p()
+            guid = ctypes.create_string_buffer(uuid.UUID("905e63b6-c1bf-494e-b29c-65b732d3d21a").bytes_le)
+            if known_folder(guid, 0, None, ctypes.byref(folder)) != 0:
+                return
+            try:
+                root = Path(folder.value)
+            finally:
+                free(ctypes.cast(folder, P))
+            product = root / "BBA"
+            directory = product / "AdvancedSensors"
+            executable = directory / "HardwareBridge.exe"
+            if not executable.is_file():
+                terminal = "not_installed"
+                return
+            # Check the installed tree, including the runtime and all DLLs.
+            # The installer must additionally establish administrator-only
+            # write permissions; this is a fail-closed defense in depth.
+            for parent in (root, product, directory):
+                if not protected(parent):
+                    terminal = "unprotected"
+                    return
+            count = 0
+            for entry in directory.rglob("*"):
+                count += 1
+                if count > 1024 or stop.is_set() or not protected(entry):
+                    terminal = "unprotected"
+                    return
+            if stop.is_set():
+                return
+            name = "BBA-Cpu-" + uuid.uuid4().hex
+            # First instance, local-only, nonblocking, inbound only.
+            pipe = create_pipe(r"\\.\pipe" + "\\" + name, 0x00080001, 0x00000009,
+                               1, 0, 16384, 0, None)
+            if pipe in (None, invalid):
+                return
+            info = ExecuteInfo()
+            info.cbSize = ctypes.sizeof(info)
+            info.fMask = 0x40 | 0x100
+            info.lpVerb = "runas"
+            info.lpFile = str(executable)
+            info.lpParameters = "--cpu-pipe " + name
+            info.lpDirectory = str(directory)
+            info.nShow = 0
+            if not execute(ctypes.byref(info)):
+                terminal = "denied" if ctypes.get_last_error() == 1223 else "failed"
+                return
+            process = info.hProcess
+            if not process:
+                return
+            pid = process_id(process)
+            if not pid:
+                return
+            deadline = time.monotonic() + 15
+            while not stop.is_set() and time.monotonic() < deadline:
+                if connect(pipe, None) or ctypes.get_last_error() == 535:
+                    break
+                if ctypes.get_last_error() != 536 or wait(process, 0) != 258:
+                    return
+                stop.wait(.1)
+            else:
+                return
+            peer = D()
+            if not client_pid(pipe, ctypes.byref(peer)) or peer.value != pid:
+                return
+            buf = ctypes.create_string_buffer(8192)
+            pending = b""
+            last = time.monotonic()
+            while not stop.is_set() and wait(process, 0) == 258:
+                received = D()
+                if read(pipe, buf, len(buf), ctypes.byref(received), None):
+                    if received.value:
+                        pending += buf.raw[:received.value]
+                        if len(pending) > 16384:
+                            return
+                        while b"\n" in pending:
+                            frame, pending = pending.split(b"\n", 1)
+                            if len(frame) > 8192:
+                                return
+                            payload = json.loads(frame)
+                            if not isinstance(payload, dict) or set(payload) != {"version", "cpu"}:
+                                return
+                            rows = sensors(payload)["cpu"]
+                            if not rows:
+                                return
+                            last = time.monotonic()
+                            valid = any(r["temperature_c"] is not None or r["package_w"] is not None for r in rows)
+                            self._set(stop, "active" if valid else "unavailable", (last, rows))
+                elif ctypes.get_last_error() not in (232,):
+                    return
+                if time.monotonic() - last > 12:
+                    return
+                stop.wait(.15)
+        except (OSError, ValueError, TypeError, RecursionError):
+            pass
+        finally:
+            if pipe not in (None, invalid):
+                close(pipe)
+            if process:
+                close(process)
+            self._set(stop, terminal)
+
+
 class HardwareBridge:
     """Receive bounded snapshots from a fixed companion executable over a private pipe."""
 
     def __init__(self, executable):
+        self.advanced = ElevatedCpuBridge()
         self.process = None
         self._snapshot = None
         self._thread = None
@@ -112,11 +321,14 @@ class HardwareBridge:
 
     def latest(self):
         snapshot = self._snapshot
-        if snapshot and time.monotonic() - snapshot[0] < 9:
-            return snapshot[1]
-        return None
+        baseline = snapshot[1] if snapshot and time.monotonic() - snapshot[0] < 9 else None
+        elevated = self.advanced.latest()
+        if elevated is not None:
+            return {**(baseline or {"gpus": [], "drives": [], "memory_modules": []}), "cpu": elevated}
+        return baseline
 
     def close(self):
+        self.advanced.disable()
         if not self.process:
             return
         self.process.stdin.close()
