@@ -1,16 +1,12 @@
-/* BBA Flight Deck — a scroll-scrubbed, conceptual 3D digital recorder.
-   One model is shared between chapter introductions; no WebGL, downloads,
-   cloned application views, wheel interception, or account/data access. */
+/* Flight Deck 2: one persistent recorder across the real product chapters.
+   No extra scroll scenes, cloned panels, or scroll interception. */
 (() => {
   'use strict';
   const body=document.body, main=document.querySelector('main');
-  if (!main || !document.getElementById('origin')) return;
+  const origin=document.getElementById('origin');
+  if (!main||!origin) return;
   const reduce=matchMedia('(prefers-reduced-motion: reduce)');
-  const chapters=[
-    {id:'story',en:['THE RECORD','Every second matters.','Follow the recorded performance.'],ar:['التسجيل','كل ثانية لها قيمة.','تتبّع أداء الجهاز المسجّل.'],from:[-23,35,-12,1.32],to:[5,-17,3,.89],color:'#136786'},
-    {id:'intelligence',en:['THE EVIDENCE','Find the moment.','From a recorded reading to a clearer picture.'],ar:['الأدلة','اعثر على اللحظة.','من القراءة المسجّلة إلى صورة أوضح.'],from:[5,-17,3,.89],to:[-12,-42,-5,1.12],color:'#1b807d'},
-    {id:'product-entry',en:['BLACK BOX AI','Ready for the next step.','Explore the actual BBA workspace.'],ar:['الصندوق الأسود الرقمي','جاهز للخطوة التالية.','استكشف مساحة BBA الفعلية.'],from:[-12,-42,-5,1.12],to:[-4,15,0,.94],color:'#28768d'}
-  ];
+  const wide=matchMedia('(min-width: 1100px) and (min-height: 560px)');
   const make=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt)e.textContent=txt;return e;};
   const model=make('div','fd-model');
   model.setAttribute('aria-hidden','true');
@@ -36,79 +32,82 @@
     box.append(f);
   }
   model.append(box);
-  const scenes=[];
-  for(const config of chapters){
-    const target=document.getElementById(config.id);if(!target)continue;
-    const runway=make('div','fd-runway sr-public');
-    runway.setAttribute('aria-hidden','true');
-    const frame=make('div','fd-stage');
-    const grid=make('div','fd-grid');
-    const copy=make('div','fd-copy');
-    const label=make('span','fd-kicker'), title=make('strong','fd-title'), desc=make('span','fd-description');
-    copy.append(label,title,desc);
-    const socket=make('div','fd-socket');
-    socket.append(make('div','fd-orbit fd-orbit-a'),make('div','fd-orbit fd-orbit-b'),make('div','fd-shadow'));
-    const hud=make('div','fd-hud');hud.append(make('span','','BBA  /  FLIGHT DECK'),make('span','fd-progress-text','00'));
-    const bar=make('div','fd-progress');bar.append(make('i',''));
-    frame.append(grid,copy,socket,hud,bar);
-    runway.append(frame);target.before(runway);
-    runway.style.setProperty('--fd-color',config.color);
-    scenes.push({config,runway,frame,copy,label,title,desc,socket,hud,bar,progress:hud.lastChild});
-  }
-  if (!scenes.length) return;
-  let active=null, frameRequest=0, lastStamp='', enabled=false;
+
+  const stage=make('div','fd-persistent sr-public');
+  stage.setAttribute('aria-hidden','true');
+  const socket=make('div','fd-socket');
+  socket.append(make('div','fd-orbit fd-orbit-a'),make('div','fd-orbit fd-orbit-b'),make('div','fd-shadow'),model);
+  const hud=make('div','fd-hud');
+  const label=make('span','fd-scene-label','BBA / CONCEPT');
+  const count=make('span','fd-progress-text','01 / 04');
+  hud.append(label,count);
+  const bar=make('div','fd-progress');bar.append(make('i',''));
+  stage.append(socket,hud,bar);
+  // Same DOM model, attached exactly once for the desktop scroll lifetime.
+  const groups=[
+    {nodes:[origin],pose:[-19,32,-9,1.20,0,-18],name:['ORIGIN','البداية'],color:'#1b789e'},
+    {nodes:[document.getElementById('story'),main.querySelector('[data-sr-tail="story"]')],pose:[8,-28,2,.94,16,6],name:['RECORDING','التسجيل'],color:'#197d9a'},
+    {nodes:[document.getElementById('intelligence'),...main.querySelectorAll('.l03-original:not([data-sr-tail="story"])')],pose:[-15,-48,-6,1.13,-10,-12],name:['EVIDENCE','الأدلة'],color:'#238d85'},
+    {nodes:[document.getElementById('product-entry')],pose:[-7,12,0,1.05,0,0],name:['PRODUCT','المنتج'],color:'#246e9c'}
+  ].filter(g=>g.nodes[0]);
   const clamp=x=>Math.max(0,Math.min(1,x));
-  const mix=(a,b,t)=>a+(b-a)*t;
-  function localize(){
-    const ar=document.documentElement.lang==='ar';
-    for(const s of scenes){
-      const [k,t,d]=ar?s.config.ar:s.config.en;
-      s.label.textContent=k;s.title.textContent=t;s.desc.textContent=d;
-    }
+  const ease=x=>{x=clamp(x);return x*x*(3-2*x);};
+  let queued=0, dirty=true, last='', stops=[], start=0, finish=1, enabled=false;
+  function configure(){
+    const next=!body.classList.contains('workspace-open')&&!body.hasAttribute('data-overview');
+    body.classList.toggle('fd-enabled',next);
+    const parent=wide.matches?body:origin;
+    if(stage.parentNode!==parent)parent.append(stage);
+    stage.hidden=!next;
+    enabled=next;dirty=true;
+  }
+  function measure(){
+    dirty=false;
+    const y=scrollY, vh=innerHeight;
+    const header=document.querySelector('.sr-header');
+    const h=header&&(getComputedStyle(header).position==='sticky'||getComputedStyle(header).position==='fixed')?header.offsetHeight:0;
+    stage.style.setProperty('--fd-header',h+'px');
+    stops=groups.map((g,i)=>({g,at:g.nodes[0].getBoundingClientRect().top+y-(i===0?0:vh*.47)}));
+    start=stops[0].at;
+    const final=groups[groups.length-1].nodes[0].getBoundingClientRect();
+    finish=final.bottom+y;
   }
   function paint(){
-    frameRequest=0;
-    enabled=!reduce.matches&&!body.classList.contains('workspace-open')&&!body.hasAttribute('data-overview');
-    body.classList.toggle('fd-enabled',enabled);
-    if(!enabled){if(active){active.frame.removeAttribute('data-fd-active');model.remove();active=null;}lastStamp='';return;}
-    const vh=innerHeight;
-    let chosen=null,bounds=null;
-    for(const s of scenes){
-      const r=s.runway.getBoundingClientRect();
-      if(r.top<vh&&r.bottom>0){chosen=s;bounds=r;break;}
-    }
-    if(!chosen){if(active){active.frame.removeAttribute('data-fd-active');model.remove();active=null;}lastStamp='';return;}
-    if(chosen!==active){
-      if(active)active.frame.removeAttribute('data-fd-active');
-      active=chosen;active.socket.append(model);active.frame.setAttribute('data-fd-active','');lastStamp='';
-    }
-    // Native scroll supplies all progress, including reverse and instant jumps.
-    const p=clamp((vh-bounds.top)/(bounds.height+vh));
-    const hold=clamp(-bounds.top/Math.max(1,bounds.height-vh));
-    const t=p*p*(3-2*p);
-    const stamp=p.toFixed(4)+':'+hold.toFixed(4);
-    if(stamp===lastStamp)return;lastStamp=stamp;
-    const [rx,ry,rz,scale]=active.config.from.map((a,i)=>mix(a,active.config.to[i],t));
-    const travel=Math.sin(Math.PI*p);
-    model.style.setProperty('--fd-rx',rx.toFixed(2)+'deg');
-    model.style.setProperty('--fd-ry',ry.toFixed(2)+'deg');
-    model.style.setProperty('--fd-rz',rz.toFixed(2)+'deg');
-    model.style.setProperty('--fd-scale',scale.toFixed(4));
-    model.style.setProperty('--fd-y',(-36*Math.cos(Math.PI*p)).toFixed(2)+'px');
-    active.frame.style.setProperty('--fd-reveal',clamp(p*5).toFixed(4));
-    active.frame.style.setProperty('--fd-copy-y',((1-clamp(p*4))*48-hold*22).toFixed(2)+'px');
-    active.frame.style.setProperty('--fd-light',(.36+travel*.64).toFixed(4));
-    active.frame.style.setProperty('--fd-progress',p.toFixed(4));
-    active.progress.textContent=String(Math.round(p*100)).padStart(2,'0');
+    queued=0;
+    if(!enabled||document.hidden)return;
+    if(dirty)measure();
+    const y=scrollY,vh=innerHeight;
+    const motion=!reduce.matches&&wide.matches;
+    let i=0;
+    while(i+1<stops.length&&y>=stops[i+1].at)i++;
+    const a=stops[i], b=stops[i+1]||a;
+    const t=motion&&a!==b?ease((y-a.at)/Math.max(1,b.at-a.at)):0;
+    const pose=motion?a.g.pose.map((v,j)=>v+(b.g.pose[j]-v)*t):groups[0].pose;
+    const prog=clamp((y-start)/Math.max(1,finish-start-vh*.45));
+    // Fade only after the final real section, not at the chapter seams.
+    const opacity=wide.matches?1-ease((y+vh*.5-finish)/Math.max(1,vh*.4)):1;
+    const ar=document.documentElement.lang==='ar';
+    const stamp=[i,t.toFixed(4),prog.toFixed(4),opacity.toFixed(3),ar,motion].join(':');
+    if(stamp===last)return;last=stamp;
+    const [rx,ry,rz,scale,x,dy]=pose;
+    for(const [key,val] of Object.entries({'--fd-rx':rx+'deg','--fd-ry':ry+'deg','--fd-rz':rz+'deg','--fd-scale':scale,'--fd-x':x+'px','--fd-y':dy+'px'}))model.style.setProperty(key,String(val));
+    stage.style.setProperty('--fd-opacity',String(opacity));
+    stage.style.setProperty('--fd-color',a.g.color);
+    stage.style.setProperty('--fd-progress',String(prog));
+    label.textContent=a.g.name[ar?1:0]+' / BBA';
+    count.textContent=String(i+1).padStart(2,'0')+' / '+String(groups.length).padStart(2,'0');
   }
-  function schedule(){if(!frameRequest)frameRequest=requestAnimationFrame(paint);}
+  function schedule(){if(!queued)queued=requestAnimationFrame(paint);}
+  function relayout(){dirty=true;schedule();}
+  function context(){configure();last='';schedule();}
   window.addEventListener('scroll',schedule,{passive:true});
-  window.addEventListener('resize',schedule,{passive:true});
-  reduce.addEventListener('change',schedule);
+  window.addEventListener('resize',relayout,{passive:true});
+  wide.addEventListener('change',context);
+  reduce.addEventListener('change',relayout);
   document.addEventListener('visibilitychange',schedule);
-  document.addEventListener('bba:cockpit-render',schedule);
-  new MutationObserver(schedule).observe(body,{attributes:true,attributeFilter:['class','data-overview']});
-  new MutationObserver(()=>{localize();schedule();}).observe(document.documentElement,{attributes:true,attributeFilter:['lang','dir']});
-  const ro=new ResizeObserver(schedule);ro.observe(main);
-  localize();schedule();
+  document.addEventListener('bba:cockpit-render',relayout);
+  new MutationObserver(()=>{const next=!body.classList.contains('workspace-open')&&!body.hasAttribute('data-overview');if(next!==enabled)context();}).observe(body,{attributes:true,attributeFilter:['class','data-overview']});
+  new MutationObserver(relayout).observe(document.documentElement,{attributes:true,attributeFilter:['lang','dir']});
+  new ResizeObserver(relayout).observe(main);
+  configure();schedule();
 })();
