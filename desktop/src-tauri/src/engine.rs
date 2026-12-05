@@ -21,6 +21,8 @@ pub(crate) enum Request {
     Start {},
     Stop {},
     Sessions {},
+    ExportJson { session: u64 },
+    ExportCsv { session: u64 },
     History {
         session: u64,
         before: Option<u64>,
@@ -39,6 +41,8 @@ impl Request {
             Self::Start {} => ("start", json!({})),
             Self::Stop {} => ("stop", json!({})),
             Self::Sessions {} => ("sessions", json!({})),
+            Self::ExportJson { session } if (1..=MAX_ID).contains(&session) => ("export_json", json!({"session": session})),
+            Self::ExportCsv { session } if (1..=MAX_ID).contains(&session) => ("export_csv", json!({"session": session})),
             Self::History {
                 session,
                 before,
@@ -141,6 +145,8 @@ impl Engine {
             (Some(result), None) if valid_result(operation, &result) => Ok(result),
             (None, Some("storage_error")) => Err("storage_error"),
             (None, Some("recording_active")) => Err("recording_active"),
+            (None, Some("export_failed")) => Err("export_failed"),
+            (None, Some("export_unverified")) => Err("export_unverified"),
             _ => Err("invalid_response"),
         }
     }
@@ -262,6 +268,16 @@ fn valid_result(operation: &str, data: &Value) -> bool {
                     reading(r)
                         && integer(&r["sequence"], 1, MAX_ID)
                         && nullable_integer(&r["gap_ms"])
+                })
+        }
+        "export_json" | "export_csv" => {
+            has(data, &["filename", "samples", "integrity"])
+                && integer(&data["samples"], 1, 16_000)
+                && matches!(data["integrity"].as_str(), Some("authenticated_rows" | "legacy_unverified"))
+                && data["filename"].as_str().is_some_and(|name| {
+                    name.len() <= 80 && name.starts_with("BBA-recording-")
+                        && name.ends_with(if operation == "export_json" { ".json" } else { ".csv" })
+                        && name.bytes().all(|b| b.is_ascii_alphanumeric() || b"-.".contains(&b))
                 })
         }
         "sessions" => list(data, 40, |r| {
