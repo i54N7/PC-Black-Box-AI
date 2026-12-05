@@ -32,10 +32,32 @@
     intro.close();
     if (!signedIn) welcome.showModal();
   }
-  function startIntro() {
+  const brandContainers=[...document.querySelectorAll('.l03-intro-brand,.l03-intro-emblem,.l03-welcome-brand')];
+  function syncBrandReadiness(){
+    const theme=root.dataset.bbaAccent==='amethyst'?'amethyst':'ocean';
+    for(const container of brandContainers){
+      const img=container.querySelector('.bba-logo-'+theme);
+      container.toggleAttribute('data-brand-ready',!!(img?.complete&&img.naturalWidth));
+    }
+  }
+  for(const container of brandContainers)for(const img of container.querySelectorAll('img')){
+    img.addEventListener('load',syncBrandReadiness);
+    img.addEventListener('error',syncBrandReadiness);
+  }
+  new MutationObserver(syncBrandReadiness).observe(root,{attributes:true,attributeFilter:['data-bba-accent']});
+  syncBrandReadiness();
+  async function startIntro() {
     if (introSeen || googleReturn || signedIn || document.body.dataset.overview || document.body.hasAttribute('data-account-pending') || byId('bba-account').open) return;
     introSeen = true;
     try { sessionStorage.setItem('bba-l03-welcome-v2', '1'); } catch (_) {}
+    // A bounded image decode wait avoids playing a completely blank logo.
+    const theme=root.dataset.bbaAccent==='amethyst'?'amethyst':'ocean';
+    const img=intro.querySelector('.l03-intro-brand .bba-logo-'+theme);
+    if(img&&!(img.complete&&img.naturalWidth)&&typeof img.decode==='function'){
+      await Promise.race([img.decode().catch(()=>{}),new Promise(resolve=>setTimeout(resolve,1800))]);
+    }
+    syncBrandReadiness();
+    if(signedIn||byId('bba-account').open)return;
     intro.showModal();
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) finishIntro();
     else introTimer = setTimeout(finishIntro, 4600);
@@ -43,8 +65,8 @@
   byId('l03-intro-skip').addEventListener('click', finishIntro);
   intro.addEventListener('cancel', event => {event.preventDefault();finishIntro();});
   byId('bba-account').addEventListener('close', () => {introEntry = false;});
-  document.addEventListener('DOMContentLoaded', () => {
-    try { startIntro(); } finally { byId('l03-boot-cover')?.remove(); }
+  document.addEventListener('DOMContentLoaded', async () => {
+    try { await startIntro(); } finally { byId('l03-boot-cover')?.remove(); }
   }, {once:true});
 
   function updateEntry() {
