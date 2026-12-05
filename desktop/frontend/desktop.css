@@ -175,3 +175,63 @@ html.desktop-paused .bba-desktop *::after { animation-play-state: paused !import
 .bba-desktop .desktop-recording-summary { display:flex; flex-wrap:wrap; align-items:baseline; gap:.45rem 1rem; inline-size:100%; padding:.6rem; border:1px solid var(--line); border-radius:.5rem; font-size:.86rem; }
 .bba-desktop .desktop-recording-summary strong[data-warning="true"] { color:var(--warning); }
 .bba-desktop .desktop-recording-summary bdi { unicode-bidi:isolate; }
+
+/* RC6: Recorder instrument panel. All values still come from the existing collector. */
+.bba-desktop #desktop-recorder-panel {
+  --rec-tone: var(--muted);
+  display: grid; gap: .9rem; min-inline-size: 0;
+}
+.bba-desktop #desktop-recorder-panel[data-recorder-state="recording"] { --rec-tone: #f87171; }
+.bba-desktop.light #desktop-recorder-panel[data-recorder-state="recording"] { --rec-tone: #a43044; }
+.bba-desktop #desktop-recorder-panel[data-recorder-state="unavailable"] { --rec-tone: var(--warning); }
+.bba-desktop #desktop-recorder-panel .desktop-recorder-facts {
+  display: grid; grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: .65rem; margin: 0; container-type: normal;
+}
+.bba-desktop #desktop-recorder-panel .desktop-recorder-facts .desktop-sensor-row {
+  display: flex; flex-direction: column; align-items: stretch; gap: .35rem;
+  min-inline-size: 0; padding: .9rem 1rem; border: 1px solid var(--line);
+  border-radius: .75rem; background: color-mix(in srgb,var(--surface) 82%,transparent);
+}
+.bba-desktop #desktop-recorder-panel .desktop-recorder-facts dt {
+  font-size: .8rem; font-weight: 600; letter-spacing: .015em;
+}
+.bba-desktop #desktop-recorder-panel .desktop-recorder-facts dd {
+  font-size: clamp(1.05rem,2.4vw,1.55rem); font-weight: 650; color: var(--ink);
+}
+.bba-desktop #desktop-recorder-panel .desktop-recorder-facts .desktop-recorder-status,
+.bba-desktop #desktop-recorder-panel .desktop-recorder-facts .desktop-recorder-timer {
+  grid-column: 1 / -1; text-align: center; align-items: center;
+  background: radial-gradient(ellipse at 50% 0%,color-mix(in srgb,var(--accent) 12%,transparent),transparent 75%),var(--surface);
+}
+.bba-desktop #desktop-recorder-panel .desktop-recorder-status {
+  padding-block: .65rem; border-color: color-mix(in srgb,var(--rec-tone) 45%,var(--line));
+}
+.bba-desktop #desktop-recorder-panel .desktop-recorder-status dd {
+  align-items: center; justify-content: center; color: var(--rec-tone);
+}
+.bba-desktop #desktop-recorder-panel .desktop-recorder-status dd::before {
+  content: ""; inline-size: .65rem; block-size: .65rem; border-radius: 50%;
+  background: var(--rec-tone); flex: none;
+}
+.bba-desktop #desktop-recorder-panel .desktop-recorder-timer { padding-block: 1.35rem; }
+.bba-desktop #desktop-recorder-panel .desktop-recorder-timer dd {
+  font-size: clamp(2rem,6vw,4rem); line-height: 1.15; font-weight: 700;
+  justify-content: center; letter-spacing: .035em;
+}
+.bba-desktop #desktop-recorder-panel .desktop-replay-controls { order: 1; }
+.bba-desktop #desktop-recorder-panel .desktop-sensor-note { order: 2; }
+.bba-desktop #desktop-recorder-toggle {
+  flex: 1; min-block-size: 2.75rem; font-weight: 700;
+  border-color: var(--accent); color: var(--ink);
+}
+.bba-desktop #desktop-recorder-toggle[aria-pressed="true"] {
+  border-color: var(--rec-tone); background: color-mix(in srgb,var(--rec-tone) 12%,var(--surface));
+}
+.bba-desktop #desktop-recorder-panel button:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+@media (max-width: 520px) {
+  .bba-desktop #desktop-recorder-panel .desktop-recorder-facts { grid-template-columns: minmax(0,1fr); }
+  .bba-desktop #desktop-recorder-panel .desktop-replay-controls > button { flex: 1 1 100%; }
+}
