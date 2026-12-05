@@ -79,3 +79,5 @@ html[dir=rtl] .l03-welcome-copy { direction:rtl; }
  .l03-welcome-art::after { background:linear-gradient(180deg,transparent 45%,#05131f); }
  .l03-welcome-copy { padding:22px clamp(22px,5vw,48px) 36px; }
 }
+
+#l03-root :is(.l03-welcome-brand img,.dual-saker-logo,.cinema-saker-mark,.saker-mark,.saker-account-brand img) { border-radius:50%; object-fit:cover; aspect-ratio:1; image-rendering:auto; }
