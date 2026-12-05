@@ -201,7 +201,8 @@ html[data-bba-accent="amethyst"] #l03-root.fd-enabled .fd-model .fd-face {
     inset 1px 0 1px rgb(var(--fd-reflection-rgb) / .14),
     inset 0 -3px 7px #0006,inset -1px 0 1px #0008;
 }
-#l03-root.fd-enabled .fd-model .fd-face:is(.fd-bevel-tr,.fd-bevel-br,.fd-bevel-bl,.fd-bevel-tl) {
+#l03-root.fd-enabled .fd-model .fd-face:is(.fd-bevel-tr,.fd-bevel-br,.fd-bevel-bl,.fd-bevel-tl),
+html[data-bba-accent="amethyst"] #l03-root.fd-enabled .fd-model .fd-face:is(.fd-bevel-tr,.fd-bevel-br,.fd-bevel-bl,.fd-bevel-tl) {
   background:
     linear-gradient(90deg,rgb(var(--fd-reflection-rgb) / calc(.18 + var(--fd-rim,.25)*.57)) 0%,transparent 13%,
       rgb(var(--fd-reflection-rgb) / var(--fd-spec,.25)) 45%,transparent 86%,rgb(var(--fd-tint-rgb) / .3) 100%),
