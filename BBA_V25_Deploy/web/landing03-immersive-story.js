@@ -103,7 +103,7 @@
   // next opaque scene naturally scrolls over it. No wheel interception.
   const stackHeader = document.querySelector('.sr-header');
   const stackScenes = [...main.children].filter(node =>
-    node.matches('#origin,#story,#intelligence,#product-entry,.l03-original.sr-public')
+    node.matches('#origin,#story,#intelligence,#product-entry,#download-entry,.l03-original.sr-public')
   ).map((scene,index) => {
     const anchor = document.createElement('div');
     anchor.className = 'flight-stack-anchor';
