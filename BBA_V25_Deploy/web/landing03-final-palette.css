@@ -330,3 +330,32 @@ html[data-bba-accent="amethyst"] #l03-root .l03-original #ai-panel:not([hidden])
 /* Preserve the approved beveled tile on the recorder screen. */
 #l03-root.fd-enabled .fd-model .fd-falcon {border-radius:20%;object-fit:contain;}
 html[data-bba-accent="amethyst"] #l03-root.fd-enabled .fd-model .fd-falcon {border-radius:20%;}
+
+/* Final glass navigation: translucency affects material only, not labels. */
+#l03-root:not(.workspace-open) {
+  --bba-nav-glass:linear-gradient(180deg,#315e747d,#102b3e73);
+  --bba-nav-rim:#d1f4ff38;
+  --bba-progress-glass:linear-gradient(155deg,#3a677b75,#102b3e66);
+}
+html[data-bba-accent="amethyst"] #l03-root:not(.workspace-open) {
+  --bba-nav-glass:linear-gradient(180deg,#58436e80,#271c3b73);
+  --bba-nav-rim:#e3ccff40;
+  --bba-progress-glass:linear-gradient(155deg,#60487975,#291e3b66);
+}
+#l03-root:not(.workspace-open) .sr-header,
+html[data-bba-accent="amethyst"] #l03-root:not(.workspace-open) .sr-header {
+  background:var(--bba-nav-glass);border-block-end:1px solid var(--bba-nav-rim);
+  box-shadow:inset 0 1px #ffffff20,0 5px 20px #050b1728;
+  backdrop-filter:blur(12px) saturate(1.12);
+}
+#l03-root:not(.workspace-open) .sr-progress-label,
+html[data-bba-accent="amethyst"] #l03-root:not(.workspace-open) .sr-progress-label {
+  background:var(--bba-progress-glass);border:1px solid var(--bba-nav-rim);
+  box-shadow:inset 0 1px #ffffff30,0 3px 12px #050b1726;
+  backdrop-filter:blur(8px) saturate(1.1);
+}
+@media(prefers-reduced-transparency:reduce),(forced-colors:active){
+  #l03-root:not(.workspace-open){--bba-nav-glass:#17384f;--bba-progress-glass:#19384a;}
+  html[data-bba-accent="amethyst"] #l03-root:not(.workspace-open){--bba-nav-glass:#382b4c;--bba-progress-glass:#302440;}
+  #l03-root:not(.workspace-open) :is(.sr-header,.sr-progress-label){backdrop-filter:none;}
+}
