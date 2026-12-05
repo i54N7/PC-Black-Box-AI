@@ -1,0 +1,15 @@
+﻿BBA — Security First. Privacy Always.
+
+Windows administrator approval is required for installation into Program Files, not for the normal BBA application. Advanced CPU temperature and power monitoring is optional and requires separate Windows approval and a supported PawnIO driver. Basic readings and local recording work without advanced sensor access.
+
+BBA does not provide remote device control or a remote shell. Connected AI processing sends selected numerical readings and questions only after consent. Local recordings remain on the device. Uninstalling the program does not intentionally delete your local recording archive.
+
+Download the official WebView2 Runtime from https://developer.microsoft.com/microsoft-edge/webview2/ if missing. Obtain PawnIO separately from https://pawnio.eu/ if advanced sensors are needed. This installer does not download or install drivers.
+
+تنبيه الخصوصية والصلاحيات
+
+يحتاج المثبت إلى موافقة مسؤول Windows لتثبيت الملفات في Program Files. التطبيق العادي يعمل بدون صلاحيات المسؤول. تفعيل حساسات حرارة وطاقة المعالج اختياري ويطلب موافقة مستقلة وقد يحتاج تعريف PawnIO.
+
+لا يوفر BBA للمطورين تحكماً عن بعد أو تنفيذ أوامر على جهازك. مشاركة القراءات الرقمية المحددة والأسئلة مع الحُرّ المتصل تتطلب موافقتك. التسجيلات المحلية تبقى على جهازك، ولا يحذف المثبت أو إلغاء التثبيت أرشيف التسجيلات عمداً.
+
+هذا المثبت التجريبي لا ينزل تعريفات أو برامج إضافية تلقائياً.
