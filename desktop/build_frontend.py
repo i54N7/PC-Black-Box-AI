@@ -80,7 +80,7 @@ def desktop_design(script, replace):
   inner=`<section class="panel fullpanel">${panelHead('System log','process')}
     <p class="notice">${BbaDesktop.copy('Windows event logs are not connected. Recorded telemetry is available in Incident replay.','سجل أحداث Windows غير مربوط. القراءات المسجّلة موجودة في إعادة الحوادث.')}</p></section>`;
 }else if(view==='Processes'){
-  inner=`<section class="panel fullpanel">${panelHead('Processes','process')}${table('personal')}</section>`;
+  inner=`<section class="panel fullpanel">${panelHead('Processes','process')}<div id="desktop-processes"></div></section>`;
 }""" + script[end:]
     no_recording = "BbaDesktop.copy('No local readings are available yet.','ما فيه قراءات محلية متاحة للحين.')"
     script = replace(script, "return t('No recorded data. Import a log to explore actual readings.');",
