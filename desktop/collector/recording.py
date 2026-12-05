@@ -262,6 +262,9 @@ class Recording:
                 sample = json.loads(payload)
                 result.append({"sequence": seq, "timestamp": stamp, "gap_ms": gap,
                                "cpuTempC": sample.get("cpu_detail", {}).get("temperature_c"),
+                               "gpuTempC": max((g["temperature_c"] for g in (sample.get("gpus") or [])
+                                                if isinstance(g, dict) and type(g.get("temperature_c")) in (int, float)
+                                                and 0 <= g["temperature_c"] <= 130), default=None),
                                **{field: sample[field] for field in ("cpu", "ram", "gpu", "storage")}})
             except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
                 return blocked("mismatch")
