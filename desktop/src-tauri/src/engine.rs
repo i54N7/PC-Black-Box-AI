@@ -18,6 +18,7 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 pub(crate) enum Request {
     Snapshot {},
+    Processes {},
     Start {},
     Stop {},
     Sessions {},
@@ -39,6 +40,7 @@ impl Request {
     pub(crate) fn operation(self) -> Result<(&'static str, Value), &'static str> {
         Ok(match self {
             Self::Snapshot {} => ("snapshot", json!({})),
+            Self::Processes {} => ("processes", json!({})),
             Self::Start {} => ("start", json!({})),
             Self::Stop {} => ("stop", json!({})),
             Self::Sessions {} => ("sessions", json!({})),
@@ -257,6 +259,18 @@ fn valid_result(operation: &str, data: &Value) -> bool {
                 && list(&data["recent"], 90, reading)
                 && status(&data["recording"])
                 && (data["error"].is_null() || data["error"] == "storage_error")
+        }
+        "processes" => {
+            has(data, &["timestamp", "total", "rows"])
+                && (data["timestamp"].is_null() || timestamp(&data["timestamp"]))
+                && integer(&data["total"], 0, MAX_ID)
+                && list(&data["rows"], 100, |r| {
+                    has(r, &["pid", "name", "cpu", "ram_bytes"])
+                        && integer(&r["pid"], 0, u32::MAX as u64)
+                        && r["name"].as_str().is_some_and(|n| !n.is_empty() && n.chars().count() <= 72 && n.chars().all(|c| !c.is_control()))
+                        && pct(&r["cpu"])
+                        && (r["ram_bytes"].is_null() || integer(&r["ram_bytes"], 0, MAX_ID))
+                })
         }
         "history" => {
             has(data, &["before", "samples", "integrity"])
