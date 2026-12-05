@@ -47,6 +47,7 @@ const BbaDesktop = (() => {
   let recorderRows = null;
   let recorderRefreshAt = 0;
   let recorderRefreshBusy = false;
+  let processData = null, processAt = 0, processSort = 'cpu', processError = false, processQuery = '';
 
   const el = (tag, content, className) => {
     const node = document.createElement(tag);
@@ -523,6 +524,7 @@ const BbaDesktop = (() => {
         document.dispatchEvent(new Event('bba:desktop-telemetry'));
       } else notice();
       if (route.view === 'Recorder') await refreshRecorder();
+      if (route.view === 'Processes') await refreshProcesses();
     } catch (error) {
       if (!visible() || epoch !== visibilityEpoch) return;
       // Native watchdog contention does not invalidate a known recording state.
@@ -716,7 +718,63 @@ const BbaDesktop = (() => {
     host.append(group);
   }
 
+  function paintProcesses(){
+    const host=$('#desktop-processes');
+    if(!host)return;
+    if(!host.querySelector('tbody')){
+      const tools=el('div','','desktop-process-tools');
+      const search=el('input');search.type='search';search.placeholder=copy('Search name or PID','ابحث بالاسم أو رقم العملية');search.setAttribute('aria-label',search.placeholder);search.value=processQuery;
+      search.addEventListener('input',()=>{processQuery=search.value;paintProcesses();});
+      const sort=el('select');sort.setAttribute('aria-label',copy('Sort processes','ترتيب العمليات'));
+      for(const [key,text] of [['cpu','CPU'],['ram_bytes','RAM'],['name',copy('Name','الاسم')],['pid','PID']]){
+        const option=el('option',text);option.value=key;sort.append(option);
+      }
+      sort.value=processSort;sort.addEventListener('change',()=>{processSort=sort.value;paintProcesses();});
+      tools.append(search,sort);
+      const status=el('p','','desktop-process-status');status.id='desktop-process-status';
+      const scroller=el('div','','desktop-process-scroll');
+      const table=el('table','','desktop-process-table');const head=el('thead'),tr=el('tr');
+      for(const label of [copy('Name','الاسم'),'PID','CPU',copy('RAM (MiB)','الرام (MiB)')]){const cell=el('th',label);cell.scope='col';tr.append(cell);}
+      head.append(tr);table.append(head,el('tbody'));scroller.append(table);
+      host.append(tools,status,scroller,el('p',copy('Live local view only. Process names are not saved or uploaded. CPU is normalized across logical processors.','عرض محلي مباشر فقط. أسماء العمليات ما تنحفظ ولا تُرفع. نسبة المعالج محسوبة على إجمالي الأنوية المنطقية.'),'desktop-process-note'));
+    }
+    const status=$('#desktop-process-status'),body=host.querySelector('tbody');
+    const data=processData;
+    const query=processQuery.trim().toLowerCase();
+    const rows=(data?.rows??[]).filter(row=>row.name.toLowerCase().includes(query)||String(row.pid).includes(query)).sort((a,b)=>{
+      if(processSort==='name')return a.name.localeCompare(b.name)||a.pid-b.pid;
+      if(processSort==='pid')return a.pid-b.pid;
+      return (b[processSort]??-1)-(a[processSort]??-1)||a.pid-b.pid;
+    });
+    status.textContent=processError?copy('Process readings unavailable. Retrying…','قراءات العمليات غير متاحة، نحاول مرة ثانية…'):!data?.timestamp?copy('Collecting process readings…','جاري جمع قراءات العمليات…'):copy(`Showing ${rows.length} of ${data.total} readable processes · ${localTime(data.timestamp)}`,`نعرض ${rows.length} من ${data.total} عملية قابلة للقراءة · ${localTime(data.timestamp)}`);
+    const fragments=rows.map(row=>{
+      const tr=el('tr');
+      for(const value of [row.name,String(row.pid),metric(row.cpu,'%'),Number.isFinite(row.ram_bytes)?(row.ram_bytes/1048576).toFixed(1):'—']){
+        const td=el('td');td.append(el('bdi',value));tr.append(td);
+      }
+      return tr;
+    });
+    if(!fragments.length){const tr=el('tr'),td=el('td',data?.timestamp?copy('No matching processes','ما فيه عمليات مطابقة'):copy('Waiting for local readings','بانتظار القراءات المحلية'));td.colSpan=4;tr.append(td);fragments.push(tr);}
+    body.replaceChildren(...fragments);
+  }
+
+  async function refreshProcesses(){
+    if(!visible()||route.view!=='Processes'||performance.now()-processAt<2000)return;
+    processAt=performance.now();
+    const epoch=visibilityEpoch;
+    try{
+      const result=await request('processes');
+      if(!visible()||route.view!=='Processes'||epoch!==visibilityEpoch)return;
+      processData=result;processError=false;
+    }catch(error){
+      if(error==='collector_busy'||!visible()||route.view!=='Processes'||epoch!==visibilityEpoch)return;
+      processData=null;processError=true;
+    }
+    paintProcesses();
+  }
+
   function render(detail) {
+    const enteringProcesses = route.view !== 'Processes' && detail.view === 'Processes';
     const enteringReplay = route.view !== 'Incident replay' && detail.view === 'Incident replay';
     const enteringRecorder = route.view !== 'Recorder' && detail.view === 'Recorder';
     route = detail;
@@ -761,6 +819,11 @@ const BbaDesktop = (() => {
       panel.after(group);
       displayReplay();
       if (enteringReplay) loadSessions();
+    }
+    if (detail.view === 'Processes') {
+      if(enteringProcesses){processData=null;processAt=-3000;processError=false;}
+      paintProcesses();
+      if(enteringProcesses)refreshProcesses();
     }
     if (detail.view === 'Settings') settings($('#content .fullpanel'));
     if (enteringRecorder) { recorderRows = null; recorderRefreshAt = 0; }
